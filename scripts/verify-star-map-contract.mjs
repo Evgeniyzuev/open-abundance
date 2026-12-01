@@ -13,7 +13,7 @@ for (const sizes of [[0, 0, 0, 0], [3, 2, 1, 1], [12, 14, 12, 10]]) {
     sealed: [{ id: "s1", reward: 1 }, { id: "s2", reward: 1 }],
     chestOpenable: true
   });
-  const map = m.buildStarMap({ goal: { id: "g", title: "Goal" }, trail, wishes: items("w", sizes[0]), caught: items("c", sizes[1]), own: items("o", sizes[2]), notes: items("n", sizes[3]) });
+  const map = m.buildStarMap({ goal: { id: "g", title: "Goal" }, trail, wishes: items("w", sizes[0]), caught: items("c", sizes[1]), own: items("o", sizes[2]), notes: items("n", sizes[3]), find: { state: "locked", title: "Find" } });
   const ids = new Set(map.stars.map((s) => s.id));
   assert.equal(ids.size, map.stars.length, "unique star ids");
   for (const link of map.links) assert.ok(ids.has(link.a) && ids.has(link.b), `link ends exist ${link.a}-${link.b}`);
@@ -57,4 +57,12 @@ assert.equal(m.clampZoom(100), m.ZOOM_MAX);
 const goalHit = m.hitStar(map, { x: 0, y: 0, zoom: 1, angle: 0 }, 360, 420, { x: 185, y: 212 });
 assert.equal(goalHit?.id, "goal");
 assert.equal(m.hitStar(map, { x: 0, y: 0, zoom: 1, angle: 0 }, 360, 420, { x: 5, y: 5 }), null);
+// The daily find: stable for a day and a person, locked until a task is done, opened once looked at.
+import * as f from "../lib/dailyFind.ts";
+assert.deepEqual(f.pickFind("2026-12-01", "u1", "ru"), f.pickFind("2026-12-01", "u1", "ru"));
+const keys = new Set(Array.from({ length: 30 }, (_, i) => f.pickFind(`2026-12-${String(i + 1).padStart(2, "0")}`, "u1", "en").key));
+assert.ok(keys.size >= 6, "finds vary across days");
+assert.equal(f.findState(0, null, "2026-12-01"), "locked");
+assert.equal(f.findState(1, "2026-11-30", "2026-12-01"), "ready");
+assert.equal(f.findState(0, "2026-12-01", "2026-12-01"), "opened");
 console.log("star map contract ok");

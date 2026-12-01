@@ -2,6 +2,7 @@
 
 import { Compass, Maximize2, Minimize2, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { HERO_STEP_KEY } from "@/lib/dailyFind";
 import { useHistoryLayer } from "@/lib/historyLayer";
 import { panBy, project, rotateAt, startCamera, zoomAt, hitStar, type Camera, type Star, type StarKind, type StarMap } from "@/lib/starMap";
 
@@ -19,6 +20,7 @@ const COLOR: Record<StarKind, string> = {
   caught: "#7ef0d0",
   own: "#a8f07e",
   note: "#ffe08a",
+  find: "#ffd23f",
   fog: "#8a93b8"
 };
 const CLUSTER_COLOR: Record<string, string> = { path: "#7cc4ff", calls: "#ff8a5c", wishes: "#ff8fc8", caught: "#7ef0d0", own: "#a8f07e", notes: "#ffe08a" };
@@ -45,7 +47,7 @@ function readVisited(): Set<string> {
 }
 
 /** Stars that count for exploration: everything lit, not the fog and not the goal. */
-const explorable = (star: Star) => star.kind !== "fog" && star.kind !== "goal";
+const explorable = (star: Star) => star.kind !== "fog" && star.kind !== "goal" && star.kind !== "find";
 
 export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -124,11 +126,25 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
   const heroRef = useRef<HTMLDivElement>(null);
   const homeStar = map.stars.find((star) => star.state === "current" && star.kind === "task") ?? map.stars[0];
   const heroAt = useRef<{ x: number; y: number } | null>(null);
-  const walkRef = useRef<{ from: { x: number; y: number }; to: Star; start: number } | null>(null);
+  const walkRef = useRef<{ from: { x: number; y: number }; to: Star; start: number; silent?: boolean } | null>(null);
   const burstRef = useRef<{ x: number; y: number; start: number; color: string } | null>(null);
   const reducedMotion = useRef(false);
   useEffect(() => { reducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }, []);
   useEffect(() => { if (!walkRef.current) heroAt.current = { x: homeStar.x, y: homeStar.y }; }, [homeStar.x, homeStar.y]);
+
+  // A quest done since the last visit: the hero walks from the old step to the new one by itself, and the fog there
+  // clears with a burst. The step the hero stood on is kept on the device.
+  useEffect(() => {
+    if (homeStar.kind !== "task" || !size.width) return;
+    let previous: string | null = null;
+    try { previous = window.localStorage.getItem(HERO_STEP_KEY); window.localStorage.setItem(HERO_STEP_KEY, homeStar.id); } catch { /* storage off */ }
+    const from = previous && previous !== homeStar.id ? map.stars.find((star) => star.id === previous && star.cluster === "path") : null;
+    if (!from || reducedMotion.current) return;
+    heroAt.current = { x: from.x, y: from.y };
+    // Not cancelled when the map is rebuilt (data arriving): the step is already saved, the walk must still happen.
+    const to = homeStar;
+    window.setTimeout(() => { walkRef.current = { from: { x: from.x, y: from.y }, to, start: performance.now(), silent: true }; }, 500);
+  }, [homeStar, map.stars, size.width]);
 
   const arrive = useCallback((star: Star) => {
     heroAt.current = { x: star.x, y: star.y };
@@ -174,7 +190,13 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       if (spot.x < margin || spot.x > width - margin || spot.y < margin || spot.y > height - margin) {
         cameraRef.current = panBy(camera, (width / 2 - spot.x) * 0.08, (height / 2 - spot.y) * 0.08);
       }
-      if (t >= 1) { walkRef.current = null; window.setTimeout(() => arrive(walk.to), 0); }
+      if (t >= 1) {
+        walkRef.current = null;
+        if (walk.silent) {
+          heroAt.current = { x: walk.to.x, y: walk.to.y };
+          burstRef.current = { x: walk.to.x, y: walk.to.y, start: performance.now(), color: COLOR[walk.to.kind] };
+        } else window.setTimeout(() => arrive(walk.to), 0);
+      }
     }
 
     const sky = ctx.createLinearGradient(0, 0, 0, height);
@@ -240,7 +262,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       const spot = project(camera, width, height, star);
       if (spot.x < -40 || spot.y < -40 || spot.x > width + 40 || spot.y > height + 40) continue;
       const color = COLOR[star.kind];
-      const pulse = star.state === "current" ? 1 + 0.18 * Math.sin(time / 400) : 1;
+      const pulse = star.state === "current" || (star.kind === "find" && star.state === "open") ? 1 + 0.18 * Math.sin(time / 400) : 1;
       const radius = Math.max(2.5, star.r * Math.min(1.6, Math.max(0.6, camera.zoom))) * pulse;
       const halo = ctx.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, radius * 3.2);
       halo.addColorStop(0, `${color}${star.kind === "fog" ? "33" : "88"}`);
@@ -284,12 +306,12 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
         ctx.arc(spot.x, spot.y, radius + 3 + phase * 9, 0, Math.PI * 2);
         ctx.stroke();
       }
-      if (star.kind === "fog" || star.kind === "sealed") {
+      if (star.kind === "fog" || star.kind === "sealed" || (star.kind === "find" && star.state !== "done")) {
         ctx.fillStyle = "#0b0f24";
         ctx.font = `700 ${Math.round(radius * 1.2)}px system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("?", spot.x, spot.y + 0.5);
+        ctx.fillText(star.kind === "find" && star.state === "open" ? "✦" : "?", spot.x, spot.y + 0.5);
       }
       // Titles: the goal and the current step always, the rest once zoomed in.
       const showTitle = star.kind === "goal" || star.state === "current" || camera.zoom >= 1.4;

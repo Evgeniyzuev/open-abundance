@@ -13,6 +13,7 @@ import { useUserContext } from "@/components/UserProvider";
 import { selectJourneyChallenge, type JourneyChallenge } from "@/lib/journeyAction";
 import { LIFE_STORAGE, LIFE_SPHERES, lifeStats, type LifeAnswers, type LifeLook } from "@/lib/lifeChoices";
 import { formatRoundedMoney } from "@/lib/moneyFormat";
+import { FIND_OPENED_KEY, findState, pickFind } from "@/lib/dailyFind";
 import { buildTrail, nextTrailStep, pathUi, type TrailNode } from "@/lib/pathTrail";
 import { buildStarMap, type MapItem, type Star, type StarMap } from "@/lib/starMap";
 import { trackProductEvent } from "@/lib/productAnalytics";
@@ -32,7 +33,7 @@ type StoredLife = { look?: LifeLook; answers?: LifeAnswers; main?: { sphere?: st
 const KIND_ICON: Record<Star["kind"], { icon: LucideIcon; color: string }> = {
   goal: { icon: StarIcon, color: "#e0a800" }, task: { icon: Trophy, color: "#2f8be0" }, call: { icon: Flame, color: "#f0673a" }, mission: { icon: Flame, color: "#f0673a" },
   sealed: { icon: Lock, color: "#8f5be0" }, chest: { icon: KeyRound, color: "#e0a800" }, wish: { icon: Heart, color: "#e0508f" }, caught: { icon: Sparkles, color: "#1fb58f" },
-  own: { icon: BookOpen, color: "#5aa83a" }, note: { icon: NotebookPen, color: "#d49a1a" }, fog: { icon: Lock, color: "#6b7396" }
+  own: { icon: BookOpen, color: "#5aa83a" }, note: { icon: NotebookPen, color: "#d49a1a" }, find: { icon: Sparkles, color: "#d9a400" }, fog: { icon: Lock, color: "#6b7396" }
 };
 
 /** Quest stars show the quest's picture when it has one. */
@@ -79,6 +80,17 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const [chestOpen, setChestOpen] = useState(false);
   const router = useRouter();
   const { state: chest } = useChestState(refreshNonce);
+  // «Звезда дня»: today's find, opened after any task done today.
+  const today = new Date().toLocaleDateString("en-CA");
+  const [findOpenedDay, setFindOpenedDay] = useState<string | null>(null);
+  useEffect(() => { try { setFindOpenedDay(window.localStorage.getItem(FIND_OPENED_KEY)); } catch { /* storage off */ } }, []);
+  const find = user ? pickFind(today, user.id, locale) : null;
+  const findNow = findState(chest?.completedTasks ?? 0, findOpenedDay, today);
+  function openFind() {
+    setFindOpenedDay(today);
+    try { window.localStorage.setItem(FIND_OPENED_KEY, today); } catch { /* storage off */ }
+    trackProductEvent("path_find_opened", { key: find?.key ?? "" });
+  }
   const userId = user?.id ?? null;
 
   useEffect(() => {
@@ -137,11 +149,12 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     wishes: mapData?.wishes ?? [],
     caught: mapData?.caught ?? [],
     own: mapData?.own ?? [],
-    notes: mapData?.notes ?? []
+    notes: mapData?.notes ?? [],
+    find: find ? { state: findNow, title: findNow === "opened" ? find.title : ui("kind.find") } : null
   }), rows)
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [nodes, mapData, rows, wish?.id, wish?.title, wish?.image_url, locale]);
+  , [nodes, mapData, rows, wish?.id, wish?.title, wish?.image_url, locale, find?.key, findNow]);
   const mapLabels = useMemo(() => {
     const labels: Record<string, string> = { aria: ui("mapAria") };
     for (const id of ["path", "calls", "wishes", "caught", "own", "notes"] as const) {
@@ -171,6 +184,12 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   /** The one action of a star on the map. */
   function actStar(star: Star) {
     trackProductEvent("path_star_opened", { kind: star.kind, state: star.state });
+    if (star.kind === "find") {
+      // Ready: open it right here in the card. Locked: the way to unlock it is a task.
+      if (findNow === "ready") return openFind();
+      setSelected(null);
+      return onOpenNextChallenge();
+    }
     setSelected(null);
     if (star.kind === "task" || (star.kind === "fog" && star.cluster === "path")) return onOpenChallenge(star.ref);
     if (star.kind === "chest") return setChestOpen(true);
@@ -188,8 +207,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   }
 
   const starKind = (star: Star) => (star.kind === "fog" ? (star.cluster === "path" ? "kind.task" : `cluster.${star.ref}`) : `kind.${star.kind}`) as Parameters<typeof pathUi>[0];
-  const starTitle = (star: Star) => star.kind === "sealed" ? ui("sealedTitle") : star.kind === "chest" ? ui("chestTitle") : star.kind === "fog" && star.cluster !== "path" ? ui(`fog.${star.ref}` as Parameters<typeof pathUi>[0]) : star.title;
-  const starAction = (star: Star) => (
+  const starTitle = (star: Star) => star.kind === "find" ? (findNow === "opened" && find ? find.title : ui("findTitle")) : star.kind === "sealed" ? ui("sealedTitle") : star.kind === "chest" ? ui("chestTitle") : star.kind === "fog" && star.cluster !== "path" ? ui(`fog.${star.ref}` as Parameters<typeof pathUi>[0]) : star.title;
+  const starAction = (star: Star) => star.kind === "find" ? (findNow === "ready" ? "findOpen" : "findGoTask") : (
     star.kind === "task" || (star.kind === "fog" && star.cluster === "path") ? "go"
       : star.kind === "chest" ? "goChest"
         : star.kind === "sealed" ? "goSealed"
@@ -253,7 +272,19 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
             {["task", "call", "mission", "sealed", "chest", "fog"].includes(selected.kind) ? <span className="path-eyebrow">{ui(`state.${selected.state}` as Parameters<typeof pathUi>[0])}</span> : null}
             <strong>{starTitle(selected)}</strong>
             {selected.reward ? <span className="path-chip">{ui("reward", { amount: money.format(selected.reward) })}</span> : null}
-            {selected.state !== "done" || selected.kind === "wish" || selected.kind === "task" ? (
+            {selected.kind === "find" && find ? (
+              findNow === "opened" ? (
+                <div className="path-find">
+                  <p>{find.text}</p>
+                  <p className="path-find-step"><b>{ui("findStep")}</b> {find.step}</p>
+                </div>
+              ) : <p className="path-find-hint">{ui(findNow === "ready" ? "findReady" : "findLocked")}</p>
+            ) : null}
+            {selected.kind === "find" ? (findNow !== "opened" ? (
+              <button className="challenge-primary-action" type="button" onClick={() => actStar(selected)}>
+                {ui(starAction(selected))}<ArrowRight size={17} />
+              </button>
+            ) : null) : selected.state !== "done" || selected.kind === "wish" || selected.kind === "task" ? (
               <button className="challenge-primary-action" type="button" onClick={() => actStar(selected)}>
                 {ui(starAction(selected))}<ArrowRight size={17} />
               </button>

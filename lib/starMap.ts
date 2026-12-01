@@ -5,7 +5,7 @@
 
 import type { TrailNode } from "./pathTrail";
 
-export type StarKind = "goal" | "task" | "call" | "mission" | "sealed" | "chest" | "wish" | "caught" | "own" | "note" | "fog";
+export type StarKind = "goal" | "task" | "call" | "mission" | "sealed" | "chest" | "wish" | "caught" | "own" | "note" | "find" | "fog";
 export type StarState = "done" | "current" | "open" | "ahead" | "fog";
 export type ClusterId = "path" | "calls" | "wishes" | "caught" | "own" | "notes";
 
@@ -37,6 +37,8 @@ export type StarMapInput = {
   caught: MapItem[];
   own: MapItem[];
   notes: MapItem[];
+  /** «Звезда дня»: the daily find beside the current step. */
+  find?: { state: "locked" | "ready" | "opened"; title: string } | null;
 };
 
 /** Where each constellation sits around the goal (degrees, 0 = right, 90 = down). The trail comes up from below. */
@@ -106,6 +108,11 @@ export function buildStarMap(input: StarMapInput): StarMap {
   if (input.trail.some((node) => node.kind === "chest")) {
     stars.push({ id: "chest", kind: "chest", state: "open", cluster: "path", title: input.trail.find((node) => node.kind === "chest")?.title ?? "", ref: "chest", reward: null, x: current.x + 52, y: current.y - 18, r: 9 });
     links.push({ a: current.id, b: "chest", bright: true });
+  }
+  if (input.find) {
+    // On the other side of the current step from the chest, a little above: the next thing to look at.
+    stars.push({ id: "find", kind: "find", state: input.find.state === "locked" ? "fog" : input.find.state === "opened" ? "done" : "open", cluster: "path", title: input.find.title, ref: "find", reward: null, x: current.x - 56, y: current.y - 26, r: 9 });
+    links.push({ a: current.id, b: "find", bright: input.find.state !== "locked" });
   }
 
   const around = (id: Exclude<ClusterId, "path">, items: Array<Omit<Star, "x" | "y" | "cluster">>) => {

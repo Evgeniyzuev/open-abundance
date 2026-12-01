@@ -121,7 +121,10 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   useEffect(() => {
     if (!active || !userId) return;
     const key = `${userId}:${refreshNonce}:${locale}`;
-    if (lastFetch.current.key === key && Date.now() - lastFetch.current.at < 15_000) return;
+    const since = Date.now() - lastFetch.current.at;
+    // A start-up refresh (profile arriving, focus) bumps the nonce within a moment of the first load: no second round.
+    const sameUser = lastFetch.current.key.startsWith(`${userId}:`) && lastFetch.current.key.endsWith(`:${locale}`);
+    if ((lastFetch.current.key === key && since < 15_000) || (sameUser && since < 4_000)) return;
     lastFetch.current = { key, at: Date.now() };
     const seq = (fetchSeq.current.next += 1);
     const owner = userId;

@@ -111,7 +111,7 @@ export function buildStarMap(input: StarMapInput): StarMap {
   }
   if (input.find) {
     // On the other side of the current step from the chest, a little above: the next thing to look at.
-    stars.push({ id: "find", kind: "find", state: input.find.state === "locked" ? "fog" : input.find.state === "opened" ? "done" : "open", cluster: "path", title: input.find.title, ref: "find", reward: null, x: current.x - 66, y: current.y - 30, r: 9 });
+    stars.push({ id: "find", kind: "find", state: input.find.state === "locked" ? "fog" : input.find.state === "opened" ? "done" : "open", cluster: "path", title: input.find.title, ref: "find", reward: null, x: current.x - 72, y: current.y - 34, r: 9 });
     links.push({ a: current.id, b: "find", bright: input.find.state !== "locked" });
   }
 

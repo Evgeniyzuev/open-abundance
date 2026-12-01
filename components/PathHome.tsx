@@ -104,8 +104,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     const sphere = readLife()?.main?.sphere;
     void fetchWithSupabaseAuth(`/api/word-calls?locale=${locale}${sphere ? `&sphere=${sphere}` : ""}`, { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: CallsPayload | null) => { if (!cancelled) setCalls(payload); })
-      .catch(() => undefined);
+      .then((payload: CallsPayload | null) => { if (!cancelled) setCalls(payload ?? {}); })
+      .catch(() => { if (!cancelled) setCalls({}); });
     void fetchWithSupabaseAuth("/api/path/map", { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload: MapPayload | null) => { if (!cancelled) setMapData(payload ?? {}); })
@@ -238,7 +238,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <button className="path-nova" type="button" aria-label={ui("nova")} onClick={onOpenNova}>
           <Image src="/nova-fox-robot.webp" alt="" width={40} height={40} />
         </button>
-        {rows === null || mapData === null ? <div className="star-map" aria-busy="true" /> : <PathStarMap
+        {/* Drawn once everything that places stars is in: quests, calls, the map data and the Core level (it picks the current step). */}
+        {rows === null || mapData === null || calls === null || !core ? <div className="star-map" aria-busy="true" /> : <PathStarMap
           map={map}
           labels={mapLabels}
           ui={{ zoomIn: ui("zoomIn"), zoomOut: ui("zoomOut"), reset: ui("resetView"), expand: ui("expandMap"), collapse: ui("collapseMap"), explored: (n, m) => ui("explored", { n, m }) }}

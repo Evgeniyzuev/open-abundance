@@ -85,7 +85,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const [findOpenedDay, setFindOpenedDay] = useState<string | null>(null);
   useEffect(() => { try { setFindOpenedDay(window.localStorage.getItem(FIND_OPENED_KEY)); } catch { /* storage off */ } }, []);
   const find = user ? pickFind(today, user.id, locale) : null;
-  const findNow = findState(chest?.completedTasks ?? 0, findOpenedDay, today);
+  // completedTasks counts all time (chests need it so); a task done today shows as action-Core earned today.
+  const findNow = findState((chest?.earnedToday ?? 0) > 0 ? 1 : 0, findOpenedDay, today);
   function openFind() {
     setFindOpenedDay(today);
     try { window.localStorage.setItem(FIND_OPENED_KEY, today); } catch { /* storage off */ }
@@ -237,13 +238,13 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <button className="path-nova" type="button" aria-label={ui("nova")} onClick={onOpenNova}>
           <Image src="/nova-fox-robot.webp" alt="" width={40} height={40} />
         </button>
-        <PathStarMap
+        {rows === null || mapData === null ? <div className="star-map" aria-busy="true" /> : <PathStarMap
           map={map}
           labels={mapLabels}
           ui={{ zoomIn: ui("zoomIn"), zoomOut: ui("zoomOut"), reset: ui("resetView"), expand: ui("expandMap"), collapse: ui("collapseMap"), explored: (n, m) => ui("explored", { n, m }) }}
           hero={life?.look ? <LifeCharacter look={life.look} stats={lifeStats(life.answers ?? {})} size={60} /> : <span className="star-map-hero-dot"><UserRound size={18} /></span>}
           onSelect={(star) => { trackProductEvent("path_star_tapped", { kind: star.kind }); setSelected(star); }}
-        />
+        />}
         <p className="path-map-hint">{ui("mapHint")}</p>
       </div>
 

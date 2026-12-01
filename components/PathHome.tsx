@@ -3,21 +3,23 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Backpack } from "lucide-react";
+import { ArrowRight, Backpack, BookOpen, Flame, Heart, KeyRound, Lock, NotebookPen, Sparkles, Star as StarIcon, Trophy, UserRound } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
+import { LifeCharacter } from "@/components/LifeChoices";
 import PathStarMap from "@/components/PathStarMap";
 import Sheet from "@/components/ui/Sheet";
 import { useUserContext } from "@/components/UserProvider";
 import { selectJourneyChallenge, type JourneyChallenge } from "@/lib/journeyAction";
-import { LIFE_STORAGE, LIFE_SPHERES, type LifeAnswers, type LifeLook } from "@/lib/lifeChoices";
+import { LIFE_STORAGE, LIFE_SPHERES, lifeStats, type LifeAnswers, type LifeLook } from "@/lib/lifeChoices";
 import { formatRoundedMoney } from "@/lib/moneyFormat";
 import { buildTrail, nextTrailStep, pathUi, type TrailNode } from "@/lib/pathTrail";
-import { buildStarMap, type MapItem, type Star } from "@/lib/starMap";
+import { buildStarMap, type MapItem, type Star, type StarMap } from "@/lib/starMap";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { calculateWishJourney, PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, type PrimaryWishSummary } from "@/lib/wishJourney";
 
-type PathChallenge = JourneyChallenge & { path_order?: number | null; core_reward_amount?: number | null };
+type PathChallenge = JourneyChallenge & { path_order?: number | null; core_reward_amount?: number | null; image_url?: string | null };
 type CallsPayload = {
   available?: boolean;
   mine?: Array<{ id: string; status: string; reward: number; call: { kind: "call" | "mission"; title: string; baseReward: number } | null }>;
@@ -25,6 +27,20 @@ type CallsPayload = {
 };
 type MapPayload = { wishes?: Array<MapItem & { done: boolean }>; caught?: MapItem[]; own?: MapItem[]; notes?: MapItem[] };
 type StoredLife = { look?: LifeLook; answers?: LifeAnswers; main?: { sphere?: string } | null };
+
+/** The card's picture when a star has none: the kind's icon on its colour. */
+const KIND_ICON: Record<Star["kind"], { icon: LucideIcon; color: string }> = {
+  goal: { icon: StarIcon, color: "#e0a800" }, task: { icon: Trophy, color: "#2f8be0" }, call: { icon: Flame, color: "#f0673a" }, mission: { icon: Flame, color: "#f0673a" },
+  sealed: { icon: Lock, color: "#8f5be0" }, chest: { icon: KeyRound, color: "#e0a800" }, wish: { icon: Heart, color: "#e0508f" }, caught: { icon: Sparkles, color: "#1fb58f" },
+  own: { icon: BookOpen, color: "#5aa83a" }, note: { icon: NotebookPen, color: "#d49a1a" }, fog: { icon: Lock, color: "#6b7396" }
+};
+
+/** Quest stars show the quest's picture when it has one. */
+function withQuestImages(map: StarMap, rows: PathChallenge[] | null): StarMap {
+  const images = new Map((rows ?? []).filter((row) => row.image_url).map((row) => [row.id, row.image_url as string]));
+  if (!images.size) return map;
+  return { ...map, stars: map.stars.map((star) => (star.cluster === "path" && images.has(star.ref) ? { ...star, image: images.get(star.ref) } : star)) };
+}
 
 function readLife(): StoredLife | null {
   try {
@@ -115,16 +131,17 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, calls, chest?.openable, core?.level, locale]);
 
-  const map = useMemo(() => buildStarMap({
+  const map = useMemo(() => withQuestImages(buildStarMap({
     goal: { id: wish?.id ?? null, title: wish?.title ?? ui("chooseWish"), image: wish?.image_url ?? null },
     trail: nodes,
     wishes: mapData?.wishes ?? [],
     caught: mapData?.caught ?? [],
     own: mapData?.own ?? [],
     notes: mapData?.notes ?? []
+  }), rows)
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [nodes, mapData, wish?.id, wish?.title, wish?.image_url, locale]);
+  , [nodes, mapData, rows, wish?.id, wish?.title, wish?.image_url, locale]);
   const mapLabels = useMemo(() => {
     const labels: Record<string, string> = { aria: ui("mapAria") };
     for (const id of ["path", "calls", "wishes", "caught", "own", "notes"] as const) {
@@ -204,7 +221,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <PathStarMap
           map={map}
           labels={mapLabels}
-          ui={{ zoomIn: ui("zoomIn"), zoomOut: ui("zoomOut"), reset: ui("resetView"), expand: ui("expandMap"), collapse: ui("collapseMap") }}
+          ui={{ zoomIn: ui("zoomIn"), zoomOut: ui("zoomOut"), reset: ui("resetView"), expand: ui("expandMap"), collapse: ui("collapseMap"), explored: (n, m) => ui("explored", { n, m }) }}
+          hero={life?.look ? <LifeCharacter look={life.look} stats={lifeStats(life.answers ?? {})} size={60} /> : <span className="star-map-hero-dot"><UserRound size={18} /></span>}
           onSelect={(star) => { trackProductEvent("path_star_tapped", { kind: star.kind }); setSelected(star); }}
         />
         <p className="path-map-hint">{ui("mapHint")}</p>
@@ -228,7 +246,10 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <Sheet backCloses title={ui(starKind(selected))} closeLabel="×" onClose={() => setSelected(null)}>
           <div className="path-props">
             {/* eslint-disable-next-line @next/next/no-img-element -- wish covers come from any host the person chose */}
-            {selected.image ? <img className="path-props-cover" alt="" src={selected.image} /> : null}
+            {selected.image ? <img className="path-props-cover" alt="" src={selected.image} /> : (() => {
+              const { icon: Icon, color } = KIND_ICON[selected.kind];
+              return <span className="path-props-thumb" style={{ background: color }} aria-hidden="true"><Icon size={30} /></span>;
+            })()}
             {["task", "call", "mission", "sealed", "chest", "fog"].includes(selected.kind) ? <span className="path-eyebrow">{ui(`state.${selected.state}` as Parameters<typeof pathUi>[0])}</span> : null}
             <strong>{starTitle(selected)}</strong>
             {selected.reward ? <span className="path-chip">{ui("reward", { amount: money.format(selected.reward) })}</span> : null}

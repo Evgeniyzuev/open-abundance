@@ -127,8 +127,8 @@ export function buildStarMap(input: StarMapInput): StarMap {
   around("wishes", input.wishes.filter((wish) => wish.id !== input.goal.id).slice(0, 12).map((wish) => ({
     id: `w:${wish.id}`, kind: "wish", state: wish.done ? "done" : "open", title: wish.title, ref: wish.id, reward: null, r: 8, image: wish.image ?? null
   })));
-  around("caught", input.caught.slice(0, 14).map((post) => ({ id: `p:${post.id}`, kind: "caught", state: "open", title: post.title, ref: post.id, reward: null, r: 6 })));
-  around("own", input.own.slice(0, 12).map((post) => ({ id: `o:${post.id}`, kind: "own", state: "open", title: post.title, ref: post.id, reward: null, r: 7 })));
+  around("caught", input.caught.slice(0, 14).map((post) => ({ id: `p:${post.id}`, kind: "caught", state: "open", title: post.title, ref: post.id, reward: null, r: 6, image: post.image ?? null })));
+  around("own", input.own.slice(0, 12).map((post) => ({ id: `o:${post.id}`, kind: "own", state: "open", title: post.title, ref: post.id, reward: null, r: 7, image: post.image ?? null })));
   around("notes", input.notes.slice(0, 10).map((note) => ({ id: `n:${note.id}`, kind: "note", state: "open", title: note.title, ref: note.id, reward: null, r: 6 })));
 
   const radius = Math.max(...stars.map((star) => Math.hypot(star.x, star.y))) + 40;

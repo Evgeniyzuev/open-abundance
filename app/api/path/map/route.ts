@@ -7,6 +7,8 @@ import { getAuthenticatedUser } from "@/lib/serverSupabase";
 // things, not an archive.
 type Db = { from: (table: string) => any };
 
+export const dynamic = "force-dynamic";
+
 const clip = (value: unknown, length = 80) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, length) : "");
 
 export async function GET(request: NextRequest) {
@@ -25,6 +27,17 @@ export async function GET(request: NextRequest) {
   const liked = likedIds.length
     ? await db.from("feed_posts").select("id,title,body,post_type").in("id", likedIds).is("deleted_at", null)
     : { data: [] };
+  // A thumbnail per post: the first picture (or video frame) attached to it.
+  const postIds = [...likedIds, ...((own.data ?? []) as Array<{ id: string }>).map((row) => row.id)];
+  const media = postIds.length
+    ? await db.from("feed_post_media").select("post_id,media_type,media_url,thumbnail_url,sort_order").in("post_id", postIds).order("sort_order", { ascending: true })
+    : { data: [] };
+  const thumbs = new Map<string, string>();
+  for (const row of (media.data ?? []) as Array<{ post_id: string; media_type: string; media_url: string | null; thumbnail_url: string | null }>) {
+    if (thumbs.has(row.post_id)) continue;
+    const url = row.thumbnail_url || (row.media_type === "image" ? row.media_url : null);
+    if (url && /^https:\/\//.test(url)) thumbs.set(row.post_id, url);
+  }
   const likedById = new Map(((liked.data ?? []) as Array<{ id: string; title: string | null; body: string | null; post_type: string }>).map((row) => [row.id, row]));
 
   return NextResponse.json({
@@ -36,8 +49,8 @@ export async function GET(request: NextRequest) {
       category: typeof row.category === "string" ? row.category : null,
       fromStory: Boolean(row.cloned_from_wish_id || row.original_wish_id)
     })),
-    caught: likedIds.map((id) => likedById.get(id)).filter(Boolean).map((row) => ({ id: row!.id, title: clip(row!.title) || clip(row!.body, 60), kind: row!.post_type })),
-    own: ((own.data ?? []) as Array<Record<string, unknown>>).map((row) => ({ id: String(row.id), title: clip(row.title) || clip(row.body, 60), kind: String(row.post_type ?? "") })),
+    caught: likedIds.map((id) => likedById.get(id)).filter(Boolean).map((row) => ({ id: row!.id, title: clip(row!.title) || clip(row!.body, 60), kind: row!.post_type, image: thumbs.get(row!.id) ?? null })),
+    own: ((own.data ?? []) as Array<Record<string, unknown>>).map((row) => ({ id: String(row.id), title: clip(row.title) || clip(row.body, 60), kind: String(row.post_type ?? ""), image: thumbs.get(String(row.id)) ?? null })),
     notes: noticed.error ? [] : ((noticed.data ?? []) as Array<Record<string, unknown>>).map((row) => ({ id: String(row.id), title: clip(row.text, 60), action: clip(row.action, 120) }))
   }, { headers: NO_STORE_HEADERS });
 }

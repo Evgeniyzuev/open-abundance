@@ -1,7 +1,7 @@
 "use client";
 
 import { Compass, Maximize2, Minimize2, Minus, Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useHistoryLayer } from "@/lib/historyLayer";
 import { panBy, project, rotateAt, startCamera, zoomAt, hitStar, type Camera, type Star, type StarKind, type StarMap } from "@/lib/starMap";
 
@@ -26,11 +26,28 @@ const CLUSTER_COLOR: Record<string, string> = { path: "#7cc4ff", calls: "#ff8a5c
 type Props = {
   map: StarMap;
   labels: Record<string, string>;
-  ui: { zoomIn: string; zoomOut: string; reset: string; expand: string; collapse: string };
+  ui: { zoomIn: string; zoomOut: string; reset: string; expand: string; collapse: string; explored: (visited: number, total: number) => string };
+  /** The person's character (from the mini path); it stands on the current step and walks to a tapped star. */
+  hero?: ReactNode;
   onSelect: (star: Star) => void;
 };
 
-export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
+const VISITED_KEY = "oa.starMap.visited";
+const WALK_MS = 650;
+
+function readVisited(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(VISITED_KEY);
+    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Stars that count for exploration: everything lit, not the fog and not the goal. */
+const explorable = (star: Star) => star.kind !== "fog" && star.kind !== "goal";
+
+export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -59,10 +76,19 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     return () => observer.disconnect();
   }, []);
 
-  // A fresh first view when the map or the box changes size a lot (first load, full screen).
+  // The view starts over only on the first load, on full screen and back, or until the person has moved the map.
+  // Data refreshes and small height changes (the phone's address bar) keep the zoom the person chose.
+  const touchedRef = useRef(false);
+  const lastSizeRef = useRef({ width: 0, height: 0 });
   useEffect(() => {
     if (!size.width) return;
-    cameraRef.current = startCamera(map, size.width, size.height);
+    const last = lastSizeRef.current;
+    const bigResize = !last.width || Math.abs(size.width - last.width) / last.width > 0.2 || Math.abs(size.height - last.height) / last.height > 0.2;
+    lastSizeRef.current = size;
+    if (!cameraRef.current || bigResize || !touchedRef.current) {
+      cameraRef.current = startCamera(map, size.width, size.height);
+      if (bigResize) touchedRef.current = false;
+    }
     backgroundRef.current = Array.from({ length: Math.round((size.width * size.height) / 2600) }, (_, index) => ({
       x: ((index * 7919) % 1000) / 1000 * size.width,
       y: ((index * 104729) % 1000) / 1000 * size.height,
@@ -72,6 +98,57 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     drawRef.current();
     // Only a new map or a new box size starts the view over.
   }, [map, size.width, size.height]);
+
+  const imagesRef = useRef(new Map<string, HTMLImageElement | null>());
+  const imageFor = (url: string): HTMLImageElement | null => {
+    const cached = imagesRef.current.get(url);
+    if (cached !== undefined) return cached && cached.complete && cached.naturalWidth ? cached : null;
+    const image = new window.Image();
+    image.decoding = "async";
+    image.onload = () => drawRef.current();
+    image.onerror = () => imagesRef.current.set(url, null);
+    image.src = url;
+    imagesRef.current.set(url, image);
+    return null;
+  };
+
+  // Exploration: stars the person has visited (tapped) stay on the device; the rest twinkle as new.
+  const [visited, setVisited] = useState<Set<string>>(() => new Set());
+  useEffect(() => { setVisited(readVisited()); }, []);
+  const visitedRef = useRef(visited);
+  visitedRef.current = visited;
+  const explorableStars = map.stars.filter(explorable);
+  const visitedCount = explorableStars.filter((star) => visited.has(star.id)).length;
+
+  // The hero stands on the current step (or the goal) and walks to the star the person taps.
+  const heroRef = useRef<HTMLDivElement>(null);
+  const homeStar = map.stars.find((star) => star.state === "current" && star.kind === "task") ?? map.stars[0];
+  const heroAt = useRef<{ x: number; y: number } | null>(null);
+  const walkRef = useRef<{ from: { x: number; y: number }; to: Star; start: number } | null>(null);
+  const burstRef = useRef<{ x: number; y: number; start: number; color: string } | null>(null);
+  const reducedMotion = useRef(false);
+  useEffect(() => { reducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }, []);
+  useEffect(() => { if (!walkRef.current) heroAt.current = { x: homeStar.x, y: homeStar.y }; }, [homeStar.x, homeStar.y]);
+
+  const arrive = useCallback((star: Star) => {
+    heroAt.current = { x: star.x, y: star.y };
+    walkRef.current = null;
+    burstRef.current = { x: star.x, y: star.y, start: performance.now(), color: COLOR[star.kind] };
+    if (explorable(star) && !visitedRef.current.has(star.id)) {
+      const next = new Set(visitedRef.current);
+      next.add(star.id);
+      setVisited(next);
+      try { window.localStorage.setItem(VISITED_KEY, JSON.stringify([...next].slice(-400))); } catch { /* storage off */ }
+    }
+    drawRef.current();
+    onSelect(star);
+  }, [onSelect]);
+
+  const walkTo = useCallback((star: Star) => {
+    const from = heroAt.current ?? { x: homeStar.x, y: homeStar.y };
+    if (reducedMotion.current || Math.hypot(star.x - from.x, star.y - from.y) < 1) return arrive(star);
+    walkRef.current = { from, to: star, start: performance.now() };
+  }, [arrive, homeStar.x, homeStar.y]);
 
   const draw = useCallback((time = 0) => {
     const canvas = canvasRef.current;
@@ -84,6 +161,21 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const { width, height } = size;
+
+    // The walk: the hero moves along a straight line, the view drifts after it, then the star opens.
+    const walk = walkRef.current;
+    let heroWorld = heroAt.current ?? { x: homeStar.x, y: homeStar.y };
+    if (walk) {
+      const t = Math.min(1, (performance.now() - walk.start) / WALK_MS);
+      const ease = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      heroWorld = { x: walk.from.x + (walk.to.x - walk.from.x) * ease, y: walk.from.y + (walk.to.y - walk.from.y) * ease };
+      const spot = project(camera, width, height, heroWorld);
+      const margin = Math.min(width, height) * 0.22;
+      if (spot.x < margin || spot.x > width - margin || spot.y < margin || spot.y > height - margin) {
+        cameraRef.current = panBy(camera, (width / 2 - spot.x) * 0.08, (height / 2 - spot.y) * 0.08);
+      }
+      if (t >= 1) { walkRef.current = null; window.setTimeout(() => arrive(walk.to), 0); }
+    }
 
     const sky = ctx.createLinearGradient(0, 0, 0, height);
     sky.addColorStop(0, "#070a1c");
@@ -130,6 +222,20 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     }
     ctx.setLineDash([]);
 
+    // Footprints of the walk in progress.
+    if (walk) {
+      const a = project(camera, width, height, walk.from);
+      const b = project(camera, width, height, heroWorld);
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([2, 7]);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     for (const star of map.stars) {
       const spot = project(camera, width, height, star);
       if (spot.x < -40 || spot.y < -40 || spot.x > width + 40 || spot.y > height + 40) continue;
@@ -150,6 +256,32 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
       if (star.kind !== "fog") {
         ctx.strokeStyle = color;
         ctx.lineWidth = star.state === "current" || star.kind === "goal" ? 3 : 1.5;
+        ctx.stroke();
+      }
+      // A picture (quest, wish, post) fills the star once it is big enough to read.
+      const picture = star.image && radius * 2 >= 18 ? imageFor(star.image) : null;
+      if (picture) {
+        const size2 = Math.max(radius * 2.2, 20);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(spot.x, spot.y, size2 / 2, 0, Math.PI * 2);
+        ctx.clip();
+        const scale = Math.max(size2 / picture.naturalWidth, size2 / picture.naturalHeight);
+        ctx.drawImage(picture, spot.x - (picture.naturalWidth * scale) / 2, spot.y - (picture.naturalHeight * scale) / 2, picture.naturalWidth * scale, picture.naturalHeight * scale);
+        ctx.restore();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(spot.x, spot.y, size2 / 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Not visited yet: a slow sparkle ring invites a look.
+      if (explorable(star) && !visitedRef.current.has(star.id)) {
+        const phase = (((time / 1400 + (star.x + star.y) / 97) % 1) + 1) % 1;
+        ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - phase)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(spot.x, spot.y, radius + 3 + phase * 9, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (star.kind === "fog" || star.kind === "sealed") {
@@ -176,6 +308,31 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
       }
     }
 
+    // A small burst where the hero arrived.
+    const burst = burstRef.current;
+    if (burst) {
+      const t = (performance.now() - burst.start) / 700;
+      if (t >= 1) burstRef.current = null;
+      else {
+        const spot = project(camera, width, height, burst);
+        for (let ray = 0; ray < 10; ray += 1) {
+          const angle = (ray / 10) * Math.PI * 2;
+          const distance = 8 + t * 34;
+          ctx.fillStyle = `${burst.color}${Math.round((1 - t) * 255).toString(16).padStart(2, "0")}`;
+          ctx.beginPath();
+          ctx.arc(spot.x + Math.cos(angle) * distance, spot.y + Math.sin(angle) * distance, 2.2 * (1 - t) + 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // The hero is an HTML element over the canvas, so it can be the person's own SVG character.
+    if (heroRef.current) {
+      const spot = project(cameraRef.current ?? camera, width, height, heroWorld);
+      const bob = walk ? Math.sin(time / 60) * 2 : 0;
+      heroRef.current.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y + bob)}px) translate(-50%, -100%)`;
+    }
+
     // Constellation names.
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -187,7 +344,7 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
       ctx.fillStyle = `${CLUSTER_COLOR[cluster.id]}dd`;
       ctx.fillText(label.toUpperCase(), spot.x, spot.y);
     }
-  }, [labels, map, size]);
+  }, [arrive, homeStar.x, homeStar.y, labels, map, size]);
 
   useEffect(() => {
     drawRef.current = () => draw(performance.now());
@@ -207,7 +364,7 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
   function onClick() {
     const star = tapStar.current;
     tapStar.current = null;
-    if (star) onSelect(star);
+    if (star) walkTo(star);
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -234,6 +391,7 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     if (list.length === 1) {
       if (Math.hypot(point.x - gesture.current.startX, point.y - gesture.current.startY) > 6) gesture.current.moved = true;
       cameraRef.current = panBy(camera, point.x - previous.x, point.y - previous.y);
+      if (gesture.current.moved) touchedRef.current = true;
     } else if (list.length >= 2) {
       const [a, b] = list;
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -247,6 +405,7 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
       gesture.current.distance = distance;
       gesture.current.angle = angle;
       cameraRef.current = next;
+      touchedRef.current = true;
     }
     drawRef.current();
   }
@@ -277,6 +436,7 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     cameraRef.current = event.shiftKey
       ? rotateAt(camera, size.width, size.height, at, event.deltaY / 400)
       : zoomAt(camera, size.width, size.height, at, Math.exp(-event.deltaY / 400));
+    touchedRef.current = true;
     drawRef.current();
   }
 
@@ -293,6 +453,7 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     const camera = cameraRef.current;
     if (!camera) return;
     cameraRef.current = zoomAt(camera, size.width, size.height, { x: size.width / 2, y: size.height / 2 }, factor);
+    touchedRef.current = true;
     drawRef.current();
   };
 
@@ -306,6 +467,7 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
     else if (event.key === "-") cameraRef.current = zoomAt(camera, size.width, size.height, { x: size.width / 2, y: size.height / 2 }, 0.8);
     else if (event.key === "0") cameraRef.current = startCamera(map, size.width, size.height);
     else return;
+    touchedRef.current = event.key !== "0";
     event.preventDefault();
     drawRef.current();
   }
@@ -326,10 +488,12 @@ export default function PathStarMap({ map, labels, ui, onSelect }: Props) {
         onWheel={onWheel}
         onKeyDown={onKeyDown}
       />
+      {hero ? <div className="star-map-hero" ref={heroRef} aria-hidden="true">{hero}</div> : null}
+      {explorableStars.length ? <span className="star-map-explored">{ui.explored(visitedCount, explorableStars.length)}</span> : null}
       <div className="star-map-tools">
         <button type="button" aria-label={ui.zoomIn} onClick={() => step(1.3)}><Plus size={18} /></button>
         <button type="button" aria-label={ui.zoomOut} onClick={() => step(1 / 1.3)}><Minus size={18} /></button>
-        <button type="button" aria-label={ui.reset} onClick={() => { cameraRef.current = startCamera(map, size.width, size.height); drawRef.current(); }}><Compass size={18} /></button>
+        <button type="button" aria-label={ui.reset} onClick={() => { cameraRef.current = startCamera(map, size.width, size.height); touchedRef.current = false; heroAt.current = { x: homeStar.x, y: homeStar.y }; walkRef.current = null; drawRef.current(); }}><Compass size={18} /></button>
         <button type="button" aria-label={expanded ? ui.collapse : ui.expand} onClick={() => (expanded ? closeExpanded() : setExpanded(true))}>{expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
       </div>
       {/* The same stars as a list, for screen readers and keyboards. */}

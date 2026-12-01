@@ -812,6 +812,14 @@ export default function AppNavigation() {
   );
 
   // Everything Home showed before «Путь»; with the trail on it lives under one fold, nothing removed.
+  // Under the Path the folded cards ask the server for quests and more on their own; they wait a little so the map's
+  // requests are not slowed by parallel copies (docs/PATH_EXPERIENCE.md, fast map loading).
+  const [pathRestReady, setPathRestReady] = useState(false);
+  useEffect(() => {
+    if (!pathHome || !showHome || pathRestReady) return;
+    const timer = window.setTimeout(() => setPathRestReady(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [pathHome, showHome, pathRestReady]);
   const homeRest = (
     <>
       <NovaDailyCard
@@ -895,7 +903,7 @@ export default function AppNavigation() {
           ) : null}
           {pathHome ? (
             <HomeFold icon={<Sparkles size={17} />} label={pathUi("more", locale)} hint={pathUi("moreHint", locale)}>
-              {homeRest}
+              {pathRestReady ? homeRest : null}
             </HomeFold>
           ) : homeRest}
           {pathHome ? null : homeNotices}

@@ -3,7 +3,7 @@
 import PathHomeSky from "@/components/PathHomeSky";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Backpack, BookOpen, Flame, Heart, KeyRound, Lock, NotebookPen, Sparkles, Star as StarIcon, Trophy, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
@@ -94,6 +94,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     trackProductEvent("path_find_opened", { key: find?.key ?? "" });
   }
   const userId = user?.id ?? null;
+  const currentUserRef = useRef(userId);
+  currentUserRef.current = userId;
 
   // The last map stays on the device: the next visit draws it at once and the fresh data replaces it quietly.
   const cacheKey = userId ? `oa.starMap.cache:${userId}` : null;
@@ -111,28 +113,40 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     } catch { /* a broken cache is ignored */ }
   }, [cacheKey]);
 
+  // Each answer is used as soon as it comes, unless a newer request's answer is already on screen: a re-run of this
+  // effect (locale or view settling on start) must not throw away a slow first answer. The same data is not asked
+  // again within a few seconds, because parallel copies of these requests slow each other down.
+  const fetchSeq = useRef({ next: 0, rows: -1, calls: -1, map: -1 });
+  const lastFetch = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   useEffect(() => {
     if (!active || !userId) return;
-    let cancelled = false;
+    const key = `${userId}:${refreshNonce}:${locale}`;
+    if (lastFetch.current.key === key && Date.now() - lastFetch.current.at < 15_000) return;
+    lastFetch.current = { key, at: Date.now() };
+    const seq = (fetchSeq.current.next += 1);
+    const owner = userId;
+    const take = (part: "rows" | "calls" | "map", apply: () => void) => {
+      if (owner !== currentUserRef.current || seq < fetchSeq.current[part]) return;
+      fetchSeq.current[part] = seq;
+      apply();
+    };
     void fetchWithSupabaseAuth(`/api/challenges?auth=required&ts=${Date.now()}`, { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { challenges?: PathChallenge[]; viewerLevel?: number } | null) => {
-        if (cancelled) return;
+      .then((payload: { challenges?: PathChallenge[]; viewerLevel?: number } | null) => take("rows", () => {
         // The quests answer already knows the Core level, so the trail does not wait for the profile to load.
         if (typeof payload?.viewerLevel === "number") setCachedLevel(payload.viewerLevel);
         setRows(payload?.challenges ?? []);
-      })
-      .catch(() => { if (!cancelled) setRows([]); });
+      }))
+      .catch(() => take("rows", () => setRows((current) => current ?? [])));
     const sphere = readLife()?.main?.sphere;
     void fetchWithSupabaseAuth(`/api/word-calls?locale=${locale}${sphere ? `&sphere=${sphere}` : ""}`, { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: CallsPayload | null) => { if (!cancelled) setCalls(payload ?? {}); })
-      .catch(() => { if (!cancelled) setCalls({}); });
+      .then((payload: CallsPayload | null) => take("calls", () => setCalls(payload ?? {})))
+      .catch(() => take("calls", () => setCalls((current) => current ?? {})));
     void fetchWithSupabaseAuth("/api/path/map", { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: MapPayload | null) => { if (!cancelled) setMapData(payload ?? {}); })
-      .catch(() => { if (!cancelled) setMapData({}); });
-    return () => { cancelled = true; };
+      .then((payload: MapPayload | null) => take("map", () => setMapData(payload ?? {})))
+      .catch(() => take("map", () => setMapData((current) => current ?? {})));
   }, [active, userId, locale, refreshNonce]);
 
   useEffect(() => {

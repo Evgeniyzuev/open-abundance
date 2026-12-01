@@ -94,6 +94,22 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   }
   const userId = user?.id ?? null;
 
+  // The last map stays on the device: the next visit draws it at once and the fresh data replaces it quietly.
+  const cacheKey = userId ? `oa.starMap.cache:${userId}` : null;
+  const [cachedLevel, setCachedLevel] = useState<number | null>(null);
+  useEffect(() => {
+    if (!cacheKey) return;
+    try {
+      const raw = window.localStorage.getItem(cacheKey);
+      if (!raw) return;
+      const cached = JSON.parse(raw) as { rows?: PathChallenge[]; calls?: CallsPayload; mapData?: MapPayload; level?: number };
+      setRows((current) => current ?? cached.rows ?? null);
+      setCalls((current) => current ?? cached.calls ?? null);
+      setMapData((current) => current ?? cached.mapData ?? null);
+      if (typeof cached.level === "number") setCachedLevel(cached.level);
+    } catch { /* a broken cache is ignored */ }
+  }, [cacheKey]);
+
   useEffect(() => {
     if (!active || !userId) return;
     let cancelled = false;
@@ -113,6 +129,17 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     return () => { cancelled = true; };
   }, [active, userId, locale, refreshNonce]);
 
+  useEffect(() => {
+    if (!cacheKey || !rows || !calls || !mapData || !core) return;
+    // Long texts are not needed to draw the trail; they would only fill the storage.
+    const lean = rows.map((row) => {
+      const copy: Record<string, unknown> = { ...row };
+      for (const key of ["description", "instructions", "requirements", "verification_logic"]) delete copy[key];
+      return copy;
+    });
+    try { window.localStorage.setItem(cacheKey, JSON.stringify({ rows: lean, calls, mapData, level: core.level ?? 0 })); } catch { /* storage full or off */ }
+  }, [cacheKey, rows, calls, mapData, core]);
+
   // Leaving Home (a tab, Back) closes its sheets, so they do not wait on a hidden screen.
   useEffect(() => {
     if (active) return;
@@ -129,7 +156,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
 
   const nodes = useMemo(() => {
     if (!rows) return [];
-    const level = core?.level ?? 0;
+    const level = core?.level ?? cachedLevel ?? 0;
     const current = selectJourneyChallenge(rows, level);
     const title = (row: PathChallenge) => row.title?.[locale] ?? row.title?.en ?? "";
     return buildTrail({
@@ -142,7 +169,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     });
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, calls, chest?.openable, core?.level, locale]);
+  }, [rows, calls, chest?.openable, core?.level, cachedLevel, locale]);
 
   const map = useMemo(() => withQuestImages(buildStarMap({
     goal: { id: wish?.id ?? null, title: wish?.title ?? ui("chooseWish"), image: wish?.image_url ?? null },
@@ -238,8 +265,9 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <button className="path-nova" type="button" aria-label={ui("nova")} onClick={onOpenNova}>
           <Image src="/nova-fox-robot.webp" alt="" width={40} height={40} />
         </button>
-        {/* Drawn once everything that places stars is in: quests, calls, the map data and the Core level (it picks the current step). */}
-        {rows === null || mapData === null || calls === null || !core ? <div className="star-map" aria-busy="true" /> : <PathStarMap
+        {/* The sky at once; the map as soon as the trail is known (quests + Core level, or the last map from the device).
+            Calls, wishes, posts and notes light up when they arrive, without moving the view. */}
+        {rows === null || (!core && cachedLevel === null) ? <div className="star-map star-map-sky" aria-busy="true" /> : <PathStarMap
           map={map}
           labels={mapLabels}
           ui={{ zoomIn: ui("zoomIn"), zoomOut: ui("zoomOut"), reset: ui("resetView"), expand: ui("expandMap"), collapse: ui("collapseMap"), explored: (n, m) => ui("explored", { n, m }) }}

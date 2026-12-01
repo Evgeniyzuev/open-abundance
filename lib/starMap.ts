@@ -192,7 +192,13 @@ export function startCamera(map: StarMap, width: number, height: number): Camera
     // Shift the picture left by half the button column, so nothing hides under the buttons.
     return { x: (left + right) / 2 + EDGE.tools / 2 / zoom, y: (top + bottom) / 2 + (EDGE.top - EDGE.bottom) / 2 / zoom, zoom, angle: 0 };
   };
-  const all = fit(map.stars);
+  // Every constellation's usual place counts too, so the first view already has room for ones still loading.
+  const places = (Object.keys(CLUSTER_ANGLE) as Array<keyof typeof CLUSTER_ANGLE>).map((id) => {
+    const angle = (CLUSTER_ANGLE[id] * Math.PI) / 180;
+    const distance = CLUSTER_DISTANCE + 46;
+    return { id: `place:${id}`, kind: "fog", state: "fog", cluster: null, title: "", ref: id, reward: null, x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, r: 0 } as Star;
+  });
+  const all = fit([...map.stars, ...places]);
   // The whole sky when it is not too small to read; otherwise the trail and the goal, with the nearest stars around.
   if (all.zoom >= 0.38) return all;
   const trail = map.stars.filter((star) => star.cluster === "path" || star.kind === "goal");

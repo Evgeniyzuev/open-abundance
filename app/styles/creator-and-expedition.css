@@ -679,6 +679,14 @@
 .path-map-wrap { position: relative; display: grid; gap: 6px; }
 .path-map-hint { margin: 0; text-align: center; color: var(--muted); font-size: 0.78rem; }
 .star-map { position: relative; height: min(62vh, 460px); min-height: 300px; border-radius: 22px; overflow: hidden; background: #070a1c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.star-map-sky { background:
+  radial-gradient(1px 1px at 12% 18%, #fff8, transparent), radial-gradient(1px 1px at 72% 12%, #fff9, transparent), radial-gradient(1.4px 1.4px at 38% 42%, #fffa, transparent),
+  radial-gradient(1px 1px at 86% 38%, #fff7, transparent), radial-gradient(1px 1px at 22% 70%, #fff8, transparent), radial-gradient(1.4px 1.4px at 58% 78%, #fff9, transparent),
+  radial-gradient(1px 1px at 90% 86%, #fff6, transparent), radial-gradient(1px 1px at 46% 92%, #fff7, transparent), radial-gradient(60% 45% at 50% 45%, #1a1f4a80, transparent),
+  linear-gradient(#070a1c, #120a24); }
+.star-map-sky::after { content: ""; position: absolute; left: 50%; top: 42%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: #ffd66b; box-shadow: 0 0 30px 10px #ffd66b55; animation: star-sky-pulse 1.6s ease-in-out infinite; }
+@keyframes star-sky-pulse { 50% { transform: scale(1.25); opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .star-map-sky::after { animation: none; } }
 .star-map canvas { display: block; touch-action: none; cursor: grab; outline: none; }
 .star-map canvas:active { cursor: grabbing; }
 .star-map canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--accent-fill); }

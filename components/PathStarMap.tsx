@@ -80,14 +80,20 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
 
   // The view starts over only on the first load, on full screen and back, or until the person has moved the map.
   // Data refreshes and small height changes (the phone's address bar) keep the zoom the person chose.
+  // Constellations arriving later (calls, posts, notes) never move the view; only a changed trail may, and only while
+  // the person has not moved the map themselves.
   const touchedRef = useRef(false);
   const lastSizeRef = useRef({ width: 0, height: 0 });
+  const trailKeyRef = useRef("");
+  const trailKey = map.stars.filter((star) => (star.cluster === "path" && star.kind !== "chest" && star.kind !== "find") || star.kind === "goal").map((star) => `${star.id}:${star.state}`).join("|");
   useEffect(() => {
     if (!size.width) return;
     const last = lastSizeRef.current;
     const bigResize = !last.width || Math.abs(size.width - last.width) / last.width > 0.2 || Math.abs(size.height - last.height) / last.height > 0.2;
     lastSizeRef.current = size;
-    if (!cameraRef.current || bigResize || !touchedRef.current) {
+    const trailChanged = trailKeyRef.current !== trailKey;
+    trailKeyRef.current = trailKey;
+    if (!cameraRef.current || bigResize || (trailChanged && !touchedRef.current)) {
       cameraRef.current = startCamera(map, size.width, size.height);
       if (bigResize) touchedRef.current = false;
     }
@@ -98,8 +104,9 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       a: 0.25 + ((index * 31) % 50) / 100
     }));
     drawRef.current();
-    // Only a new map or a new box size starts the view over.
-  }, [map, size.width, size.height]);
+    // map is read for the first view only; trailKey decides when the view may start over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trailKey, size.width, size.height]);
 
   const imagesRef = useRef(new Map<string, HTMLImageElement | null>());
   const imageFor = (url: string): HTMLImageElement | null => {

@@ -1,5 +1,6 @@
 "use client";
 
+import PathHomeSky from "@/components/PathHomeSky";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
@@ -47,7 +48,7 @@ function TabLoading() {
 }
 const AiChatApp = dynamic(() => import("@/components/AiChatApp"), { ssr: false, loading: TabLoading });
 const LifeChoicesOverlay = dynamic(() => import("@/components/LifeChoices").then((module) => module.LifeChoicesOverlay), { ssr: false });
-const PathHome = dynamic(() => import("@/components/PathHome"), { ssr: false });
+const PathHome = dynamic(() => import("@/components/PathHome"), { ssr: false, loading: PathHomeSky });
 const WordCallsApp = dynamic(() => import("@/components/WordCallsApp"), { ssr: false });
 const NoticedCard = dynamic(() => import("@/components/NoticedCard").then((module) => module.NoticedCard), { ssr: false });
 const ChallengesApp = dynamic(() => import("@/components/ChallengesApp"), { ssr: false, loading: TabLoading });

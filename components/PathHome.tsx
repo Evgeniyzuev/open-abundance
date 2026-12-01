@@ -1,5 +1,6 @@
 "use client";
 
+import PathHomeSky from "@/components/PathHomeSky";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -115,7 +116,12 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     let cancelled = false;
     void fetchWithSupabaseAuth(`/api/challenges?auth=required&ts=${Date.now()}`, { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { challenges?: PathChallenge[] } | null) => { if (!cancelled) setRows(payload?.challenges ?? []); })
+      .then((payload: { challenges?: PathChallenge[]; viewerLevel?: number } | null) => {
+        if (cancelled) return;
+        // The quests answer already knows the Core level, so the trail does not wait for the profile to load.
+        if (typeof payload?.viewerLevel === "number") setCachedLevel(payload.viewerLevel);
+        setRows(payload?.challenges ?? []);
+      })
       .catch(() => { if (!cancelled) setRows([]); });
     const sphere = readLife()?.main?.sphere;
     void fetchWithSupabaseAuth(`/api/word-calls?locale=${locale}${sphere ? `&sphere=${sphere}` : ""}`, { cache: "no-store" }, { authRequired: true })
@@ -197,7 +203,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const progress = journey.targetAmount ? Math.min(100, (journey.savedAmount / journey.targetAmount) * 100) : 0;
   const sphere = life?.main?.sphere ? LIFE_SPHERES.find((item) => item.key === life.main?.sphere) : null;
 
-  if (!user) return null;
+  if (!user) return <PathHomeSky />;
 
   function act(node: TrailNode) {
     trackProductEvent("path_step_opened", { kind: node.kind, state: node.state });

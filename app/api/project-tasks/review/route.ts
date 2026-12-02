@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   if (!isGrowthOperator(user.id)) return json({ error: "Only operators review tasks." }, 403);
   const payload = (await request.json().catch(() => null)) as { runId?: unknown; approve?: unknown } | null;
   const db = createServiceSupabaseClient() as any;
-  const { data, error: reviewError } = await db.rpc("review_project_task_run", { p_run_id: String(payload?.runId ?? ""), p_approve: payload?.approve === true, p_reviewer: user.id });
+  const { data, error: reviewError } = await db.rpc("review_oa_task_run", { p_run_id: String(payload?.runId ?? ""), p_approve: payload?.approve === true, p_reviewer: user.id });
   if (reviewError) return json({ error: reviewError.message }, 500);
   const result = data?.[0] ?? null;
   await recordProductEvent({ eventName: "project_task_reviewed", source: "server", userId: user.id, properties: { status: String(result?.run_status ?? "") } }).catch(() => undefined);

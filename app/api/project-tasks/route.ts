@@ -26,12 +26,12 @@ export async function GET(request: NextRequest) {
   const db = createServiceSupabaseClient() as Db;
   const now = new Date();
   const viewer = await viewerOf(db, user.id);
-  const { data: rows, error: tasksError } = await db.from("project_tasks").select("*").eq("is_active", true).limit(200);
+  const { data: rows, error: tasksError } = await db.from("oa_tasks").select("*").eq("is_active", true).limit(200);
   // Until the migration is applied the board simply stays hidden.
   if (tasksError) return json({ available: false, tasks: [], review: [] });
   const tasks = sortTasks((rows ?? []) as TaskRow[]).filter((task) => isVisible(task, viewer, now));
   const ids = tasks.map((task) => task.id);
-  const { data: runs } = ids.length ? await db.from("project_task_runs").select("task_id,period,status").eq("user_id", user.id).in("task_id", ids) : { data: [] };
+  const { data: runs } = ids.length ? await db.from("oa_task_runs").select("task_id,period,status").eq("user_id", user.id).in("task_id", ids) : { data: [] };
   const text = (value: { ru?: string; en?: string }) => value?.[locale] ?? value?.en ?? value?.ru ?? "";
   const views: TaskView[] = tasks.map((task) => {
     const run = (runs ?? []).find((item: { task_id: string; period: string }) => item.task_id === task.id && item.period === periodFor(task.schedule, now));
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
   });
   let review: Array<{ id: string; taskTitle: string; note: string; period: string; createdAt: string }> = [];
   if (viewer.operator) {
-    const { data: waiting } = await db.from("project_task_runs").select("id,task_id,note,period,created_at").eq("status", "submitted").order("created_at").limit(50);
+    const { data: waiting } = await db.from("oa_task_runs").select("id,task_id,note,period,created_at").eq("status", "submitted").order("created_at").limit(50);
     const titles = new Map<string, string>(((rows ?? []) as TaskRow[]).map((task) => [task.id, text(task.title)]));
     review = (waiting ?? []).map((run: { id: string; task_id: string; note: string; period: string; created_at: string }) => ({ id: run.id, taskTitle: titles.get(run.task_id) ?? "", note: run.note, period: run.period, createdAt: run.created_at }));
   }
@@ -59,17 +59,17 @@ export async function POST(request: NextRequest) {
   const note = cleanNote(payload?.note);
   if (note === null) return json({ error: "The note is too long." }, 400);
   const db = createServiceSupabaseClient() as Db;
-  const { data: task } = await db.from("project_tasks").select("*").eq("id", String(payload?.taskId ?? "")).eq("is_active", true).maybeSingle();
+  const { data: task } = await db.from("oa_tasks").select("*").eq("id", String(payload?.taskId ?? "")).eq("is_active", true).maybeSingle();
   const now = new Date();
   const viewer = await viewerOf(db, user.id);
   if (!task || !isVisible(task as TaskRow, viewer, now)) return json({ error: "Task not found." }, 404);
   if (task.audience === "open" && lockFor(task as TaskRow, viewer)) return json({ error: "This task opens later." }, 403);
   if (task.needs_review && !note) return json({ error: "Add a short note or a link to the result." }, 400);
   const period = periodFor(task.schedule, now);
-  let { data: run, error: insertError } = await db.from("project_task_runs").insert({ task_id: task.id, user_id: user.id, period, note: note ?? "" }).select("id").single();
+  let { data: run, error: insertError } = await db.from("oa_task_runs").insert({ task_id: task.id, user_id: user.id, period, note: note ?? "" }).select("id").single();
   if (insertError?.code === "23505") {
     // A returned task may be sent again in the same period with a new note.
-    const retry = await db.from("project_task_runs").update({ status: "submitted", note: note ?? "", reviewed_at: null, reviewed_by: null, created_at: now.toISOString() })
+    const retry = await db.from("oa_task_runs").update({ status: "submitted", note: note ?? "", reviewed_at: null, reviewed_by: null, created_at: now.toISOString() })
       .eq("task_id", task.id).eq("user_id", user.id).eq("period", period).eq("status", "rejected").select("id").maybeSingle();
     if (!retry.data) return json({ error: "Already sent for this period." }, 409);
     run = retry.data;
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
   if (insertError || !run) return json({ error: insertError?.message ?? "Could not save." }, 500);
   let status: RunStatus = "submitted";
   if (!task.needs_review) {
-    const { data: reviewed, error: reviewError } = await db.rpc("review_project_task_run", { p_run_id: run.id, p_approve: true, p_reviewer: user.id });
+    const { data: reviewed, error: reviewError } = await db.rpc("review_oa_task_run", { p_run_id: run.id, p_approve: true, p_reviewer: user.id });
     if (reviewError) return json({ error: reviewError.message }, 500);
     status = (reviewed?.[0]?.run_status ?? "approved") as RunStatus;
   }

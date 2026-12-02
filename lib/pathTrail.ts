@@ -13,11 +13,13 @@ export type TrailNode = {
   /** challenge id, call entry id, sealed mission call id or "chest". */
   ref: string;
   reward: number | null;
+  /** Wallet reward of a quest, if any. */
+  wallet?: number | null;
   /** Side points (open calls, sealed missions, the chest) sit beside the trail, not on it. */
   side: boolean;
 };
 
-export type TrailQuest = { id: string; title: string; status: string | null; pathOrder: number | null; reward: number | null; eligible: boolean };
+export type TrailQuest = { id: string; title: string; status: string | null; pathOrder: number | null; reward: number | null; wallet?: number | null; eligible: boolean };
 export type TrailCall = { id: string; title: string; kind: "call" | "mission"; status: string; reward: number | null };
 export type TrailSealed = { id: string; reward: number | null };
 
@@ -36,8 +38,8 @@ export function buildTrail(input: { quests: TrailQuest[]; currentQuestId: string
   const current = input.quests.find((quest) => quest.id === input.currentQuestId && !done(quest.status)) ?? null;
   const ahead = path.filter((quest) => !done(quest.status) && quest.id !== current?.id).slice(0, AHEAD_SHOWN);
 
-  const nodes: TrailNode[] = finished.map((quest) => ({ id: `q:${quest.id}`, kind: "task", state: "done", title: quest.title, ref: quest.id, reward: quest.reward, side: false }));
-  if (current) nodes.push({ id: `q:${current.id}`, kind: "task", state: "current", title: current.title, ref: current.id, reward: current.reward, side: false });
+  const nodes: TrailNode[] = finished.map((quest) => ({ id: `q:${quest.id}`, kind: "task", state: "done", title: quest.title, ref: quest.id, reward: quest.reward, wallet: quest.wallet ?? null, side: false }));
+  if (current) nodes.push({ id: `q:${current.id}`, kind: "task", state: "current", title: current.title, ref: current.id, reward: current.reward, wallet: current.wallet ?? null, side: false });
 
   for (const call of input.calls.filter((item) => item.status === "taken" || item.status === "submitted")) {
     nodes.push({ id: `c:${call.id}`, kind: call.kind === "mission" ? "mission" : "call", state: "open", title: call.title, ref: call.id, reward: call.reward, side: true });
@@ -46,8 +48,20 @@ export function buildTrail(input: { quests: TrailQuest[]; currentQuestId: string
   for (const mission of input.sealed.slice(0, 2)) {
     nodes.push({ id: `s:${mission.id}`, kind: "sealed", state: "ahead", title: "", ref: mission.id, reward: mission.reward, side: true });
   }
-  for (const quest of ahead) nodes.push({ id: `q:${quest.id}`, kind: "task", state: "ahead", title: quest.title, ref: quest.id, reward: quest.reward, side: false });
+  for (const quest of ahead) nodes.push({ id: `q:${quest.id}`, kind: "task", state: "ahead", title: quest.title, ref: quest.id, reward: quest.reward, wallet: quest.wallet ?? null, side: false });
   return nodes;
+}
+
+/**
+ * The nearest quest with a Wallet reward, counted in steps from now (1 = the current quest). Shown under the map so the
+ * next real-money step is a visible aim (founder 2026-12-02). Null when no quest ahead pays to Wallet.
+ */
+export function nextWalletStep(quests: TrailQuest[], currentQuestId: string | null): { steps: number; amount: number } | null {
+  const current = quests.find((quest) => quest.id === currentQuestId && !done(quest.status)) ?? null;
+  const ahead = quests.filter((quest) => quest.pathOrder !== null && !done(quest.status) && quest.id !== current?.id).sort((a, b) => (a.pathOrder ?? 0) - (b.pathOrder ?? 0));
+  const line = current ? [current, ...ahead] : ahead;
+  const index = line.findIndex((quest) => (quest.wallet ?? 0) > 0);
+  return index < 0 ? null : { steps: index + 1, amount: line[index].wallet ?? 0 };
 }
 
 /**
@@ -133,7 +147,7 @@ export function pathHomeEnabled(search: string, read: (key: string) => string | 
 
 export const PATH_FLAG_KEY = "oa.pathHome";
 
-type UiKey = "myWish" | "chooseWish" | "change" | "toGoal" | "next" | "nothing" | "pickNext" | "open" | "kind.task" | "kind.call" | "kind.mission" | "kind.sealed" | "kind.chest" | "state.done" | "state.current" | "state.open" | "state.ahead" | "sealedTitle" | "chestTitle" | "go" | "goCall" | "goSealed" | "goChest" | "more" | "moreHint" | "backpack" | "reward" | "nova"
+type UiKey = "myWish" | "chooseWish" | "change" | "toGoal" | "next" | "nothing" | "pickNext" | "open" | "kind.task" | "kind.call" | "kind.mission" | "kind.sealed" | "kind.chest" | "state.done" | "state.current" | "state.open" | "state.ahead" | "sealedTitle" | "chestTitle" | "go" | "goCall" | "goSealed" | "goChest" | "more" | "moreHint" | "backpack" | "reward" | "walletReward" | "walletAhead" | "nova"
   | "kind.goal" | "kind.wish" | "kind.caught" | "kind.own" | "kind.note" | "state.fog"
   | "cluster.path" | "cluster.calls" | "cluster.wishes" | "cluster.caught" | "cluster.own" | "cluster.notes"
   | "fog.path" | "fog.calls" | "fog.wishes" | "fog.caught" | "fog.own" | "fog.notes"
@@ -147,7 +161,7 @@ const UI: Record<"ru" | "en", Record<UiKey, string>> = {
     "state.done": "пройдено", "state.current": "сейчас", "state.open": "слово дано", "state.ahead": "впереди",
     sealedTitle: "Запечатано. Суть откроется, когда согласишься", chestTitle: "Сундук ждёт ключа",
     go: "Открыть задание", goCall: "К вызову", goSealed: "Посмотреть миссии", goChest: "Открыть сундук",
-    more: "Ещё на сегодня", moreHint: "Нова, встреча с лидом, цель дня, задачи, лента", backpack: "Рюкзак", reward: "+{amount} Core", nova: "Нова",
+    more: "Ещё на сегодня", moreHint: "Нова, встреча с лидом, цель дня, задачи, лента", backpack: "Рюкзак", reward: "+{amount} Core", walletReward: "+{amount} в Wallet", walletAhead: "До награды Wallet {amount}: шагов {n}", nova: "Нова",
     "kind.goal": "Главное желание", "kind.wish": "Желание", "kind.caught": "Зацепило", "kind.own": "Моё", "kind.note": "Быстрая заметка", "state.fog": "ещё не открыто",
     "cluster.path": "Тропа", "cluster.calls": "Вызовы", "cluster.wishes": "Желания", "cluster.caught": "Зацепило", "cluster.own": "Моё", "cluster.notes": "Заметки",
     "fog.path": "Откроется дальше по тропе", "fog.calls": "Возьми вызов, и здесь загорится звезда", "fog.wishes": "Добавь ещё желание", "fog.caught": "Поставь ♥ истории, которая зацепила", "fog.own": "Расскажи свою историю", "fog.notes": "Запиши быструю заметку",
@@ -163,7 +177,7 @@ const UI: Record<"ru" | "en", Record<UiKey, string>> = {
     "state.done": "done", "state.current": "now", "state.open": "word given", "state.ahead": "ahead",
     sealedTitle: "Sealed. It opens once you agree", chestTitle: "A chest is waiting for its key",
     go: "Open the quest", goCall: "Go to the call", goSealed: "See the missions", goChest: "Open the chest",
-    more: "More for today", moreHint: "Nova, lead meeting, daily goal, tasks, feed", backpack: "Backpack", reward: "+{amount} Core", nova: "Nova",
+    more: "More for today", moreHint: "Nova, lead meeting, daily goal, tasks, feed", backpack: "Backpack", reward: "+{amount} Core", walletReward: "+{amount} to Wallet", walletAhead: "Steps to a {amount} Wallet reward: {n}", nova: "Nova",
     "kind.goal": "Main wish", "kind.wish": "Wish", "kind.caught": "Caught me", "kind.own": "Mine", "kind.note": "Quick note", "state.fog": "not opened yet",
     "cluster.path": "Trail", "cluster.calls": "Calls", "cluster.wishes": "Wishes", "cluster.caught": "Caught me", "cluster.own": "Mine", "cluster.notes": "Notes",
     "fog.path": "Opens further along the trail", "fog.calls": "Take a call and a star lights up here", "fog.wishes": "Add another wish", "fog.caught": "Give a ♥ to a story that caught you", "fog.own": "Tell your own story", "fog.notes": "Write a quick note",

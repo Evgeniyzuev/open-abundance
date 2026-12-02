@@ -320,6 +320,24 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
         ctx.textBaseline = "middle";
         ctx.fillText(star.kind === "find" && star.state === "open" ? "✦" : "?", spot.x, spot.y + 0.5);
       }
+      // A Wallet reward ahead is seen from afar: a gold coin on the star, so the next real-money step is a visible aim.
+      if (star.wallet && star.state !== "done") {
+        const coin = Math.max(6, radius * 0.75);
+        const cx = spot.x + radius * 0.85;
+        const cy = spot.y - radius * 0.85;
+        ctx.fillStyle = "#f5c542";
+        ctx.beginPath();
+        ctx.arc(cx, cy, coin, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#0b0f24";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#0b0f24";
+        ctx.font = `800 ${Math.round(coin * 1.3)}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("$", cx, cy + 0.5);
+      }
       // Titles: the goal and the current step always, the rest once zoomed in.
       const showTitle = star.kind === "goal" || star.state === "current" || camera.zoom >= 1.4;
       const title = star.title || (star.kind === "fog" ? labels[`fog.${star.ref}`] ?? "" : "");

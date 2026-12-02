@@ -48,6 +48,7 @@ const es: Record<string, string> = {
   "app.nav.section": "Sección",
   "app.nav.path": "Camino",
   "app.nav.trails": "Senderos",
+  "app.nav.create": "Crear",
   "app.nav.nova": "Nova",
   "app.nav.novaChat": "Charla",
   "app.nav.stock": "Reservas",

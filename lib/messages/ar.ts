@@ -48,6 +48,7 @@ const ar: Record<string, string> = {
   "app.nav.section": "القسم",
   "app.nav.path": "المسار",
   "app.nav.trails": "الدروب",
+  "app.nav.create": "أصنع",
   "app.nav.nova": "نوفا",
   "app.nav.novaChat": "محادثة",
   "app.nav.stock": "المؤونة",

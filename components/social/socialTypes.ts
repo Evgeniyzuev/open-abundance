@@ -2,7 +2,7 @@ import { type UserProfile } from "@/components/UserProvider";
 import type { FeedWish as PublicWish } from "@/lib/socialFeed";
 import { type ProfileVisibility, type ProfileVisibilitySettings } from "@/lib/socialProfile";
 
-export type SocialTab = "feed" | "people" | "blog" | "profile" | "teams";
+export type SocialTab = "feed" | "people" | "blog" | "profile" | "teams" | "create";
 export type SocialTabChange = (tab: SocialTab) => void;
 export type ReferralLink = { code: string; url: string; appUrl?: string; telegramUrl?: string | null; telegramLinked?: boolean };
 export type ReferralKind = "app" | "blog" | "telegram";

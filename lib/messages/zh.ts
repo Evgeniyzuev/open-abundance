@@ -48,6 +48,7 @@ const zh: Record<string, string> = {
   "app.nav.section": "栏目",
   "app.nav.path": "道路",
   "app.nav.trails": "小径",
+  "app.nav.create": "创造",
   "app.nav.nova": "Nova",
   "app.nav.novaChat": "聊天",
   "app.nav.stock": "补给",

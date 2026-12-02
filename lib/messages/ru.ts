@@ -49,6 +49,7 @@ const ru: Record<string, string> = {
   "app.nav.section": "Раздел",
   "app.nav.path": "Путь",
   "app.nav.trails": "Тропы",
+  "app.nav.create": "Создавать",
   "app.nav.nova": "Нова",
   "app.nav.novaChat": "Разговор",
   "app.nav.stock": "Запас",

@@ -1,6 +1,7 @@
 "use client";
 
 import PathHomeSky from "@/components/PathHomeSky";
+import CreateHub from "@/components/CreateHub";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
@@ -8,7 +9,7 @@ import HumanityCard from "@/components/HumanityCard";
 import PayRequestEntry from "@/components/PayRequestEntry";
 import ArtifactWatcher from "@/components/ArtifactWatcher";
 import ReferralRewardNotice from "@/components/ReferralRewardNotice";
-import { Backpack, BookOpen, CheckSquare, CircleUserRound, Footprints, FileText, Flame, Heart, HelpCircle, House, Map, MoreHorizontal, MessageCircle, Newspaper, Rocket, Route, ShoppingBag, Sparkles, Trophy, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
+import { Backpack, BookOpen, CheckSquare, CircleUserRound, Footprints, FileText, Hammer, Flame, Heart, HelpCircle, House, Map, MoreHorizontal, MessageCircle, Newspaper, Rocket, Route, ShoppingBag, Sparkles, Trophy, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ChallengeTab as ChallengeListTab } from "@/components/ChallengesApp";
 
@@ -62,7 +63,7 @@ type MainTabId = "home" | "goals" | "challenges" | "wallet" | "people";
 type HomeTabId = "home" | "ideas";
 type GoalTabId = "desires" | "notes" | "checks" | "map" | "results";
 type WalletTabId = "wallet" | "core" | "market" | "p2p";
-type SocialTabId = "feed" | "people" | "blog" | "teams" | "profile";
+type SocialTabId = "feed" | "people" | "blog" | "teams" | "profile" | "create";
 type TFunction = (key: MessageKey, values?: Record<string, string | number>) => string;
 
 type MainTab = {
@@ -148,6 +149,7 @@ const places: Array<{ id: PlaceId; titleKey: MessageKey; icon: LucideIcon; tabs:
   ] },
   { id: "trails", titleKey: "app.nav.trails", icon: Footprints, tabs: [
     { id: "people.feed", titleKey: "social.feed.title", icon: Newspaper },
+    { id: "people.create", titleKey: "app.nav.create", icon: Hammer },
     { id: "people.blog", titleKey: "social.blog.title", icon: BookOpen },
     { id: "people.people", titleKey: "social.people.title", icon: UserRound },
     { id: "people.teams", titleKey: "social.teams.title", icon: Users },
@@ -967,9 +969,10 @@ export default function AppNavigation() {
             onRefresh={() => requestServerRefresh("wallet")}
           />
         </KeepAliveView>
-        <KeepAliveView active={showPeople} visited={visitedServerViews.people}>
-          <SocialApp active={showPeople} activeTab={activeSocialTab} openFeedDraftsNonce={feedDraftFocusNonce} refreshNonce={refreshNonce} onTabChange={setActiveSocialTab} onOpenChallenge={openNextChallenge} onOpenWishJourney={openWishJourney} />
+        <KeepAliveView active={showPeople && activeSocialTab !== "create"} visited={visitedServerViews.people}>
+          <SocialApp active={showPeople && activeSocialTab !== "create"} activeTab={activeSocialTab === "create" ? "feed" : activeSocialTab} openFeedDraftsNonce={feedDraftFocusNonce} refreshNonce={refreshNonce} onTabChange={setActiveSocialTab} onOpenChallenge={openNextChallenge} onOpenWishJourney={openWishJourney} />
         </KeepAliveView>
+        {showPeople && activeSocialTab === "create" ? <div className="app-view"><CreateHub active onOpenScreen={openScreen} /></div> : null}
         {!showHome && !showIdeas && !showNotes && !showWishes && !showChecks && !showMap && !showResults && !showChallenges && !showWallet && !showPeople ? <PlaceholderScreen title={currentTitle} /> : null}
       </section>
       <PayRequestEntry />
@@ -1363,7 +1366,7 @@ function isWalletTabId(value: string | undefined): value is WalletTabId {
 }
 
 function isSocialTabId(value: string | undefined): value is SocialTabId {
-  return value === "feed" || value === "people" || value === "blog" || value === "teams" || value === "profile";
+  return value === "feed" || value === "people" || value === "blog" || value === "teams" || value === "profile" || value === "create";
 }
 
 const NOVA_INBOX_POLL_MS = 5 * 60_000;

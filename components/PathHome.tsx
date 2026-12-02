@@ -15,13 +15,13 @@ import { selectJourneyChallenge, type JourneyChallenge } from "@/lib/journeyActi
 import { LIFE_STORAGE, LIFE_SPHERES, lifeStats, type LifeAnswers, type LifeLook } from "@/lib/lifeChoices";
 import { formatRoundedMoney } from "@/lib/moneyFormat";
 import { FIND_OPENED_KEY, findState, pickFind } from "@/lib/dailyFind";
-import { buildTrail, nextTrailStep, pathUi, type TrailNode } from "@/lib/pathTrail";
+import { buildTrail, nextTrailStep, nextWalletStep, pathUi, type TrailNode } from "@/lib/pathTrail";
 import { buildStarMap, type MapItem, type Star, type StarMap } from "@/lib/starMap";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { calculateWishJourney, PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, type PrimaryWishSummary } from "@/lib/wishJourney";
 
-type PathChallenge = JourneyChallenge & { path_order?: number | null; core_reward_amount?: number | null; image_url?: string | null };
+type PathChallenge = JourneyChallenge & { path_order?: number | null; core_reward_amount?: number | null; wallet_reward_amount?: number | null; image_url?: string | null };
 type CallsPayload = {
   available?: boolean;
   mine?: Array<{ id: string; status: string; reward: number; call: { kind: "call" | "mission"; title: string; baseReward: number } | null }>;
@@ -183,7 +183,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     const current = selectJourneyChallenge(rows, level);
     const title = (row: PathChallenge) => row.title?.[locale] ?? row.title?.en ?? "";
     return buildTrail({
-      quests: rows.map((row) => ({ id: row.id, title: title(row), status: row.user_challenge_status ?? null, pathOrder: row.path_order ?? null, reward: row.core_reward_amount ?? null, eligible: true })),
+      quests: rows.map((row) => ({ id: row.id, title: title(row), status: row.user_challenge_status ?? null, pathOrder: row.path_order ?? null, reward: row.core_reward_amount ?? null, wallet: Number(row.wallet_reward_amount ?? 0) || null, eligible: true })),
       currentQuestId: current?.id ?? null,
       calls: calls?.available ? (calls.mine ?? []).filter((entry) => entry.call).map((entry) => ({ id: entry.id, title: entry.call!.title, kind: entry.call!.kind, status: entry.status, reward: entry.call!.baseReward })) : [],
       sealed: calls?.available ? (calls.missions ?? []).map((mission) => ({ id: mission.id, reward: mission.baseReward })) : [],
@@ -193,6 +193,12 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, calls, chest?.openable, core?.level, cachedLevel, locale]);
+
+  const walletAhead = useMemo(() => {
+    if (!rows) return null;
+    const current = selectJourneyChallenge(rows, core?.level ?? cachedLevel ?? 0);
+    return nextWalletStep(rows.map((row) => ({ id: row.id, title: "", status: row.user_challenge_status ?? null, pathOrder: row.path_order ?? null, reward: null, wallet: Number(row.wallet_reward_amount ?? 0) || null, eligible: true })), current?.id ?? null);
+  }, [rows, core?.level, cachedLevel]);
 
   const map = useMemo(() => withQuestImages(buildStarMap({
     goal: { id: wish?.id ?? null, title: wish?.title ?? ui("chooseWish"), image: wish?.image_url ?? null },
@@ -304,6 +310,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <span className="path-eyebrow">{ui("next")}{next ? ` · ${ui(`kind.${next.kind}`)}` : ""}</span>
         <strong>{next ? (next.kind === "sealed" ? ui("sealedTitle") : next.kind === "chest" ? ui("chestTitle") : next.title) : ui("nothing")}</strong>
         {next?.reward ? <span className="path-chip">{ui("reward", { amount: money.format(next.reward) })}</span> : null}
+        {next?.wallet ? <span className="path-chip path-chip-wallet">{ui("walletReward", { amount: money.format(next.wallet) })}</span> : null}
+        {walletAhead && walletAhead.steps > 1 ? <span className="path-chip path-chip-wallet">{ui("walletAhead", { amount: money.format(walletAhead.amount), n: walletAhead.steps })}</span> : null}
         <button className="challenge-primary-action" type="button" onClick={() => (next ? act(next) : onOpenNextChallenge())}>
           {next ? ui(next.kind === "chest" ? "goChest" : next.kind === "sealed" ? "goSealed" : next.kind === "task" ? "go" : "goCall") : ui("pickNext")}<ArrowRight size={17} />
         </button>
@@ -325,6 +333,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
             {["task", "call", "mission", "sealed", "chest", "fog"].includes(selected.kind) ? <span className="path-eyebrow">{ui(`state.${selected.state}` as Parameters<typeof pathUi>[0])}</span> : null}
             <strong>{starTitle(selected)}</strong>
             {selected.reward ? <span className="path-chip">{ui("reward", { amount: money.format(selected.reward) })}</span> : null}
+            {selected.wallet && selected.state !== "done" ? <span className="path-chip path-chip-wallet">{ui("walletReward", { amount: money.format(selected.wallet) })}</span> : null}
             {selected.kind === "find" && find ? (
               findNow === "opened" ? (
                 <div className="path-find">

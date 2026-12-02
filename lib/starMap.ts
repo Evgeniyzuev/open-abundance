@@ -23,6 +23,8 @@ export type Star = {
   /** Radius in world units before zoom. */
   r: number;
   image?: string | null;
+  /** A Wallet reward on a quest: drawn as a gold coin so it is seen ahead. */
+  wallet?: number | null;
 };
 
 export type StarLink = { a: string; b: string; bright: boolean };
@@ -94,7 +96,7 @@ export function buildStarMap(input: StarMapInput): StarMap {
     const y = Math.round(90 + (1 - t) * Math.max(160, path.length * 62));
     const x = Math.round(Math.sin(index * 1.3 + 0.5) * 70);
     const fog = node.state === "ahead";
-    return { id: node.id, kind: fog ? "fog" : "task", state: fog ? "fog" : node.state, cluster: "path", title: node.title, ref: node.ref, reward: node.reward, x, y, r: node.state === "current" ? 11 : 7 };
+    return { id: node.id, kind: fog ? "fog" : "task", state: fog ? "fog" : node.state, cluster: "path", title: node.title, ref: node.ref, reward: node.reward, wallet: node.wallet ?? null, x, y, r: node.state === "current" ? 11 : 7 };
   });
   stars.push(...pathStars);
   for (let index = 1; index < pathStars.length; index += 1) {

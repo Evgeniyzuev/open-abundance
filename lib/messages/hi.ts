@@ -48,6 +48,7 @@ const hi: Record<string, string> = {
   "app.nav.section": "अनुभाग",
   "app.nav.path": "राह",
   "app.nav.trails": "पगडंडियाँ",
+  "app.nav.create": "रचना",
   "app.nav.nova": "नोवा",
   "app.nav.novaChat": "बातचीत",
   "app.nav.stock": "भंडार",

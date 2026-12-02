@@ -49,6 +49,7 @@ const en = {
   "app.nav.section": "Section",
   "app.nav.path": "Path",
   "app.nav.trails": "Trails",
+  "app.nav.create": "Create",
   "app.nav.nova": "Nova",
   "app.nav.novaChat": "Chat",
   "app.nav.stock": "Supplies",

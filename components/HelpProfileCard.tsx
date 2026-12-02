@@ -14,7 +14,7 @@ type Profile = { offers: string[]; needs: string[]; matchConsent: boolean };
  * Collapsed by default so the wishes screen stays quiet; nothing is saved until the person
  * presses save, and tags are never shown to other people.
  */
-export default function HelpProfileCard() {
+export default function HelpProfileCard({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   const { t, locale, user } = useUserContext();
   const [profile, setProfile] = useState<Profile>({ offers: [], needs: [], matchConsent: false });
   const [loaded, setLoaded] = useState(false);
@@ -67,7 +67,7 @@ export default function HelpProfileCard() {
   const nicheTitle = (key: string) => NICHES.find((niche) => niche.key === key)?.title[locale === "ru" ? "ru" : "en"] ?? key;
 
   return (
-    <details className="help-profile home-card">
+    <details className="help-profile home-card" open={defaultOpen || undefined}>
       <summary>{t("help.title")}</summary>
       <p>{t("help.description")}</p>
 

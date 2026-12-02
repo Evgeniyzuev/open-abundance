@@ -57,4 +57,20 @@ assert.equal(p.pathHomeEnabled("", read, write), false);
 assert.equal(p.pathHomeEnabled("?path=1", read, write), true);
 assert.equal(p.pathHomeEnabled("", read, write), true);
 assert.equal(p.pathUi("reward", "ru", { amount: "$1" }), "+$1 Core");
+// The nearest Wallet reward ahead is counted from the current quest.
+const paid = quests.map((quest) => (quest.id === "g" ? { ...quest, wallet: 0.5 } : quest));
+assert.deepEqual(p.nextWalletStep(paid, "e"), { steps: 3, amount: 0.5 });
+assert.deepEqual(p.nextWalletStep(paid, "g"), { steps: 1, amount: 0.5 });
+assert.equal(p.nextWalletStep(quests, "e"), null);
+assert.equal(p.buildTrail({ quests: paid, currentQuestId: "e", calls: [], sealed: [], chestOpenable: false }).find((node) => node.ref === "g")?.wallet, 0.5);
+
+// «Хочу создавать»: four roles, each with one first step that opens a screen or the Open Workshop.
+const c = await import("../lib/createRoles.ts");
+assert.deepEqual(c.CREATE_ROLES.map((role) => role.id), ["creator", "guide", "organizer", "builder"]);
+for (const role of c.CREATE_ROLES) {
+  assert.ok(role.title.ru && role.title.en && role.step.ru && role.step.en && role.about.ru && role.about.en, role.id);
+  assert.ok("screen" in role.target ? /^[a-z]+\.[a-z]+$/.test(role.target.screen) : role.target.href.startsWith("https://"), role.id);
+}
+assert.equal(c.isCreateRoleId("guide"), true);
+assert.equal(c.isCreateRoleId("boss"), false);
 console.log("path trail contract ok");

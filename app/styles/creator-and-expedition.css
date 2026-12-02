@@ -739,7 +739,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .path-chip.path-chip-wallet { color: #f5c542; } }
 
 /* «Создавать» in Тропы: four roles and the «Нужно / Могу» board. */
-.create-hub { display: grid; gap: 12px; padding: 4px 0 24px; }
+.create-hub { display: grid; gap: 12px; width: min(100%, 760px); margin: 0 auto; padding: 4px 12px 24px; }
 .create-hub-head { display: grid; gap: 4px; }
 .create-hub-head h2 { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 1.2rem; }
 .create-hub-head p { margin: 0; color: var(--muted); }

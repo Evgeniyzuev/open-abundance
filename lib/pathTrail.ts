@@ -56,11 +56,14 @@ export function buildTrail(input: { quests: TrailQuest[]; currentQuestId: string
  * The nearest quest with a Wallet reward, counted in steps from now (1 = the current quest). Shown under the map so the
  * next real-money step is a visible aim (founder 2026-12-02). Null when no quest ahead pays to Wallet.
  */
-export function nextWalletStep(quests: TrailQuest[], currentQuestId: string | null): { steps: number; amount: number } | null {
+/** Smaller Wallet rewards are still shown on a quest's card, but are not an aim worth a coin and a countdown. */
+export const WALLET_AIM_MIN = 0.5;
+
+export function nextWalletStep(quests: TrailQuest[], currentQuestId: string | null, minAmount = WALLET_AIM_MIN): { steps: number; amount: number } | null {
   const current = quests.find((quest) => quest.id === currentQuestId && !done(quest.status)) ?? null;
   const ahead = quests.filter((quest) => quest.pathOrder !== null && !done(quest.status) && quest.id !== current?.id).sort((a, b) => (a.pathOrder ?? 0) - (b.pathOrder ?? 0));
   const line = current ? [current, ...ahead] : ahead;
-  const index = line.findIndex((quest) => (quest.wallet ?? 0) > 0);
+  const index = line.findIndex((quest) => (quest.wallet ?? 0) >= minAmount);
   return index < 0 ? null : { steps: index + 1, amount: line[index].wallet ?? 0 };
 }
 

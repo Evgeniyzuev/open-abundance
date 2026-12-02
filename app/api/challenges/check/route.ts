@@ -1044,7 +1044,36 @@ async function verifyChallenge(
     return { ok: false, reason: "Turn on Afterburn and keep more than $5 in Wallet above the kept amount until the night move." };
   }
 
-  if (challenge.verification_logic === "first_wallet_transfer") {
+  // Track «Первые шаги в крипте» (founder 2026-12-02): each step is read from the Wallet ledger and withdrawals.
+  if (challenge.verification_logic === "crypto_first_withdrawal" || challenge.verification_logic === "crypto_first_deposit") {
+    const withdrawal = challenge.verification_logic === "crypto_first_withdrawal";
+    const { data, error } = await supabase
+      .from("wallet_ledger")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("operation_type", withdrawal ? "crypto_withdrawal" : "crypto_deposit")
+      .eq("direction", withdrawal ? "debit" : "credit")
+      .gt("amount", 0)
+      .limit(1);
+    if (error) return { ok: false, reason: "Could not check Wallet history. Try again." };
+    if ((data ?? []).length > 0) return { ok: true };
+    return { ok: false, reason: withdrawal ? "Withdraw any amount from Wallet to your own crypto wallet first." : "Top up Wallet with TON or USDT from your crypto wallet first." };
+  }
+
+  if (challenge.verification_logic === "crypto_pay_service") {
+    // A withdrawal to a second, different address: the top-up address of a card or QR payment service.
+    const live = ["funds_reserved", "broadcasting", "broadcast", "confirmed", "manual_review"];
+    const [ton, usdt] = await Promise.all([
+      (supabase as any).from("ton_withdrawals").select("normalized_destination_address").eq("user_id", userId).in("status", live).limit(50),
+      (supabase as any).from("ton_usdt_withdrawals").select("normalized_destination_address").eq("user_id", userId).in("status", live).limit(50)
+    ]);
+    if (ton.error || usdt.error) return { ok: false, reason: "Could not check withdrawals. Try again." };
+    const addresses = new Set<string>([...(ton.data ?? []), ...(usdt.data ?? [])].map((row: { normalized_destination_address: string }) => row.normalized_destination_address));
+    if (addresses.size >= 2) return { ok: true };
+    return { ok: false, reason: "Withdraw to the top-up address of a card or QR payment service: it must differ from your first withdrawal address." };
+  }
+
+  if (challenge.verification_logic === "first_wallet_transfer" || challenge.verification_logic === "crypto_friend_transfer") {
     const { data, error } = await supabase
       .from("wallet_ledger")
       .select("id")

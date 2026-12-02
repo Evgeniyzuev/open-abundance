@@ -62,6 +62,9 @@ const paid = quests.map((quest) => (quest.id === "g" ? { ...quest, wallet: 0.5 }
 assert.deepEqual(p.nextWalletStep(paid, "e"), { steps: 3, amount: 0.5 });
 assert.deepEqual(p.nextWalletStep(paid, "g"), { steps: 1, amount: 0.5 });
 assert.equal(p.nextWalletStep(quests, "e"), null);
+// Cents are not an aim: the countdown skips them and goes to the first reward from $0.5.
+const cents = paid.map((quest) => (quest.id === "f" ? { ...quest, wallet: 0.01 } : quest));
+assert.deepEqual(p.nextWalletStep(cents, "e"), { steps: 3, amount: 0.5 });
 assert.equal(p.buildTrail({ quests: paid, currentQuestId: "e", calls: [], sealed: [], chestOpenable: false }).find((node) => node.ref === "g")?.wallet, 0.5);
 
 // «Хочу создавать»: four roles, each with one first step that opens a screen or the Open Workshop.

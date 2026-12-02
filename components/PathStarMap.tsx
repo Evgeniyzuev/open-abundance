@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { HERO_STEP_KEY } from "@/lib/dailyFind";
 import { useHistoryLayer } from "@/lib/historyLayer";
 import { panBy, project, rotateAt, startCamera, zoomAt, hitStar, type Camera, type Star, type StarKind, type StarMap } from "@/lib/starMap";
+import { WALLET_AIM_MIN } from "@/lib/pathTrail";
 
 // The «Путь» star map: drag to move, pinch to zoom, turn with two fingers (wheel / shift+wheel on a computer), tap a
 // star to open it. Drawn on a canvas, always as a night sky; still frame when the person prefers reduced motion.
@@ -321,7 +322,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
         ctx.fillText(star.kind === "find" && star.state === "open" ? "✦" : "?", spot.x, spot.y + 0.5);
       }
       // A Wallet reward ahead is seen from afar: a gold coin on the star, so the next real-money step is a visible aim.
-      if (star.wallet && star.state !== "done") {
+      if ((star.wallet ?? 0) >= WALLET_AIM_MIN && star.state !== "done") {
         const coin = Math.max(6, radius * 0.75);
         const cx = spot.x + radius * 0.85;
         const cy = spot.y - radius * 0.85;

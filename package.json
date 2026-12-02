@@ -137,7 +137,8 @@
     "test:moment-share": "node --experimental-strip-types scripts/verify-moment-share-contract.mjs",
     "test:word-calls": "node --experimental-strip-types scripts/verify-word-calls-contract.mjs",
     "test:star-map": "node --experimental-strip-types scripts/verify-star-map-contract.mjs",
-    "test:path-trail": "node --experimental-strip-types scripts/verify-path-trail-contract.mjs"
+    "test:path-trail": "node --experimental-strip-types scripts/verify-path-trail-contract.mjs",
+    "test:project-tasks": "node --experimental-strip-types scripts/verify-project-tasks-contract.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.80",

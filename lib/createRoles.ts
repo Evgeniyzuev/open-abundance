@@ -53,21 +53,64 @@ const UI = {
     lead: "Выбери, как тебе ближе создавать изобилие. Роль можно сменить в любой момент, она только подсказывает первый шаг.",
     chosen: "Твоя роль",
     board: "Нужно / Могу",
-    boardLead: "Отметь, чем можешь помочь и что нужно тебе. Нова подберёт людей и передаст просьбу без имени, а знакомство будет только с согласия обоих."
+    boardLead: "Отметь, чем можешь помочь и что нужно тебе. Нова подберёт людей и передаст просьбу без имени, а знакомство будет только с согласия обоих.",
+    tasks: "Задачи проекта",
+    tasksLead: "Работа, которая двигает Open Abundance. Сделай, отправь короткую заметку или ссылку, и после проверки придёт награда.",
+    mine: "Мои задачи",
+    open: "Для всех",
+    review: "На проверке у тебя",
+    daily: "Каждый день",
+    weekly: "Каждую неделю",
+    once: "Один раз",
+    due: "до {date}",
+    done: "Готово",
+    send: "Отправить",
+    cancel: "Отмена",
+    notePlaceholder: "Что сделано: пара строк или ссылка",
+    submitted: "Отправлено, ждёт проверки",
+    approved: "Засчитано",
+    rejected: "Вернули, можно отправить снова",
+    lockedLevel: "Откроется с уровня {n}",
+    lockedSkill: "Нужна метка «Могу»: {skill}",
+    approve: "Засчитать",
+    reject: "Вернуть",
+    error: "Не получилось. Попробуй ещё раз."
   },
   en: {
     title: "I want to create",
     lead: "Pick the way of creating abundance that suits you. You can change it any time; it only suggests the first step.",
     chosen: "Your role",
     board: "Need / Can",
-    boardLead: "Mark what you can help with and what you need. Nova finds people and passes the request on without a name; you meet only if both agree."
+    boardLead: "Mark what you can help with and what you need. Nova finds people and passes the request on without a name; you meet only if both agree.",
+    tasks: "Project tasks",
+    tasksLead: "Work that moves Open Abundance forward. Do it, send a short note or a link, and the reward comes after a check.",
+    mine: "My tasks",
+    open: "For everyone",
+    review: "Waiting for your check",
+    daily: "Every day",
+    weekly: "Every week",
+    once: "Once",
+    due: "by {date}",
+    done: "Done",
+    send: "Send",
+    cancel: "Cancel",
+    notePlaceholder: "What is done: a couple of lines or a link",
+    submitted: "Sent, waiting for a check",
+    approved: "Counted",
+    rejected: "Returned, you can send it again",
+    lockedLevel: "Opens at level {n}",
+    lockedSkill: "Needs the «Can» tag: {skill}",
+    approve: "Count it",
+    reject: "Return",
+    error: "That did not work. Try again."
   }
 } as const;
 
 export type CreateUiKey = keyof (typeof UI)["ru"];
 
-export function createUi(key: CreateUiKey, locale: string): string {
-  return UI[locale === "ru" ? "ru" : "en"][key];
+export function createUi(key: CreateUiKey, locale: string, values: Record<string, string | number> = {}): string {
+  const text: string = UI[locale === "ru" ? "ru" : "en"][key];
+  return Object.entries(values).reduce((result, [name, value]) => result.replaceAll(`{${name}}`, String(value)), text);
 }
 
 export function roleText(text: Text, locale: string): string {

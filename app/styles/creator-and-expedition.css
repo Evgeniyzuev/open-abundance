@@ -751,3 +751,20 @@
 .create-role-icon { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(10, 132, 255, 0.12); color: var(--blue); }
 .create-role.is-chosen { box-shadow: 0 0 0 2px var(--blue), 0 10px 28px rgba(25,25,35,0.07); }
 .create-role-badge { color: var(--blue); font-weight: 800; font-size: 0.75rem; }
+
+/* «Задачи проекта» board inside «Создавать». */
+.project-tasks h3 { margin: 6px 0 0; font-size: 0.95rem; }
+.project-tasks-lead { margin: 0; color: var(--muted); }
+.project-task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.project-task { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: rgba(127, 127, 140, 0.08); }
+.project-task p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.project-task-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.project-task-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 0.8rem; }
+.project-task-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.project-task-status.is-approved { color: #1f9d55; font-weight: 800; }
+.project-task-status.is-submitted { color: var(--blue); font-weight: 800; }
+.project-task-status.is-rejected { color: #c2410c; font-weight: 800; }
+.project-task > button { justify-self: start; }
+.project-task-form textarea { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 8px 10px; font: inherit; }
+.project-task-note { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text) !important; }
+.project-task.is-approved { opacity: 0.75; }

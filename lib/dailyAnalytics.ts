@@ -24,6 +24,7 @@ import {
 } from "./coordinatorAnalysis.ts";
 import { guestReview } from "./marketplaceGuestVisibility.ts";
 import { buildPathReport } from "./questPathAnalytics.ts";
+import { AD_TEST, buildAdTestReport } from "./adTestReport.ts";
 import { buildReferralReport } from "./referralAnalytics.ts";
 import { buildQuestFeedbackReport } from "./questFeedbackAnalytics.ts";
 import { isQaUser, OA_RELAY_LEAD_ID } from "./qaAccounts.ts";
@@ -403,6 +404,31 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   if (snapshot.missing.length) out.push(`\n⚠️ Не прочитаны таблицы (раздел пустой): ${snapshot.missing.join("; ")}.`);
   out.push("");
   out.push(DELTAS_PLACEHOLDER);
+
+  // Ad test "Тест 100$" (Evgen, 2026-12-02): shown for 30 days from its start.
+  const adTestStart = Date.parse(`${AD_TEST.start}T00:00:00Z`);
+  if (now >= adTestStart && now - adTestStart <= 30 * DAY_MS) {
+    const adTest = buildAdTestReport(t, now);
+    const row = (group: typeof adTest.total) => [
+      group.group, group.people,
+      group.day2Eligible ? `${group.day2Returned} из ${group.day2Eligible}` : "рано",
+      group.firstQuest, ["0", "1–3", "4–6", "7+"].map((key) => group.pathSteps[key] ?? 0).join(" / "),
+      group.wishes, group.nova, group.feed, group.tasks, group.chest
+    ];
+    out.push(`\n## Тест 100$ (с ${AD_TEST.start})`);
+    out.push(`$${AD_TEST.adSpend} на рекламу, $${AD_TEST.wishBudget} на желания новичков. Группа по метке utm_campaign (в Telegram: startapp), иначе источник. Без QA-аккаунтов.`);
+    out.push(adTest.total.people
+      ? table(["Группа", "Пришли", "Вернулись на 2-й день", "Прошли 1-й квест", "Путь: шагов 0 / 1–3 / 4–6 / 7+", "Желание", "Нова", "Лента", "Задание", "Сундук"], [
+        ...adTest.groups.map(row), ...(adTest.groups.length > 1 ? [row(adTest.total)] : [])
+      ])
+      : "_новых аккаунтов с начала теста нет_");
+    out.push(adTest.costPerReturner === null
+      ? `Цена одного вернувшегося на 2-й день: пока нет вернувшихся (база: ${adTest.costBase}).`
+      : `Цена одного вернувшегося на 2-й день: **$${adTest.costPerReturner}** ($${AD_TEST.adSpend} / вернувшиеся, база: ${adTest.costBase}).`);
+    metrics.ad_test_people = adTest.total.people;
+    metrics.ad_test_day2_returned = adTest.total.day2Returned;
+    details.adTest = adTest;
+  }
 
   // 1. Pulse
   out.push("\n## 1. Пульс");

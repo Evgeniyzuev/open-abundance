@@ -33,6 +33,8 @@ type Payload = {
     coverAltRu?: unknown;
     coverAltEn?: unknown;
     publish?: unknown;
+    /** true: keep as a draft in the autopost queue of its series (docs/mentors/AUTOPOST.md); never unpublishes a post. */
+    autopost?: unknown;
   };
 };
 
@@ -67,15 +69,18 @@ export async function POST(request: NextRequest) {
     return json({ error: "story.sourceKey, story.seriesKey, story.seriesOrder >= 1 and story.bodyRu are required." }, 400);
   }
   if (coverUrl && !isOwnImageUrl(coverUrl)) return json({ error: "story.coverUrl must be a /public path or an uploaded picture url." }, 400);
-  const publish = story?.publish !== false;
+  const autopostRequested = story?.autopost === true;
   const now = new Date().toISOString();
   const db = createServiceSupabaseClient() as any;
 
+  const bioRu = text(account?.bioRu, 400);
+  const bioEn = text(account?.bioEn, 400);
   const { error: accountError } = await db.from("feed_system_accounts").upsert({
     account_key: accountKey,
     display_name: displayName,
-    bio: { ru: text(account?.bioRu, 400), en: text(account?.bioEn, 400) },
-    avatar_url: avatarUrl || null,
+    // Without a bio in the call (autopost queue) the account keeps the one it has.
+    ...(bioRu || bioEn ? { bio: { ru: bioRu, en: bioEn } } : {}),
+    ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
     is_active: true
   }, { onConflict: "account_key" });
   if (accountError) return json({ error: accountError.message }, 500);
@@ -91,6 +96,9 @@ export async function POST(request: NextRequest) {
 
   const { data: existing, error: findError } = await db.from("feed_posts").select("id,published_at").eq("source_key", sourceKey).maybeSingle();
   if (findError) return json({ error: findError.message }, 500);
+  // A queued story stays a draft until pg_cron publishes it; a story that already went out is never pulled back.
+  const autopost = autopostRequested && !existing?.published_at;
+  const publish = autopostRequested ? Boolean(existing?.published_at) : story?.publish !== false;
   const postRow = {
     source_key: sourceKey,
     author_user_id: null,
@@ -133,11 +141,12 @@ export async function POST(request: NextRequest) {
     series_key: seriesKey,
     series_order: seriesOrder,
     story_kind: "mixed",
-    evidence_status: "editorial"
+    evidence_status: "editorial",
+    ...(autopostRequested ? { autopost_queued: autopost } : {})
   }, { onConflict: "post_id" });
   if (metadataError) return json({ error: metadataError.message }, 500);
 
-  return json({ ok: true, postId, created: !existing, status: postRow.status }, 200);
+  return json({ ok: true, postId, created: !existing, status: postRow.status, autopostQueued: autopost }, 200);
 }
 
 function text(value: unknown, max: number): string {

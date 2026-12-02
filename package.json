@@ -69,6 +69,8 @@
     "test:day-credit": "node --experimental-strip-types scripts/verify-day-credit-contract.mjs",
     "test:stay-streak": "node --experimental-strip-types scripts/verify-stay-streak-contract.mjs",
     "test:sales-challenges": "node --experimental-strip-types scripts/verify-sales-challenges-contract.mjs",
+    "season:queue": "node --experimental-strip-types scripts/season-queue.mjs",
+    "test:season-queue": "node --experimental-strip-types scripts/verify-season-queue-contract.mjs",
     "test:market-listing-check": "node --experimental-strip-types scripts/verify-market-listing-check-contract.mjs",
     "test:quest-path": "node --experimental-strip-types scripts/verify-quest-path-contract.mjs",
     "test:system-feed": "node --experimental-strip-types scripts/verify-system-feed-contract.mjs",

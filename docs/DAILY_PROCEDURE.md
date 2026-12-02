@@ -43,6 +43,13 @@ Evgen разрешил (2026-10-27) действовать по разделу 1
 4. `pnpm abundance:review --submit=marks.json` с `[{ "id": "...", "status": "valued", "thanks": "...", "teamNote": "..." }]`.
 5. Коммит `docs/abundance/PROPOSALS.md` в main.
 
+## 4а. Запас реалити
+
+Подробно в [mentors/AUTOPOST.md](mentors/AUTOPOST.md).
+1. `pnpm season:queue --stock`: сколько дней постов осталось у `mark_season` и `alina_season`.
+2. Если у серии меньше 4 дней, дописать следующие дни в `docs/mentors/SEASON_QUEUE.md` (сюжет из SEASON_30_DAYS.md, формула мини-драмы, журнал цифр), `pnpm test:season-queue`, затем `pnpm season:queue --api --from-day=<первый новый день>` и коммит в main.
+3. В итог дня одной строкой: сколько дней в запасе и что добавлено.
+
 ## 5. Итог в проект
 
 Одно короткое сообщение: решения по аналитике, сколько эссе и заметок разобрано, что нового в Abundance и что ждёт ответа Evgen.

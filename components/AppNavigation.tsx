@@ -895,6 +895,7 @@ export default function AppNavigation() {
               onOpenNotes={() => { setActiveGoalTab("checks"); setActiveMainTab("goals"); }}
               onOpenFeed={(tab) => { setActiveSocialTab(tab); setActiveMainTab("people"); }}
               onOpenCore={openCore}
+              onOpenTask={openTaskFromHome}
               onOpenNova={() => { setVisitedHomeViews((current) => ({ ...current, ideas: true })); setActiveHomeTab("ideas"); setActiveMainTab("home"); }}
             />
           ) : null}

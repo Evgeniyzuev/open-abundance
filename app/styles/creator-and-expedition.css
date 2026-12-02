@@ -768,3 +768,47 @@
 .project-task-form textarea { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 8px 10px; font: inherit; }
 .project-task-note { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text) !important; }
 .project-task.is-approved { opacity: 0.75; }
+
+/* «Фокус на сегодня» (components/FocusToday.tsx): one thing at a time, the rest in the cupboard. */
+.focus-pill { justify-self: center; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 800; font-size: 0.92rem; }
+.focus-pill.has-items { border-color: transparent; background: var(--accent-fill); color: #fff; box-shadow: var(--shadow-soft); }
+.focus-pill-streak { display: inline-flex; align-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid currentColor; opacity: 0.9; }
+.focus-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; background: var(--bg); padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+.focus-top { width: 100%; max-width: 520px; margin: 0 auto; display: grid; gap: 10px; }
+.focus-progress { display: flex; gap: 5px; }
+.focus-progress i { flex: 1; height: 4px; border-radius: 999px; background: var(--line); transition: background 0.3s; }
+.focus-progress i.is-done { background: var(--accent-fill); }
+.focus-progress i.is-now { background: linear-gradient(90deg, var(--accent-fill) 30%, var(--line) 30%); }
+.focus-top-row { display: flex; align-items: center; gap: 10px; }
+.focus-top-row strong { font-size: 1.15rem; }
+.focus-streak { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: rgba(240, 103, 58, 0.14); color: #d4521f; font-size: 0.82rem; font-weight: 800; }
+.focus-close { margin-left: auto; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); }
+.focus-stage { position: relative; display: grid; place-items: center; width: 100%; max-width: 520px; margin: 0 auto; min-height: 0; }
+.focus-burst { position: absolute; left: 50%; top: 45%; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.focus-card { position: relative; width: 100%; display: grid; gap: 12px; padding: 24px 20px 18px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); touch-action: pan-y; user-select: none; animation: focus-in 0.32s ease-out; transition: transform 0.12s; }
+.focus-card h2 { margin: 0; font-size: 1.5rem; line-height: 1.2; }
+.focus-card p { margin: 0; color: var(--muted); line-height: 1.45; }
+.focus-card textarea { width: 100%; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--surface-soft); color: var(--text); font: inherit; resize: vertical; user-select: text; }
+.focus-card.is-ops { border-top: 5px solid #2f8be0; }
+.focus-card.is-own { border-top: 5px solid #1fb58f; }
+.focus-card.is-path { border-top: 5px solid #e0a800; }
+.focus-card.is-open { border-top: 5px solid #8f5be0; }
+.focus-card.is-chest { border-top: 5px solid #f0673a; }
+.focus-kind { color: var(--muted); font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.focus-actions { display: grid; gap: 6px; margin-top: 6px; }
+.focus-main { display: inline-flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 52px; font-size: 1.05rem; }
+.focus-hint { justify-self: center; color: var(--muted); font-size: 0.75rem; }
+.focus-card.is-leaving-done { animation: focus-out-done 0.32s ease-in forwards; }
+.focus-card.is-leaving-later { animation: focus-out-later 0.26s ease-in forwards; }
+.focus-card.is-finished { justify-items: center; text-align: center; }
+.focus-finished-icon { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-fill); }
+.focus-bottom { width: 100%; max-width: 520px; margin: 0 auto; display: grid; gap: 6px; padding-top: 10px; }
+.focus-cupboard { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 16px; background: transparent; color: var(--text); text-align: left; }
+.focus-cupboard span { display: grid; gap: 2px; }
+.focus-cupboard small { color: var(--muted); }
+.focus-auto { justify-self: center; font-size: 0.8rem; }
+@keyframes focus-in { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes focus-out-done { to { opacity: 0; transform: translateY(-40px) scale(0.92); } }
+@keyframes focus-out-later { to { opacity: 0; transform: translateX(-120%) rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) { .focus-card, .focus-card.is-leaving-done, .focus-card.is-leaving-later { animation: none; transition: none; } }
+.focus-burst .oa-confetti { top: 0; }

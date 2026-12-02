@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
   });
   let review: Array<{ id: string; taskTitle: string; note: string; period: string; createdAt: string }> = [];
   if (viewer.operator) {
-    const { data: waiting } = await db.from("oa_task_runs").select("id,task_id,note,period,created_at").eq("status", "submitted").order("created_at").limit(50);
+    const { data: waiting } = await db.from("oa_task_runs").select("id,task_id,note,period,created_at").eq("status", "submitted").neq("user_id", user.id).order("created_at").limit(50);
     const titles = new Map<string, string>(((rows ?? []) as TaskRow[]).map((task) => [task.id, text(task.title)]));
     review = (waiting ?? []).map((run: { id: string; task_id: string; note: string; period: string; created_at: string }) => ({ id: run.id, taskTitle: titles.get(run.task_id) ?? "", note: run.note, period: run.period, createdAt: run.created_at }));
   }

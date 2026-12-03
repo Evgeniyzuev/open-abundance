@@ -334,6 +334,8 @@ function markLifeChoicesDone() {
 }
 
 export const OPEN_LIFE_CHOICES_EVENT = "oa:open-life-choices";
+/** Sent when the adventure saved its answer, so an open quest list reloads the motives instead of offering the adventure again. */
+export const LIFE_CHOICES_ANSWERED_EVENT = "oa:life-choices-answered";
 
 /**
  * The full-screen adventure for a new account (turned on by /?story=1): opens by itself while the first quest is not
@@ -399,6 +401,7 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
           locale={locale}
           onAnswered={() => {
             setOpen(false);
+            window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT));
             // The first quest card shows the answer and its reward button (the person claims it, nothing is automatic).
             window.dispatchEvent(new CustomEvent("oa:open-tab", { detail: { main: "challenges", ...(challengeId ? { challengeId } : {}) } }));
           }}

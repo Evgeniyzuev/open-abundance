@@ -20,7 +20,7 @@ import CoreLawGrowthChallenge from "@/components/CoreLawGrowthChallenge";
 import AcquisitionChallengePanel from "@/components/AcquisitionChallengePanel";
 import PeerReviewsPanel from "@/components/PeerReviewsPanel";
 import ChallengesExplainer from "@/components/ChallengesExplainer";
-import { LifeChoicesResult, OPEN_LIFE_CHOICES_EVENT } from "@/components/LifeChoices";
+import { LIFE_CHOICES_ANSWERED_EVENT, LifeChoicesResult, OPEN_LIFE_CHOICES_EVENT } from "@/components/LifeChoices";
 import { lifeChoicesEnabled, lifeUi } from "@/lib/lifeChoices";
 import { AbundanceQuiz, AppInstalledQuest, ChooseWishQuest, ContinueQuestion, CorePowerQuest, FirstStepQuest, NovaBubble, PathMap, PathTree, QuestLeaders, novaLine, type PathMapItem } from "@/components/QuestScenes";
 import { ABUNDANCE_QUIZ_LOGIC } from "@/lib/abundanceQuiz";
@@ -475,6 +475,14 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
       mounted = false;
     };
   }, [active, activeTab, loadChallenges, loadProjects, loadToday, refreshNonce, user?.id]);
+
+  // The adventure saves the first quest's answer from outside this list: reload so the card shows the result and the
+  // reward button, not «Продолжить приключение» again (found on a fresh account, 2026-12-03).
+  useEffect(() => {
+    const reload = () => void loadChallenges();
+    window.addEventListener(LIFE_CHOICES_ANSWERED_EVENT, reload);
+    return () => window.removeEventListener(LIFE_CHOICES_ANSWERED_EVENT, reload);
+  }, [loadChallenges]);
 
   useEffect(() => {
     if (active && activeTab === "challenges" && status === "ready") onChallengesViewed?.();

@@ -36,7 +36,10 @@ const IN_PROGRESS_STATUSES = ["waiting", "detected", "finalizing", "confirmed_pe
 const CREDITED_STATUSES = ["credited", "credited_late", "credited_amount_mismatch"];
 const BIND_NOTE_RESULTS = ["busy", "taken", "unknown", "error", "invalid"];
 
-export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale: AppLocale; t: TFunction; onClose: () => void; onRefresh: () => Promise<void> }) {
+/** How the person pays: from a TON wallet through TON Connect, from Telegram Wallet or an exchange with the comment, or the exact amount. */
+export type UsdtDepositView = "tonWallet" | "telegramWallet" | "exchange" | "other";
+
+export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "tonWallet", initialAmount = "10" }: { locale: AppLocale; t: TFunction; onClose: () => void; onRefresh: () => Promise<void>; source?: UsdtDepositView; initialAmount?: string }) {
   const [data, setData] = useState<DepositPayload | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +48,10 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
   const [now, setNow] = useState(() => Date.now());
   const [mode, setMode] = useState<"auto" | "bound" | "bind">("auto");
   // The amount the person wants to send: the exact amount for wallets without a comment is this amount plus a short tag.
-  const [amount, setAmount] = useState("10");
+  const [amount, setAmount] = useState(initialAmount);
+  const [view, setView] = useState<UsdtDepositView>(source);
+  // Exchanges and wallets without TON Connect always pay against the invoice (comment or exact amount).
+  const invoiceOnly = view !== "tonWallet";
   const amountUnits = personAmountUnits(amount);
 
   const invoice = data?.invoice ?? null;
@@ -79,13 +85,27 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
     load().then((payload) => {
       if (!mounted || autoCreated.current) return;
       const stale = !payload.invoice || ["cancelled", "expired"].includes(payload.invoice.status);
-      // A person without a bound address always gets the 1 USDT binding invoice straight away.
-      if ((payload.boundSenders ?? []).length === 0 && stale) {
+      // A person without a bound address, or paying from an exchange or by the exact amount, gets an invoice straight away.
+      if (((payload.boundSenders ?? []).length === 0 || source !== "tonWallet") && stale) {
         autoCreated.current = true;
-        void createInvoice(false, "10");
+        void createInvoice(false, initialAmount);
+        return;
+      }
+      // The exact amount must be for the amount chosen on the first screen and still within its 10 minutes.
+      const open = payload.invoice;
+      if (source === "other" && open?.status === "waiting") {
+        const started = open.amount_window_started_at ? Date.parse(open.amount_window_started_at) : 0;
+        const fresh = started + AMOUNT_WINDOW_MS > Date.now() + 60_000;
+        const wanted = personAmountUnits(initialAmount);
+        if (!fresh || !open.expected_amount_units || !wanted || baseUnits(open.expected_amount_units) !== wanted) {
+          autoCreated.current = true;
+          void createInvoice(true, initialAmount);
+        }
       }
     }).catch((loadError) => { if (mounted) setError(loadError instanceof Error ? loadError.message : t("wallet.usdt.deposit.error.load")); });
     return () => { mounted = false; };
+    // Runs once when the sheet opens; source and initialAmount are fixed for its life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load, createInvoice, t]);
 
   useEffect(() => {
@@ -114,7 +134,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
 
   // With a linked address the person chooses: top up from it, or link another address (which
   // issues a binding invoice with the comment and the exact amount again).
-  const showBoundView = bound.length > 0 && (mode === "bound" || !inProgress);
+  const showBoundView = !invoiceOnly && bound.length > 0 && (mode === "bound" || !inProgress);
   const justBound = Boolean(invoice && creditedNow && data?.bindingResult === "bound");
   // Only results that have a message are shown; older events may carry a result that no longer does.
   const bindNote = data?.bindingResult && BIND_NOTE_RESULTS.includes(data.bindingResult)
@@ -122,7 +142,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
     : null;
 
   return <Sheet bare className="small" ariaLabel={t("wallet.usdt.deposit.title")} onClose={onClose}>
-      <div className="modal-header"><button className="text-button" type="button" onClick={onClose}>{t("app.common.cancel")}</button><h2>{t("wallet.usdt.deposit.title")}</h2><span /></div>
+      <div className="modal-header"><button className="text-button" type="button" onClick={onClose}>{t("app.common.cancel")}</button><h2>{t(`wallet.crypto.view.${view}` as MessageKey)}</h2><span /></div>
       {!data && !error ? <p className="transfer-muted">{t("app.common.loading")}</p> : null}
       {error ? <p className="topup-error">{error}</p> : null}
 
@@ -133,7 +153,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
         <div className="usdt-bound-list" aria-label={t("wallet.usdt.deposit.bound.addresses")}>
           {bound.map((item) => <code key={item.address}>{shortAddress(item.address)}</code>)}
         </div>
-        <TonConnectPay asset="USDT" defaultAmount="10" locale={locale} t={t} />
+        <TonConnectPay asset="USDT" defaultAmount={amount} locale={locale} t={t} />
         {data.boundTransferLink ? <div className="ton-deposit-qr"><QRCodeSVG value={data.boundTransferLink} size={160} includeMargin /></div> : null}
         {data.depositAddress ? <CopyField label={t("wallet.usdt.deposit.address")} value={data.depositAddress} copied={copied === "address"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(data.depositAddress as string, "address")} /> : null}
         <p className="transfer-muted">{t("wallet.usdt.deposit.bound.exchangeNote")}</p>
@@ -147,29 +167,51 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
           {bindingPending ? <p>{t("wallet.usdt.deposit.bindChecking")}</p> : null}
           {bindNote ? <p>{bindNote}</p> : null}
         </div> : null}
-        {inProgress ? <>
+        {inProgress && view === "tonWallet" ? <>
+          {invoice.status === "waiting" ? <>
+            <label className="finance-field">
+              <span>{t("wallet.usdt.deposit.amountWanted")}</span>
+              <input inputMode="decimal" value={amount} onChange={(input) => setAmount(input.target.value)} />
+            </label>
+            {amount.trim() && !amountUnits ? <p className="topup-error">{t("wallet.usdt.deposit.amountWantedInvalid")}</p> : null}
+            <TonConnectPay asset="USDT" invoiceId={invoice.id} fixedAmount={amountUnits ? amount.trim() : ""} locale={locale} t={t} />
+          </> : null}
+          <button className="text-button topup-switch" type="button" onClick={() => setView("exchange")}>{t("wallet.crypto.switch.manual")}</button>
+        </> : null}
+        {inProgress && (view === "exchange" || view === "telegramWallet") ? <>
+          <ol className="topup-steps">
+            <li>{t(`wallet.crypto.${view}.step1` as MessageKey)}</li>
+            <li>{t(`wallet.crypto.${view}.step2` as MessageKey)}</li>
+            <li>{t(`wallet.crypto.${view}.step3` as MessageKey)}</li>
+          </ol>
+          <CopyField label={t("wallet.crypto.exchange.address")} value={invoice.deposit_owner_address} copied={copied === "address"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.deposit_owner_address, "address")} />
+          <CopyField label={t("wallet.crypto.exchange.comment")} value={invoice.comment} emphasized copied={copied === "comment"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.comment, "comment")} />
+          <p className="transfer-muted">{t("wallet.crypto.exchange.amountNote", { amount })}</p>
+          <button className="text-button topup-switch" type="button" onClick={() => setView("other")}>{t("wallet.crypto.switch.noComment")}</button>
+        </> : null}
+        {inProgress && view === "other" ? <>
           {invoice.status === "waiting" ? <label className="finance-field">
             <span>{t("wallet.usdt.deposit.amountWanted")}</span>
             <input inputMode="decimal" value={amount} onChange={(input) => setAmount(input.target.value)} />
           </label> : null}
-          {invoice.status === "waiting" && amount.trim() && !amountUnits ? <p className="topup-error">{t("wallet.usdt.deposit.amountWantedInvalid")}</p> : null}
-          {invoice.status === "waiting" ? <TonConnectPay asset="USDT" invoiceId={invoice.id} fixedAmount={amountUnits ? amount.trim() : ""} locale={locale} t={t} /> : null}
-          <p className="usdt-must-comment" role="alert">{t("wallet.usdt.deposit.mustComment")}</p>
-          <p className="transfer-summary">{t(bound.length > 0 ? "wallet.usdt.deposit.bindAnotherHint" : "wallet.usdt.deposit.bindHint")}</p>
-          <div className="ton-deposit-qr"><QRCodeSVG value={invoice.transferLink} size={176} includeMargin /></div>
-          <CopyField label={t("wallet.usdt.deposit.address")} value={invoice.deposit_owner_address} copied={copied === "address"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.deposit_owner_address, "address")} />
-          <CopyField label={t("wallet.usdt.deposit.comment")} value={invoice.comment} emphasized copied={copied === "comment"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.comment, "comment")} />
+          {amount.trim() && !amountUnits ? <p className="topup-error">{t("wallet.usdt.deposit.amountWantedInvalid")}</p> : null}
           {windowOpen && invoice.expected_amount_units && exactMatchesTyped ? <>
-            <CopyField label={t("wallet.usdt.deposit.amountField")} value={tonUsdtUnitsToDecimal(invoice.expected_amount_units)} copied={copied === "amount"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(tonUsdtUnitsToDecimal(invoice.expected_amount_units as string), "amount")} />
+            <p className="transfer-summary">{t("wallet.crypto.other.lead")}</p>
+            <CopyField label={t("wallet.usdt.deposit.amountField")} value={tonUsdtUnitsToDecimal(invoice.expected_amount_units)} emphasized copied={copied === "amount"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(tonUsdtUnitsToDecimal(invoice.expected_amount_units as string), "amount")} />
+            <CopyField label={t("wallet.crypto.exchange.address")} value={invoice.deposit_owner_address} copied={copied === "address"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.deposit_owner_address, "address")} />
+            <div className="ton-deposit-qr"><QRCodeSVG value={invoice.transferLink} size={168} includeMargin /></div>
             <p className="transfer-muted">{t("wallet.usdt.deposit.amountUntil", { time: new Date(windowEndsAt).toLocaleTimeString(locale === "ru" ? "ru-RU" : "en-US", { hour: "2-digit", minute: "2-digit" }) })}</p>
+            <CopyField label={t("wallet.crypto.other.commentOptional")} value={invoice.comment} copied={copied === "comment"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.comment, "comment")} />
           </> : <>
             <p className="transfer-muted">{t(windowOpen && invoice.expected_amount_units ? "wallet.usdt.deposit.amountChanged" : "wallet.usdt.deposit.amountExpired")}</p>
-            <button className="secondary-button" type="button" disabled={creating || !amountUnits} onClick={() => void createInvoice(true, amount)}>{creating ? t("app.common.loading") : t("wallet.usdt.deposit.amountRefreshFor", { amount: amountUnits ? amount.trim() : "…" })}</button>
+            <button className="challenge-primary-action" type="button" disabled={creating || !amountUnits} onClick={() => void createInvoice(true, amount)}>{creating ? t("app.common.loading") : t("wallet.usdt.deposit.amountRefreshFor", { amount: amountUnits ? amount.trim() : "…" })}</button>
           </>}
+        </> : null}
+        {inProgress ? <>
           <div className="ton-deposit-status"><span>{t("wallet.usdt.deposit.status")}</span><strong>{usdtDepositStatus(invoice.status, t)}</strong></div>
           <p className="transfer-muted">{t("wallet.usdt.deposit.averageCreditTime")}</p>
         </> : null}
-        {bound.length > 0 ? <button className="secondary-button" type="button" onClick={() => setMode("bound")}>{t("wallet.usdt.deposit.backToBound")}</button> : null}
+        {bound.length > 0 && !invoiceOnly ? <button className="secondary-button" type="button" onClick={() => setMode("bound")}>{t("wallet.usdt.deposit.backToBound")}</button> : null}
         {!inProgress && !bindingPending ? <button className="challenge-primary-action" type="button" disabled={creating} onClick={() => void createInvoice()}>{creating ? t("app.common.loading") : t("wallet.usdt.deposit.new")}</button> : null}
       </div> : null}
 

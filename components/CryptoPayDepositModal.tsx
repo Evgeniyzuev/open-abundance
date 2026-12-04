@@ -34,9 +34,9 @@ function openInvoice(invoice: Invoice): boolean {
 }
 
 /** Top-up through CryptoBot: pick a USD amount, pay in the bot, the status updates here on its own. */
-export default function CryptoPayDepositModal({ t, onClose, onRefresh }: { t: TFunction; onClose: () => void; onRefresh: () => Promise<void> }) {
+export default function CryptoPayDepositModal({ t, onClose, onRefresh, initialAmount = "10" }: { t: TFunction; onClose: () => void; onRefresh: () => Promise<void>; initialAmount?: string }) {
   const [limits, setLimits] = useState<Limits | null>(null);
-  const [amount, setAmount] = useState("10");
+  const [amount, setAmount] = useState(initialAmount);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [status, setStatus] = useState<string>("active");
   const [busy, setBusy] = useState(false);

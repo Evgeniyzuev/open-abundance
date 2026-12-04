@@ -644,3 +644,23 @@
 .week-goal-day.full { border: none; background: var(--accent-fill); }
 .week-goal-day.counted small, .week-goal-day.full small { color: #fff; }
 .week-goal-legend { color: var(--muted); font-size: 0.75rem; line-height: 1.3; }
+/* Crypto top-up: amount, then where the person pays from; (?) opens the guide. */
+.topup-help-button { justify-self: end; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 999px; color: var(--blue); background: var(--accent-soft); }
+.topup-back { display: inline-flex; align-items: center; gap: 4px; }
+.topup-start { display: grid; gap: 12px; padding-top: 8px; }
+.topup-amount { display: grid; gap: 8px; }
+.topup-amount input { font-size: 1.375rem; font-weight: 800; }
+.topup-source-title { margin: 6px 0 0; font-size: 1rem; }
+.topup-source-list { margin-top: 0; }
+.topup-source-card { grid-template-columns: 40px minmax(0, 1fr) 18px; align-items: center; gap: 12px; }
+.topup-source-card > i { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--accent-soft); color: var(--blue); font-style: normal; }
+.topup-source-card > div { display: grid; gap: 3px; min-width: 0; }
+.topup-source-card > svg { color: var(--muted); }
+.topup-source-card:disabled { opacity: .5; }
+.topup-network-note { margin: 0; font-size: .75rem; }
+.topup-toncoin, .topup-switch { justify-self: center; font-size: .875rem; }
+.topup-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: .9rem; line-height: 1.4; }
+.topup-faq { display: grid; gap: 8px; padding-top: 8px; }
+.topup-faq details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-soft); }
+.topup-faq summary { cursor: pointer; font-weight: 800; }
+.topup-faq p { margin: 8px 0 0; font-size: .875rem; line-height: 1.45; color: var(--text); }

@@ -10,7 +10,8 @@ import CoreSheet from "@/components/CoreSheet";
 import P2PWalletPanel from "@/components/P2PWalletPanel";
 import PaymentRequestModal from "@/components/PaymentRequestModal";
 import CryptoPayDepositModal from "@/components/CryptoPayDepositModal";
-import { TonUsdtDepositModal, TonUsdtWithdrawalModal } from "@/components/TonUsdtWalletModals";
+import { TonUsdtDepositModal, TonUsdtWithdrawalModal, type UsdtDepositView } from "@/components/TonUsdtWalletModals";
+import CryptoTopUpSheet, { type CryptoTopUpSource } from "@/components/CryptoTopUpSheet";
 import { WalletCryptoMethodModal, type WalletCryptoMethod } from "@/components/WalletCryptoMethodModal";
 import { type CoreAccount, useUserContext } from "@/components/UserProvider";
 import { markCorePowerSeen } from "@/lib/corePowerQuest";
@@ -73,8 +74,8 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
   const closeCoreSheet = useCallback(() => setCoreSheet((current) => ({ ...current, open: false })), []);
   const [depositMethodOpen, setDepositMethodOpen] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
-  const [usdtDepositOpen, setUsdtDepositOpen] = useState(false);
-  const [cryptoPayOpen, setCryptoPayOpen] = useState(false);
+  const [usdtDeposit, setUsdtDeposit] = useState<{ view: UsdtDepositView; amount: string } | null>(null);
+  const [cryptoPayAmount, setCryptoPayAmount] = useState<string | null>(null);
   const [cryptoPayEnabled, setCryptoPayEnabled] = useState(false);
   const [withdrawMethodOpen, setWithdrawMethodOpen] = useState(false);
   const walletFees = useWalletFees(depositMethodOpen || withdrawMethodOpen);
@@ -1066,17 +1067,16 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
       ) : null}
 
       {depositMethodOpen ? (
-        <WalletCryptoMethodModal
-          direction="deposit"
+        <CryptoTopUpSheet
           cryptoPayEnabled={cryptoPayEnabled}
           fees={walletFees}
           t={t}
           onClose={() => setDepositMethodOpen(false)}
-          onSelect={(method: WalletCryptoMethod) => {
+          onToncoin={() => { setDepositMethodOpen(false); setDepositOpen(true); }}
+          onSelect={(source: CryptoTopUpSource, amount: string) => {
             setDepositMethodOpen(false);
-            if (method === "ton") setDepositOpen(true);
-            else if (method === "cryptoPay") setCryptoPayOpen(true);
-            else setUsdtDepositOpen(true);
+            if (source === "cryptoBot") setCryptoPayAmount(amount);
+            else setUsdtDeposit({ view: source, amount });
           }}
         />
       ) : null}
@@ -1090,10 +1090,10 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
         />
       ) : null}
 
-      {usdtDepositOpen ? (
-        <TonUsdtDepositModal locale={locale} t={t} onClose={() => setUsdtDepositOpen(false)} onRefresh={onRefresh} />
+      {usdtDeposit ? (
+        <TonUsdtDepositModal locale={locale} t={t} source={usdtDeposit.view} initialAmount={usdtDeposit.amount} onClose={() => setUsdtDeposit(null)} onRefresh={onRefresh} />
       ) : null}
-      {cryptoPayOpen ? <CryptoPayDepositModal t={t} onClose={() => setCryptoPayOpen(false)} onRefresh={onRefresh} /> : null}
+      {cryptoPayAmount ? <CryptoPayDepositModal t={t} initialAmount={cryptoPayAmount} onClose={() => setCryptoPayAmount(null)} onRefresh={onRefresh} /> : null}
       {withdrawMethodOpen ? (
         <WalletCryptoMethodModal
           direction="withdraw"

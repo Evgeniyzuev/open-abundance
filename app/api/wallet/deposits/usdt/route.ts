@@ -11,10 +11,19 @@ export const fetchCache = "force-no-store";
 
 const VISIBLE_STATUSES = ["waiting", "detected", "finalizing", "confirmed_pending_credit", "awaiting_rate", "credited", "credited_late", "credited_amount_mismatch", "unmatched", "cancelled", "expired"];
 
-type CreateDepositBody = { replaceActive?: unknown; refreshAmount?: unknown };
+type CreateDepositBody = { replaceActive?: unknown; refreshAmount?: unknown; amountUsdt?: unknown };
 
 /** The binding payment is always exactly 1 USDT: small enough to be a test, enough to prove control. */
 const BINDING_AMOUNT_USDT = "1";
+/** The amount the person wants to send, in whole cents, so the tag (0.000001-0.000999) never overlaps it. */
+const MAX_TOPUP_USDT = 100_000;
+function personAmountUnits(value: unknown, decimals: number): string | null {
+  const text = typeof value === "string" || typeof value === "number" ? String(value).trim().replace(",", ".") : "";
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
+  const numeric = Number(text);
+  if (!(numeric >= 0.01) || numeric > MAX_TOPUP_USDT) return null;
+  return parseTonUsdtUnits(text, decimals);
+}
 function jsonResponse(body: unknown, init?: ResponseInit) {
   return NextResponse.json(body, { ...init, headers: { ...NO_STORE_HEADERS, ...init?.headers } });
 }
@@ -28,6 +37,9 @@ export async function POST(request: NextRequest) {
     if (!config?.ready) return jsonResponse({ error: "TON USDT deposit is not configured yet.", reason: config?.reason ?? "disabled" }, { status: 503 });
     const body = (await request.json().catch(() => ({}))) as CreateDepositBody;
     const expectedAmountUnits = parseTonUsdtUnits(BINDING_AMOUNT_USDT, config.decimals);
+    const hasPersonAmount = body.amountUsdt !== undefined && body.amountUsdt !== null && body.amountUsdt !== "";
+    const personUnits = hasPersonAmount ? personAmountUnits(body.amountUsdt, config.decimals) : null;
+    if (hasPersonAmount && !personUnits) return jsonResponse({ error: "Enter an amount from 0.01 to 100000 USDT with at most 2 decimals.", code: "amount" }, { status: 400 });
     const invoiceCode = `oa_usdt_${crypto.randomUUID()}`;
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString();
     const db = supabase as any;
@@ -51,9 +63,9 @@ export async function POST(request: NextRequest) {
     if (createError || !invoice) return jsonResponse({ error: createError?.message ?? "Failed to create TON USDT invoice." }, { status: 500 });
 
     // A new invoice, or an explicit request, opens a fresh 10-minute window with a unique amount
-    // (1 USDT plus a tag) for wallets that cannot add a comment.
+    // (the amount the person typed, 1 USDT by default, plus a tag) for wallets that cannot add a comment.
     if (invoice.status === "waiting" && (!invoice.reused || body.refreshAmount === true)) {
-      const { data: issued, error: issueError } = await db.rpc("issue_ton_usdt_amount_window", { p_user_id: user.id, p_base_units: expectedAmountUnits });
+      const { data: issued, error: issueError } = await db.rpc("issue_ton_usdt_amount_window", { p_user_id: user.id, p_base_units: personUnits ?? expectedAmountUnits });
       if (issueError) return jsonResponse({ error: issueError.message }, { status: 500 });
       const window = issued?.[0];
       if (window) invoice = { ...invoice, expected_amount_units: window.expected_amount_units, amount_window_started_at: window.amount_window_started_at };

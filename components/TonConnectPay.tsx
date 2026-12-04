@@ -14,17 +14,20 @@ type TFunction = (key: MessageKey, values?: Record<string, string | number>) => 
  * prepared (deposit address, amount, invoice comment). The usual scanner credits it, so the deposit screen around this
  * block keeps showing the status as before.
  */
-export default function TonConnectPay({ asset, invoiceId, defaultAmount, locale, t, onSent }: {
+export default function TonConnectPay({ asset, invoiceId, defaultAmount, fixedAmount, locale, t, onSent }: {
   asset: "TON" | "USDT";
   invoiceId?: string | null;
   defaultAmount?: string | null;
+  /** The amount is typed in a field of the screen around this block, so the block shows no field of its own. */
+  fixedAmount?: string;
   locale: string;
   t: TFunction;
   onSent?: () => void;
 }) {
   const [ui, setUi] = useState<TonConnectUI | null>(null);
   const [address, setAddress] = useState<string | null>(null);
-  const [amount, setAmount] = useState(defaultAmount ?? "");
+  const [typedAmount, setAmount] = useState(defaultAmount ?? "");
+  const amount = fixedAmount ?? typedAmount;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
@@ -82,10 +85,10 @@ export default function TonConnectPay({ asset, invoiceId, defaultAmount, locale,
     <div className="tonconnect-pay">
       <strong>{t("wallet.tonconnect.title")}</strong>
       <p className="transfer-muted">{t("wallet.tonconnect.hint")}</p>
-      <label className="finance-field">
+      {fixedAmount === undefined ? <label className="finance-field">
         <span>{t(asset === "TON" ? "wallet.tonconnect.amountTon" : "wallet.tonconnect.amountUsdt")}</span>
         <input inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setNote(null); }} />
-      </label>
+      </label> : null}
       <button className="challenge-primary-action" type="button" disabled={busy || !amountValid} onClick={() => void pay()}>
         <Wallet size={16} />
         {busy ? t("app.common.loading") : address ? t("wallet.tonconnect.pay", { amount: amountValid ? amount.trim() : "", asset }) : t("wallet.tonconnect.connect")}

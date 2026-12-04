@@ -44,6 +44,9 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
   const autoCreated = useRef(false);
   const [now, setNow] = useState(() => Date.now());
   const [mode, setMode] = useState<"auto" | "bound" | "bind">("auto");
+  // The amount the person wants to send: the exact amount for wallets without a comment is this amount plus a short tag.
+  const [amount, setAmount] = useState("10");
+  const amountUnits = personAmountUnits(amount);
 
   const invoice = data?.invoice ?? null;
   const bound = data?.boundSenders ?? [];
@@ -58,10 +61,10 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
     return payload;
   }, []);
 
-  const createInvoice = useCallback(async (refreshAmount = false) => {
+  const createInvoice = useCallback(async (refreshAmount = false, amountUsdt?: string) => {
     setCreating(true); setError(null);
     try {
-      const payload = await loadJson<{ invoice?: DepositInvoice; error?: string }>("/api/wallet/deposits/usdt", { method: "POST", body: JSON.stringify({ refreshAmount }) });
+      const payload = await loadJson<{ invoice?: DepositInvoice; error?: string }>("/api/wallet/deposits/usdt", { method: "POST", body: JSON.stringify({ refreshAmount, amountUsdt: amountUsdt?.trim().replace(",", ".") || undefined }) });
       if (!payload.invoice) throw new Error(payload.error ?? t("wallet.usdt.deposit.error.create"));
       await load();
     } catch (createError) {
@@ -79,7 +82,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
       // A person without a bound address always gets the 1 USDT binding invoice straight away.
       if ((payload.boundSenders ?? []).length === 0 && stale) {
         autoCreated.current = true;
-        void createInvoice();
+        void createInvoice(false, "10");
       }
     }).catch((loadError) => { if (mounted) setError(loadError instanceof Error ? loadError.message : t("wallet.usdt.deposit.error.load")); });
     return () => { mounted = false; };
@@ -102,6 +105,8 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
 
   const windowEndsAt = invoice?.amount_window_started_at ? Date.parse(invoice.amount_window_started_at) + AMOUNT_WINDOW_MS : 0;
   const windowOpen = windowEndsAt > now;
+  // The exact amount on screen belongs to the amount typed now (the tag is below one cent).
+  const exactMatchesTyped = Boolean(invoice?.expected_amount_units && amountUnits && baseUnits(invoice.expected_amount_units) === amountUnits);
 
   async function copy(value: string, key: string) {
     try { await navigator.clipboard.writeText(value); setCopied(key); window.setTimeout(() => setCopied((current) => current === key ? null : current), 1600); } catch { setError(t("wallet.usdt.deposit.error.copy")); }
@@ -143,19 +148,23 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh }: { locale:
           {bindNote ? <p>{bindNote}</p> : null}
         </div> : null}
         {inProgress ? <>
-          {invoice.status === "waiting" ? <TonConnectPay asset="USDT" invoiceId={invoice.id} defaultAmount="10" locale={locale} t={t} /> : null}
+          {invoice.status === "waiting" ? <label className="finance-field">
+            <span>{t("wallet.usdt.deposit.amountWanted")}</span>
+            <input inputMode="decimal" value={amount} onChange={(input) => setAmount(input.target.value)} />
+          </label> : null}
+          {invoice.status === "waiting" && amount.trim() && !amountUnits ? <p className="topup-error">{t("wallet.usdt.deposit.amountWantedInvalid")}</p> : null}
+          {invoice.status === "waiting" ? <TonConnectPay asset="USDT" invoiceId={invoice.id} fixedAmount={amountUnits ? amount.trim() : ""} locale={locale} t={t} /> : null}
           <p className="usdt-must-comment" role="alert">{t("wallet.usdt.deposit.mustComment")}</p>
           <p className="transfer-summary">{t(bound.length > 0 ? "wallet.usdt.deposit.bindAnotherHint" : "wallet.usdt.deposit.bindHint")}</p>
-          <p className="usdt-no-bind-note">{t("wallet.usdt.deposit.noBindNote")}</p>
           <div className="ton-deposit-qr"><QRCodeSVG value={invoice.transferLink} size={176} includeMargin /></div>
           <CopyField label={t("wallet.usdt.deposit.address")} value={invoice.deposit_owner_address} copied={copied === "address"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.deposit_owner_address, "address")} />
           <CopyField label={t("wallet.usdt.deposit.comment")} value={invoice.comment} emphasized copied={copied === "comment"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.comment, "comment")} />
-          {windowOpen && invoice.expected_amount_units ? <>
+          {windowOpen && invoice.expected_amount_units && exactMatchesTyped ? <>
             <CopyField label={t("wallet.usdt.deposit.amountField")} value={tonUsdtUnitsToDecimal(invoice.expected_amount_units)} copied={copied === "amount"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(tonUsdtUnitsToDecimal(invoice.expected_amount_units as string), "amount")} />
             <p className="transfer-muted">{t("wallet.usdt.deposit.amountUntil", { time: new Date(windowEndsAt).toLocaleTimeString(locale === "ru" ? "ru-RU" : "en-US", { hour: "2-digit", minute: "2-digit" }) })}</p>
           </> : <>
-            <p className="transfer-muted">{t("wallet.usdt.deposit.amountExpired")}</p>
-            <button className="secondary-button" type="button" disabled={creating} onClick={() => void createInvoice(true)}>{creating ? t("app.common.loading") : t("wallet.usdt.deposit.amountRefresh")}</button>
+            <p className="transfer-muted">{t(windowOpen && invoice.expected_amount_units ? "wallet.usdt.deposit.amountChanged" : "wallet.usdt.deposit.amountExpired")}</p>
+            <button className="secondary-button" type="button" disabled={creating || !amountUnits} onClick={() => void createInvoice(true, amount)}>{creating ? t("app.common.loading") : t("wallet.usdt.deposit.amountRefreshFor", { amount: amountUnits ? amount.trim() : "…" })}</button>
           </>}
           <div className="ton-deposit-status"><span>{t("wallet.usdt.deposit.status")}</span><strong>{usdtDepositStatus(invoice.status, t)}</strong></div>
           <p className="transfer-muted">{t("wallet.usdt.deposit.averageCreditTime")}</p>
@@ -173,6 +182,19 @@ function CopyField({ label, value, copied, copyLabel, emphasized, onCopy }: { la
     <span>{label}</span>
     <div><code>{value}</code><button type="button" aria-label={`${copyLabel}: ${label}`} onClick={onCopy}>{copied ? <Check size={18} /> : <Copy size={18} />}</button></div>
   </div>;
+}
+
+/** The typed amount in USDT units (6 decimals), whole cents only, or null. */
+function personAmountUnits(value: string): string | null {
+  const text = value.trim().replace(",", ".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text) || Number(text) < 0.01 || Number(text) > 100_000) return null;
+  return parseTonUsdtUnits(text);
+}
+
+/** The exact amount without its tag: the tag is 1-999 units, below one cent (10000 units). */
+function baseUnits(units: string): string {
+  const value = BigInt(units);
+  return (value - (value % BigInt(10000))).toString();
 }
 
 function shortAddress(address: string): string {
@@ -271,5 +293,6 @@ function usdtWithdrawalAvailabilityError(reason: string | undefined, diagnostics
 async function loadJson<T>(path: string, options?: { method?: string; body?: string }): Promise<T & { error?: string; events?: DepositEvent[] }> { const token = await getAccessToken(); const response = await fetch(`${path}${path.includes("?") ? "&" : "?"}ts=${Date.now()}`, { method: options?.method ?? "GET", cache: "no-store", headers: { Authorization: `Bearer ${token}`, ...(options?.body ? { "Content-Type": "application/json" } : {}) }, body: options?.body }); const payload = (await response.json().catch(() => ({}))) as T & { error?: string }; if (!response.ok || payload.error) throw new Error(payload.error ?? "Request failed."); return payload; }
 async function getAccessToken(): Promise<string> { const supabase = getBrowserSupabaseClient(); const { data: { session }, error } = await supabase.auth.getSession(); if (error) throw error; if (!session?.access_token) throw new Error("Supabase session is missing."); return session.access_token; }
 function formatUsd(value: string, locale: AppLocale): string { return formatRateMoney(Number(value), locale); }
-function usdtDepositStatus(status: string, t: TFunction): string { const key = `wallet.usdt.deposit.status.${status}` as MessageKey; return t(key); }
+// A payment with the comment may be any amount, so a different amount is not worth a separate status for the person.
+function usdtDepositStatus(status: string, t: TFunction): string { const key = `wallet.usdt.deposit.status.${status === "credited_amount_mismatch" ? "credited" : status}` as MessageKey; return t(key); }
 function usdtWithdrawalStatus(status: string, t: TFunction): string { const key = `wallet.usdt.withdraw.status.${status}` as MessageKey; return t(key); }

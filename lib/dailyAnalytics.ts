@@ -31,6 +31,7 @@ import { isQaUser, OA_RELAY_LEAD_ID } from "./qaAccounts.ts";
 import { buildWishDemand, rankWishDemand, WISH_KIND_LABEL } from "./wishDemandAnalytics.ts";
 import { buildWishCandidates, pickWishProposals } from "./wishFulfilmentCandidates.ts";
 import { buildLeadWeekReport, practiceLabel } from "./leadWeekAnalytics.ts";
+import { settlementFunnel } from "./settlementFunnel.ts";
 
 export const MIN_GROUP = 5;
 export const WINDOW_DAYS = 45;
@@ -716,6 +717,25 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
     ledgerByType.set(row.operation_type, entry);
   }
   out.push(table(["Операция", "Кол-во", "Приход", "Расход"], [...ledgerByType.entries()].sort((a, b) => b[1].count - a[1].count).map(([type, value]) => [type, value.count, money(value.inflow), money(value.outflow)])));
+
+  // Settlement funnel (docs/SETTLEMENT_LAYER_AND_RESILIENCE.md 2.2): goal is under $20 through the reserve per $100 inside.
+  const funnel7 = settlementFunnel(ledger7);
+  const funnel30 = settlementFunnel((t.wallet_ledger ?? []).filter((row) => within(row.created_at, 30)));
+  metrics.settle_inside_7d = Number((funnel7.internal + funnel7.p2p).toFixed(2));
+  metrics.settle_reserve_7d = Number((funnel7.externalIn + funnel7.externalOut).toFixed(2));
+  const per100 = (value: number | null) => (value === null ? "—" : `$${value.toFixed(0)}`);
+  out.push("\nВоронка расчётов (цель: меньше $20 через резерв на каждые $100 внутри; награды не считаются):");
+  out.push(table(["Ступень", "7 дней", "30 дней"], [
+    ["Внутри: Маркет, переводы, покупки у OA", money(funnel7.internal), money(funnel30.internal)],
+    ["  из них в рассрочку под Core", money(funnel7.installment), money(funnel30.installment)],
+    ["P2P между людьми (вывод закрыт чужим пополнением)", money(funnel7.p2p), money(funnel30.p2p)],
+    ["Пополнения криптой", money(funnel7.externalIn), money(funnel30.externalIn)],
+    ["Выводы в крипту", money(funnel7.externalOut), money(funnel30.externalOut)],
+    ["Доля расчётов внутри OA", share(funnel7.insideShare), share(funnel30.insideShare)],
+    ["Через резерв на $100 внутри", per100(funnel7.reservePer100), per100(funnel30.reservePer100)],
+    ["Выводы, закрытые через P2P", share(funnel7.p2pCoverOfOut), share(funnel30.p2pCoverOfOut)]
+  ]));
+  details.settlementFunnel = { days7: funnel7, days30: funnel30 };
 
   // 10. Marketplace and spending
   const listings = t.marketplace_listings ?? [];

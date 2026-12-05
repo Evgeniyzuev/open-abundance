@@ -1008,6 +1008,8 @@ const ru: Record<string, string> = {
   "wallet.cryptoMethod.tonDescription": "Toncoin в сети TON",
   "wallet.cryptoMethod.usdtTon": "USDT (TON)",
   "wallet.cryptoMethod.usdtTonDescription": "USDT Jetton в сети TON",
+  "wallet.cryptoMethod.p2pWithdraw": "Через участника (P2P)",
+  "wallet.cryptoMethod.p2pWithdrawDescription": "Участник, который хочет пополнить Wallet, переводит вам деньги на карту, вы ему Wallet. Без комиссии сети и без резерва, обе стороны защищает эскроу.",
   "fees.deposit.chain": "Комиссия проекта: {percent}%. Сетевую комиссию платит отправитель.",
   "fees.deposit.cryptoPay": "Комиссия CryptoBot {percent}% добавляется в счёт. На баланс придёт ровно выбранная сумма.",
   "fees.withdraw.percent": "Комиссия проекта: {percent}% плюс сетевая комиссия (покажем до подтверждения).",

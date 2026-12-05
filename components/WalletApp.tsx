@@ -12,7 +12,7 @@ import PaymentRequestModal from "@/components/PaymentRequestModal";
 import CryptoPayDepositModal from "@/components/CryptoPayDepositModal";
 import { TonUsdtDepositModal, TonUsdtWithdrawalModal, type UsdtDepositView } from "@/components/TonUsdtWalletModals";
 import CryptoTopUpSheet, { type CryptoTopUpSource } from "@/components/CryptoTopUpSheet";
-import { WalletCryptoMethodModal, type WalletCryptoMethod } from "@/components/WalletCryptoMethodModal";
+import { WalletCryptoMethodModal, openP2PFromMethod, type WalletCryptoMethod } from "@/components/WalletCryptoMethodModal";
 import { type CoreAccount, useUserContext } from "@/components/UserProvider";
 import { markCorePowerSeen } from "@/lib/corePowerQuest";
 import { calculateDailyIncome, calculateFutureCore, coreRequiredForDailyIncome, daysFromTerm, findDaysToTarget, normalizePercent } from "@/lib/coreCalculator";
@@ -1098,11 +1098,13 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
         <WalletCryptoMethodModal
           direction="withdraw"
           fees={walletFees}
+          p2pEnabled
           t={t}
           onClose={() => setWithdrawMethodOpen(false)}
           onSelect={(method: WalletCryptoMethod) => {
             setWithdrawMethodOpen(false);
-            if (method === "ton") setWithdrawOpen(true);
+            if (method === "p2p") openP2PFromMethod("sell");
+            else if (method === "ton") setWithdrawOpen(true);
             else setUsdtWithdrawOpen(true);
           }}
         />

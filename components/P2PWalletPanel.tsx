@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useUserContext } from "@/components/UserProvider";
 import { useWalletFees } from "@/lib/useWalletFees";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
+import { P2P_SECTION_KEY } from "@/components/WalletCryptoMethodModal";
 
 type PaymentMethod = { id: string; method_type: string; label: string; masked_details: string; is_reusable?: boolean };
 type Ad = { id: string; seller_user_id: string; direction: "buy" | "sell"; available_amount: number; rub_per_wallet: number; min_wallet_amount: number; max_wallet_amount: number; status: string; payment_method?: { label?: string; masked_details?: string } | null };
@@ -48,6 +49,15 @@ export default function P2PWalletPanel({ active }: { active: boolean }) {
   }, [selectedOrder, user]);
 
   useEffect(() => { if (active) void load(); }, [active, load]);
+  // Opened from the withdraw sheet: start on the side that matches a cash-out with someone's top-up.
+  useEffect(() => {
+    if (!active) return;
+    try {
+      const wanted = window.sessionStorage.getItem(P2P_SECTION_KEY);
+      if (wanted === "buy" || wanted === "sell") { setSection(wanted); setSelectedOrder(null); }
+      window.sessionStorage.removeItem(P2P_SECTION_KEY);
+    } catch { /* storage may be blocked */ }
+  }, [active]);
   useEffect(() => { setData(null); setSelectedOrder(null); setDeal(null); }, [user?.id]);
   useEffect(() => { if (selectedOrder && data) void loadDeal(selectedOrder); }, [selectedOrder, data]);
 

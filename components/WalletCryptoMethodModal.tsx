@@ -4,7 +4,16 @@ import Sheet from "@/components/ui/Sheet";
 import type { MessageKey } from "@/lib/i18n";
 import type { WalletFees } from "@/lib/useWalletFees";
 
-export type WalletCryptoMethod = "ton" | "usdtTon" | "cryptoPay";
+export type WalletCryptoMethod = "ton" | "usdtTon" | "cryptoPay" | "p2p";
+
+/** Section the P2P panel opens on after the method sheet sends the person there (read once, then cleared). */
+export const P2P_SECTION_KEY = "oa.p2pSection";
+
+/** Settlement funnel step 4: a cash-out matched with another member's top-up never touches the reserve. */
+export function openP2PFromMethod(section: "buy" | "sell") {
+  try { window.sessionStorage.setItem(P2P_SECTION_KEY, section); } catch { /* storage may be blocked */ }
+  window.dispatchEvent(new CustomEvent("oa:open-tab", { detail: { main: "wallet", sub: "p2p" } }));
+}
 type TFunction = (key: MessageKey, values?: Record<string, string | number>) => string;
 
 type WalletCryptoMethodModalProps = {
@@ -16,9 +25,11 @@ type WalletCryptoMethodModalProps = {
   t: TFunction;
   onClose: () => void;
   onSelect: (method: WalletCryptoMethod) => void;
+  /** Offer the member-to-member option first (it saves network fees and the reserve). */
+  p2pEnabled?: boolean;
 };
 
-export function WalletCryptoMethodModal({ direction, cryptoPayEnabled, fees, t, onClose, onSelect }: WalletCryptoMethodModalProps) {
+export function WalletCryptoMethodModal({ direction, cryptoPayEnabled, fees, t, onClose, onSelect, p2pEnabled }: WalletCryptoMethodModalProps) {
   const title = direction === "deposit" ? t("wallet.deposit.title") : t("wallet.cryptoMethod.withdrawTitle");
   const prompt = direction === "deposit"
     ? t("wallet.cryptoMethod.depositPrompt")
@@ -33,6 +44,12 @@ export function WalletCryptoMethodModal({ direction, cryptoPayEnabled, fees, t, 
         </div>
         <p className="transfer-muted wallet-crypto-method-prompt">{prompt}</p>
         <div className="wallet-crypto-method-list">
+          {direction === "withdraw" && p2pEnabled ? (
+            <button className="wallet-crypto-method-card" type="button" onClick={() => onSelect("p2p")}>
+              <strong>{t("wallet.cryptoMethod.p2pWithdraw")}</strong>
+              <span>{t("wallet.cryptoMethod.p2pWithdrawDescription")}</span>
+            </button>
+          ) : null}
           <button className="wallet-crypto-method-card" type="button" onClick={() => onSelect("ton")}>
             <strong>{t("wallet.cryptoMethod.ton")}</strong>
             <span>{t("wallet.cryptoMethod.tonDescription")}</span>

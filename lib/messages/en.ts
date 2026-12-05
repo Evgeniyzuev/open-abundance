@@ -1008,6 +1008,8 @@ const en = {
   "wallet.cryptoMethod.tonDescription": "Toncoin on the TON network",
   "wallet.cryptoMethod.usdtTon": "USDT (TON)",
   "wallet.cryptoMethod.usdtTonDescription": "USDT Jetton on the TON network",
+  "wallet.cryptoMethod.p2pWithdraw": "Through another member (P2P)",
+  "wallet.cryptoMethod.p2pWithdrawDescription": "A member who wants to top up pays you by bank transfer, you give them Wallet. No network fee, the reserve is not touched, escrow protects both sides.",
   "fees.deposit.chain": "Project fee: {percent}%. The sender pays the network fee.",
   "fees.deposit.cryptoPay": "The CryptoBot fee of {percent}% is added to the invoice. Exactly the amount you choose reaches your balance.",
   "fees.withdraw.percent": "Project fee: {percent}% plus the network fee (shown before you confirm).",

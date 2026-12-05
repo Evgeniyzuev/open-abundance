@@ -1,7 +1,7 @@
 // Pure rules for Nova's daily card on the Today screen (no imports, tested directly by node).
 // At most one card a day, in the app only, dismissible; three dismissals in a row pause cards for a week.
 
-export type NovaCardKind = "start" | "week" | "return" | "level" | "step";
+export type NovaCardKind = "start" | "week" | "return" | "pair" | "level" | "step" | "idle";
 
 export type NovaCardInput = {
   /** Days since the account was created, or null when unknown. */
@@ -13,6 +13,10 @@ export type NovaCardInput = {
   canTopUpToNextLevel: boolean;
   /** A weekly summary is ready and has not been shown yet. */
   hasWeeklySummary: boolean;
+  /** Nova found a pair of the day between the person and another member (lib/sharedResources.ts pickDailyPair). */
+  hasPair?: boolean;
+  /** The person lists nothing idle yet and Nova has not asked about it this week. */
+  canAskIdle?: boolean;
 };
 
 export type NovaCardState = {
@@ -27,13 +31,18 @@ export type NovaCardState = {
 export const NOVA_CARD_PAUSE_DAYS = 7;
 export const NOVA_CARD_MAX_DISMISSALS = 3;
 
-/** Highest priority first: a newcomer, the weekly summary, a person coming back, a concrete Core step, then a gentle question. */
+/**
+ * Highest priority first: a newcomer, the weekly summary, a person coming back, a pair with another member, a concrete
+ * Core step, a gentle question about the wish, then (at most weekly) what sits idle at home.
+ */
 export function pickNovaCard(input: NovaCardInput): NovaCardKind | null {
   if (input.ageDays !== null && input.ageDays <= 2) return "start";
   if (input.hasWeeklySummary) return "week";
   if (input.daysSinceVisit !== null && input.daysSinceVisit >= 3) return "return";
+  if (input.hasPair) return "pair";
   if (input.canTopUpToNextLevel) return "level";
   if (input.hasWish) return "step";
+  if (input.canAskIdle) return "idle";
   return null;
 }
 

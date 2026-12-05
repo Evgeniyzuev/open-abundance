@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Package } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
-import { RESOURCE_KINDS, RESOURCE_MODES, RESOURCE_TITLE_MAX, resourcesUi, type ResourceKind, type ResourceMode, type ResourceView } from "@/lib/sharedResources";
+import { RESOURCE_KINDS, RESOURCE_MODES, RESOURCE_TITLE_MAX, resourcesUi, type DailyPair, type ResourceKind, type ResourceMode, type ResourceView } from "@/lib/sharedResources";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { trackProductEvent } from "@/lib/productAnalytics";
 
-type Data = { available: boolean; consent: boolean; mine: ResourceView[]; others: ResourceView[] };
+type Data = { available: boolean; consent: boolean; mine: ResourceView[]; others: ResourceView[]; pair?: DailyPair | null };
 
 /**
  * «Что у меня простаивает» (docs/SETTLEMENT_LAYER_AND_RESILIENCE.md 2.3): the person lists idle things, time, skills,
@@ -32,6 +32,10 @@ export default function SharedResourcesCard({ active }: { active: boolean }) {
   }, []);
 
   useEffect(() => { if (active && userId) void load(); }, [active, userId, load]);
+
+  // The pair is shown once per load; count it so the summary can tell how often Nova finds one.
+  const pairKey = data?.pair ? `${data.pair.kind}:${data.pair.resource.id}` : null;
+  useEffect(() => { if (pairKey) trackProductEvent("resource_pair_shown", { kind: pairKey.split(":")[0] }); }, [pairKey]);
 
   if (!user || !data?.available) return null;
 
@@ -77,6 +81,22 @@ export default function SharedResourcesCard({ active }: { active: boolean }) {
   return (
     <section className="home-card shared-resources-card" aria-labelledby="shared-resources-title">
       <span className="home-card-label"><Package size={14} aria-hidden="true" />{ui.label}</span>
+      {data.pair ? (
+        <div className="shared-resources-pair">
+          <strong>{ui.pairLabel}</strong>
+          {data.pair.kind === "get" ? (
+            <>
+              <p>{ui.pairGet.replace("{need}", clip(data.pair.because)).replace("{title}", data.pair.resource.title).replace("{mode}", ui.mode[data.pair.resource.mode])}</p>
+              <button className="task-done-primary-button" disabled={busy || asked.has(data.pair.resource.id)} type="button" onClick={() => void ask(data.pair!.resource)}>{ui.ask}</button>
+            </>
+          ) : (
+            <>
+              <p>{ui.pairGive.replace("{request}", clip(data.pair.requestText)).replace("{title}", data.pair.resource.title)}</p>
+              <button className="task-done-primary-button" type="button" onClick={() => { trackProductEvent("resource_pair_give_open", {}); document.querySelector(".nova-requests-card")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{ui.pairGiveAction}</button>
+            </>
+          )}
+        </div>
+      ) : null}
       <h3 id="shared-resources-title">{ui.title}</h3>
       <p>{ui.lead}</p>
 
@@ -131,4 +151,9 @@ export default function SharedResourcesCard({ active }: { active: boolean }) {
       {message ? <small role="status">{message}</small> : null}
     </section>
   );
+}
+
+function clip(text: string, length = 90): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
 }

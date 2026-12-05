@@ -27,6 +27,10 @@ assert.equal(pickNovaCard({ ...base, ageDays: 1, hasWeeklySummary: true }), "sta
 assert.equal(pickNovaCard({ ...base, canTopUpToNextLevel: true, hasWish: true }), "level");
 assert.equal(pickNovaCard({ ...base, hasWish: true }), "step");
 assert.equal(pickNovaCard({ ...base, ageDays: null, daysSinceVisit: null }), null);
+assert.equal(pickNovaCard({ ...base, hasPair: true, canTopUpToNextLevel: true, hasWish: true }), "pair", "a pair with a member comes before Core and wish cards");
+assert.equal(pickNovaCard({ ...base, daysSinceVisit: 4, hasPair: true }), "return", "a returning person is welcomed first");
+assert.equal(pickNovaCard({ ...base, canAskIdle: true }), "idle");
+assert.equal(pickNovaCard({ ...base, canAskIdle: true, hasWish: true }), "step", "the idle question is the last one");
 
 // --- One card a day, dismissible, with a pause after three closed in a row ---
 const first = decideNovaCard(null, "2026-10-12", "level");

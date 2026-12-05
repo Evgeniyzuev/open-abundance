@@ -8,6 +8,7 @@ import {
   isResourceKind,
   isResourceMode,
   parseResourceTitle,
+  pickDailyPair,
   pickOthersResources,
   viewResource,
   type ResourceRow
@@ -28,19 +29,34 @@ export async function GET(request: NextRequest) {
   const { user, error } = await getAuthenticatedUser(request);
   if (!user) return json({ error }, 401);
   const db = createServiceSupabaseClient() as unknown as Db;
-  const [own, others, consent] = await Promise.all([
+  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const [own, others, consent, wishes, requests] = await Promise.all([
     db.from("user_resources").select(COLUMNS).eq("user_id", user.id).neq("status", "done").order("created_at", { ascending: false }).limit(MAX_OWN_RESOURCES),
     db.from("user_resources").select(COLUMNS).eq("status", "active").neq("user_id", user.id).order("created_at", { ascending: false }).limit(300),
-    db.from("user_help_profiles").select("user_id,match_consent").eq("match_consent", true).limit(2000)
+    db.from("user_help_profiles").select("user_id,match_consent").eq("match_consent", true).limit(2000),
+    db.from("wishes").select("id,title").eq("owner_user_id", user.id).eq("status", "active").is("deleted_at", null).limit(30),
+    db.from("nova_requests").select("id,requester_user_id,body,status,created_at").eq("status", "open").gte("created_at", since).order("created_at", { ascending: false }).limit(100)
   ]);
   if (own.error || others.error) return json({ available: false, mine: [], others: [], consent: false });
   const consented = new Set<string>((consent.data ?? []).map((row: { user_id: string }) => row.user_id));
-  return json({
-    available: true,
-    consent: consented.has(user.id),
-    mine: ((own.data ?? []) as ResourceRow[]).map(viewResource),
-    others: pickOthersResources((others.data ?? []) as ResourceRow[], { viewerId: user.id, consented, excluded: isQaUser(user.id) ? undefined : isQaUser })
+  const excluded = isQaUser(user.id) ? undefined : isQaUser;
+  const mine = ((own.data ?? []) as ResourceRow[]).map(viewResource);
+  const othersShown = pickOthersResources((others.data ?? []) as ResourceRow[], { viewerId: user.id, consented, excluded });
+  // The pair may use any consenting member's item, not only the few shown in the list.
+  const othersAll = pickOthersResources((others.data ?? []) as ResourceRow[], { viewerId: user.id, consented, excluded, limit: 300 });
+  const requestRows = (requests.data ?? []) as Array<{ id: string; requester_user_id: string; body: string }>;
+  const pair = pickDailyPair({
+    viewerId: user.id,
+    day: new Date().toISOString().slice(0, 10),
+    viewerNeeds: [
+      ...((wishes.data ?? []) as Array<{ id: string; title: string }>).map((row) => ({ id: row.id, userId: user.id, text: String(row.title ?? "") })),
+      ...requestRows.filter((row) => row.requester_user_id === user.id).map((row) => ({ id: row.id, userId: user.id, text: row.body }))
+    ],
+    others: othersAll,
+    ownResources: mine,
+    openRequests: requestRows.filter((row) => row.requester_user_id !== user.id && !excluded?.(row.requester_user_id)).map((row) => ({ id: row.id, userId: row.requester_user_id, text: row.body }))
   });
+  return json({ available: true, consent: consented.has(user.id), mine, others: othersShown, pair });
 }
 
 /** POST /api/resources { title, kind, mode }: add one item. */

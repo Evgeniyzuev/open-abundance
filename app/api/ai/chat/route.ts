@@ -21,7 +21,9 @@ import {
 } from "@/lib/ai/serverUsage";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
 import type { AppLocale } from "@/lib/i18n";
-import { getAuthenticatedUser } from "@/lib/serverSupabase";
+import { createServiceSupabaseClient, getAuthenticatedUser } from "@/lib/serverSupabase";
+import { isQaUser } from "@/lib/qaAccounts";
+import { buildResourcesInstruction, pickOthersResources, type ResourceRow } from "@/lib/sharedResources";
 import { getAiUserSettings } from "@/lib/ai/userAiConnections";
 import { recordProductEvent } from "@/lib/serverAnalytics";
 import { buildBusinessInstruction, wantsBusinessHelp } from "@/lib/businessAdvisor";
@@ -130,6 +132,7 @@ export async function POST(request: NextRequest) {
   if (!followup && wantsBusinessHelp(messages)) {
     systemPrompt += await loadBusinessInstruction(auth.supabase, auth.user.id, locale);
   }
+  if (!followup) systemPrompt += await loadResourcesInstruction(auth.user.id);
 
   const aiSettings = await getAiUserSettings(auth.user.id);
   const isByok = aiSettings.routeMode === "byok";
@@ -305,6 +308,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function estimateChatInputTokens(systemPrompt: string, messages: AiConversationMessage[]): number {
   return estimateAiTokens([systemPrompt, ...messages.map((message) => message.content)].join("\n"));
+}
+
+/** Idle resources block for Nova (docs/SETTLEMENT_LAYER_AND_RESILIENCE.md 2.3); empty before the migration or on error. */
+async function loadResourcesInstruction(userId: string): Promise<string> {
+  try {
+    const db = createServiceSupabaseClient() as any;
+    const [own, others, consent] = await Promise.all([
+      db.from("user_resources").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "active"),
+      db.from("user_resources").select("id,user_id,title,kind,mode,status,asked_count,created_at").eq("status", "active").neq("user_id", userId).order("created_at", { ascending: false }).limit(100),
+      db.from("user_help_profiles").select("user_id").eq("match_consent", true).limit(2000)
+    ]);
+    if (own.error || others.error) return "";
+    const consented = new Set<string>((consent.data ?? []).map((row: { user_id: string }) => row.user_id));
+    const offered = pickOthersResources((others.data ?? []) as ResourceRow[], { viewerId: userId, consented, excluded: isQaUser(userId) ? undefined : isQaUser, limit: 8 });
+    return buildResourcesInstruction({ ownActive: Number(own.count ?? 0), offered });
+  } catch {
+    return "";
+  }
 }
 
 async function loadBusinessInstruction(

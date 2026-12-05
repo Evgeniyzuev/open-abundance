@@ -20,3 +20,23 @@ const picked = pickOthersResources(rows, { viewerId: "me", consented: new Set(["
 // Own, non-consenting (c), paused (d) and QA items are hidden; one item per owner; least asked first.
 assert.deepEqual(picked.map((item) => item.id), ["a2", "b1"]);
 console.log("shared resources ok");
+
+// Pair of the day.
+import { matchRoots, pickDailyPair } from "../lib/sharedResources.ts";
+assert.deepEqual([...matchRoots("Хочу дрелью повесить полки")], ["дрель", "повес", "полки"]);
+const others = [
+  { id: "r1", title: "Дрель Bosch", kind: "thing", mode: "lend", status: "active" },
+  { id: "r2", title: "Палатка на 3 человек", kind: "thing", mode: "lend", status: "active" }
+];
+const get = pickDailyPair({ viewerId: "me", day: "2026-12-05", viewerNeeds: [{ id: "w1", userId: "me", text: "Повесить полки, нужна дрель" }], others, ownResources: [], openRequests: [] });
+assert.equal(get.kind, "get");
+assert.equal(get.resource.id, "r1");
+const give = pickDailyPair({
+  viewerId: "me", day: "2026-12-05", viewerNeeds: [{ id: "w2", userId: "me", text: "Выучить английский" }], others,
+  ownResources: [{ id: "m1", title: "Велосипед", kind: "thing", mode: "lend", status: "active" }, { id: "m2", title: "Английский язык", kind: "skill", mode: "swap", status: "paused" }],
+  openRequests: [{ id: "q1", userId: "a", text: "Можно взять велосипед на выходные?" }, { id: "q2", userId: "me", text: "велосипед" }]
+});
+assert.equal(give.kind, "give");
+assert.equal(give.requestId, "q1");
+assert.equal(pickDailyPair({ viewerId: "me", day: "d", viewerNeeds: [], others, ownResources: [], openRequests: [] }), null);
+console.log("daily pair ok");

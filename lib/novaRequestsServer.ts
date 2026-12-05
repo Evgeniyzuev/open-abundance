@@ -1,5 +1,6 @@
 // Server side of «Просьба через Нову»: loads what one person may see and applies the actions. The tables have no
 // client policies, so every read and write here uses the service role and checks the person's role first.
+import { isUuid } from "@/lib/uuid";
 import { isQaUser } from "@/lib/qaAccounts";
 import { findAgentMatch, viewAgent, type AgentMatch, type AgentPassport, type AgentView } from "@/lib/novaAgent";
 import { sendQueuedTelegramCopies, telegramCopiesBotToken } from "@/lib/telegramNotificationQueue";
@@ -155,7 +156,7 @@ export async function loadRequestsFor(db: Db, userId: string): Promise<{ availab
   };
 }
 
-export async function createRequest(db: Db, userId: string, payload: { kind?: unknown; body?: unknown; agentNeed?: unknown }): Promise<ActionResult> {
+export async function createRequest(db: Db, userId: string, payload: { kind?: unknown; body?: unknown; agentNeed?: unknown; resourceId?: unknown }): Promise<ActionResult> {
   if (!isRequestKind(payload.kind)) return fail(400, "kind: advice, help, partner or talk.");
   const parsed = parseRequestText(payload.body);
   if ("problem" in parsed) return fail(400, parsed.problem === "contacts" ? "Remove contacts and links: Nova passes the request on without them." : "The request must be 3 to 400 characters.", parsed.problem);
@@ -178,6 +179,14 @@ export async function createRequest(db: Db, userId: string, payload: { kind?: un
   if (typeof payload.agentNeed === "string") {
     const found = await loadAgent(db, userId).catch(() => ({ me: null, match: null }));
     if (found.match && found.match.need === payload.agentNeed) helpers = [found.match.helperId, ...helpers.filter((id) => id !== found.match!.helperId)].slice(0, MAX_ASKED_HELPERS);
+  }
+  // A request for something a member offers («Что у меня простаивает») goes first to that member, if they still agree.
+  if (typeof payload.resourceId === "string" && isUuid(payload.resourceId)) {
+    const { data: resource } = await db.from("user_resources").select("id,user_id,status,asked_count").eq("id", payload.resourceId).maybeSingle();
+    if (resource && resource.status === "active" && resource.user_id !== userId && lastActive.has(resource.user_id)) {
+      helpers = [resource.user_id, ...helpers.filter((id) => id !== resource.user_id)].slice(0, MAX_ASKED_HELPERS);
+      await db.from("user_resources").update({ asked_count: Number(resource.asked_count ?? 0) + 1 }).eq("id", resource.id);
+    }
   }
   // A request from a QA account is a test: nobody is asked and nobody is notified.
   if (helpers.length && !isQaUser(userId)) {

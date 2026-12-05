@@ -75,6 +75,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "user_skills", select: "user_id,skill_id,earned_skill_level,status" },
   { table: "user_help_profiles", select: "user_id,offers,needs,match_consent" },
   { table: "user_spend_intents", select: "user_id,categories,offers_consent" },
+  { table: "user_resources", select: "user_id,kind,mode,status,asked_count,created_at" },
   { table: "feed_posts", select: "id,author_user_id,post_type,visibility,status,source_key,repost_of_post_id,created_at,deleted_at", since: "created_at" },
   { table: "feed_post_comments", select: "id,post_id,user_id,body,created_at,deleted_at", since: "created_at" },
   { table: "feed_post_likes", select: "post_id,user_id,created_at", since: "created_at" },
@@ -565,6 +566,12 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   const matches = buildProposals(participants, dateKey, now).filter((proposal) => proposal.kind === "match");
   metrics.match_pairs_possible = matches.length;
   out.push(`Возможных пар по согласию сегодня: ${matches.length}.`);
+  // «Что у меня простаивает» (docs/SETTLEMENT_LAYER_AND_RESILIENCE.md 2.3): offered idle resources and how often asked.
+  const resources = (t.user_resources ?? []).filter((row) => row.status !== "done");
+  metrics.resources_active = resources.filter((row) => row.status === "active").length;
+  metrics.resources_asked = resources.filter((row) => num(row.asked_count) > 0).length;
+  out.push(`\nПростаивает и предложено: ${metrics.resources_active} (людей: ${new Set(resources.map((row) => row.user_id)).size}, новых за 7 дней: ${resources.filter((row) => within(row.created_at, 7)).length}), просили хотя бы раз: ${metrics.resources_asked}, отдано / сделано за всё время: ${(t.user_resources ?? []).filter((row) => row.status === "done").length}.`);
+  if (resources.length) out.push(`По видам: ${countBy(resources, (row) => row.kind).map(([kind, value]) => `${kind} ${value}`).join(", ")}; по режиму: ${countBy(resources, (row) => row.mode).map(([mode, value]) => `${mode} ${value}`).join(", ")}.`);
 
   // 6. Feed and comments
   const posts = (t.feed_posts ?? []).filter((row) => !row.deleted_at && row.status === "published");

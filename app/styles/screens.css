@@ -59,6 +59,15 @@
 .help-profile h3 { margin: 6px 0 0; font-size: .875rem; }
 .help-profile p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.4; }
 .help-profile .chip[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.shared-resources-card { display: grid; gap: 8px; margin-top: 12px; border: 1px solid var(--line-subtle); }
+.shared-resources-card h3 { margin: 6px 0 0; font-size: .9rem; }
+.shared-resources-card p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.4; }
+.shared-resources-card .chip[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.shared-resources-form { display: grid; gap: 8px; }
+.shared-resources-form input { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--surface-soft); color: var(--text); font-size: 1rem; }
+.shared-resources-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.shared-resources-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line-subtle); font-size: .875rem; overflow-wrap: anywhere; }
+.shared-resources-actions { display: inline-flex; gap: 4px; }
 .help-profile-consent { display: flex; align-items: flex-start; gap: 8px; font-size: .875rem; line-height: 1.35; }
 .home-card-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.75rem; font-weight: 900; text-transform: uppercase; }
 .home-card-label svg { color: var(--blue); }

@@ -5,6 +5,7 @@ import { ArrowRight, Hammer, HeartHandshake, Lightbulb, Users, Compass } from "l
 import type { LucideIcon } from "lucide-react";
 import HelpProfileCard from "@/components/HelpProfileCard";
 import NovaRequestsCard from "@/components/NovaRequestsCard";
+import SharedResourcesCard from "@/components/SharedResourcesCard";
 import ProjectTasksBoard from "@/components/ProjectTasksBoard";
 import { useUserContext } from "@/components/UserProvider";
 import { CREATE_ROLE_KEY, CREATE_ROLES, createUi, isCreateRoleId, roleText, type CreateRole, type CreateRoleId } from "@/lib/createRoles";
@@ -68,6 +69,7 @@ export default function CreateHub({ active, onOpenScreen }: { active: boolean; o
         <p>{createUi("boardLead", locale)}</p>
       </header>
       <HelpProfileCard defaultOpen />
+      <SharedResourcesCard active={active} />
       <NovaRequestsCard active={active} />
     </section>
   );

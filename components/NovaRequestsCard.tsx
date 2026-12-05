@@ -56,6 +56,13 @@ export default function NovaRequestsCard({ active }: { active: boolean }) {
     if (active && userId) void load();
   }, [active, userId, load]);
 
+  // A request made elsewhere (for example «Попросить через Нову» on an idle item) shows up here at once.
+  useEffect(() => {
+    const reload = () => void load();
+    window.addEventListener("oa:nova-requests-changed", reload);
+    return () => window.removeEventListener("oa:nova-requests-changed", reload);
+  }, [load]);
+
   const send = useCallback(async (path: string, body: Record<string, unknown>): Promise<boolean> => {
     setBusy(true);
     setProblem(null);

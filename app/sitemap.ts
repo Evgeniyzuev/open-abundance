@@ -26,6 +26,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.6
     },
+    {
+      url: `${SITE_URL}/reserve`,
+      changeFrequency: "daily",
+      priority: 0.5
+    },
     ...GUIDE_LOCALES.flatMap((locale) => [
       {
         url: `${SITE_URL}${guideIndexPath(locale)}`,

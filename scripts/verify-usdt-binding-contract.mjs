@@ -50,8 +50,16 @@ const route = read("app/api/wallet/deposits/usdt/route.ts");
 assert.match(route, /BINDING_AMOUNT_USDT = "1"/, "the binding invoice is exactly 1 USDT");
 assert.match(route, /boundSenders/);
 const modal = read("components/TonUsdtWalletModals.tsx");
-assert.match(modal, /usdt-must-comment/, "the comment warning is always shown on the binding invoice");
-assert.match(modal, /role="alert"/);
+// Since the crypto top-up redesign (#12) the comment is not a separate warning: in the manual flows (exchange and
+// Telegram Wallet) the steps say why it is needed and the comment field is the emphasized one next to the address.
+assert.match(modal, /label=\{t\("wallet\.crypto\.exchange\.comment"\)\} value=\{invoice\.comment\} emphasized/, "the comment is the emphasized field of the manual transfer");
+assert.match(modal, /wallet\.crypto\.\$\{view\}\.step2/, "the manual steps include the comment step");
+for (const locale of ["ru", "en"]) {
+  const dictionary = read(`lib/messages/${locale}.ts`);
+  const step = (key) => dictionary.match(new RegExp(`"${key.replaceAll(".", "\\.")}": "([^"]*)"`))?.[1] ?? "";
+  assert.match(step("wallet.crypto.telegramWallet.step2"), /комментари|comment/i, `${locale}: Telegram Wallet steps ask for the comment`);
+  assert.match(step("wallet.crypto.exchange.step2"), /комментари|comment/i, `${locale}: exchange steps ask for the comment`);
+}
 assert.doesNotMatch(modal.slice(modal.indexOf("export function TonUsdtDepositModal"), modal.indexOf("export function TonUsdtWithdrawalModal")), /deposit_jetton_wallet_address|master_address/, "the deposit screen shows only the address and the comment");
 
 

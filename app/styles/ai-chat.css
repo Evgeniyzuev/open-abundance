@@ -298,3 +298,19 @@
 .ai-chat-welcome-hero img.ai-chat-hero-blink { filter: none; animation: ai-chat-character-breathe 4.5s ease-in-out infinite, ai-chat-character-blink 5.3s steps(1, end) infinite; }
 @keyframes ai-chat-character-blink { 0%, 93% { opacity: 0; } 94%, 96% { opacity: 1; } 97%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ai-chat-welcome-hero img.ai-chat-hero-blink { display: none; } }
+
+/* Live character portrait (components/NovaPortrait.tsx). */
+.nova-portrait { position: relative; overflow: hidden; border-radius: 22px; background: #e9ddd0; }
+.nova-portrait-hero { width: min(100%, 360px); height: min(48vh, 440px); min-height: 250px; margin: -10px auto 4px; }
+.nova-portrait-strip { flex: 0 0 auto; height: 132px; margin: 0 12px 6px; border-radius: 18px; }
+.nova-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.nova-portrait-strip img { object-position: center 22%; }
+.nova-portrait-frame { opacity: 0; transition: opacity 0.35s ease; }
+.nova-portrait-frame[data-on="true"] { opacity: 1; }
+.nova-portrait-blink { opacity: 0; animation: nova-portrait-blink 5.3s steps(1, end) infinite; }
+.nova-portrait[data-emotion="calm"] .nova-portrait-blink, .nova-portrait[data-emotion="think"] .nova-portrait-blink { animation-name: nova-portrait-blink; }
+.nova-portrait:not([data-emotion="calm"]) .nova-portrait-blink { display: none; }
+.nova-portrait-talk { animation: nova-portrait-talk 0.28s steps(1, end) infinite; }
+@keyframes nova-portrait-blink { 0%, 93% { opacity: 0; } 94%, 96% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes nova-portrait-talk { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .nova-portrait-blink, .nova-portrait-talk { display: none; } .nova-portrait-frame { transition: none; } }

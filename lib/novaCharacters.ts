@@ -176,3 +176,46 @@ export const CHARACTER_UI: Record<"ru" | "en", Record<string, string>> = {
     kicker: "AI · Nova in character"
   }
 };
+
+export const PORTRAIT_EMOTIONS = ["calm", "smile", "laugh", "wow", "sad", "think"] as const;
+export type PortraitEmotion = (typeof PORTRAIT_EMOTIONS)[number];
+
+/** Full-frame pictures of one scene; every frame is the same size and framing so they stack. */
+export type PortraitSet = { frames: Record<PortraitEmotion, string>; blink: string; talk: string };
+
+export const PORTRAITS: Partial<Record<Exclude<CharacterKey, "own">, PortraitSet>> = {
+  alina: {
+    frames: {
+      calm: "/characters/alina/calm.webp",
+      smile: "/characters/alina/smile.webp",
+      laugh: "/characters/alina/laugh.webp",
+      wow: "/characters/alina/wow.webp",
+      sad: "/characters/alina/sad.webp",
+      think: "/characters/alina/think.webp"
+    },
+    blink: "/characters/alina/blink.webp",
+    talk: "/characters/alina/talk.webp"
+  }
+};
+
+export function portraitFor(choice: CharacterChoice): PortraitSet | null {
+  const key = choice.key === "own" ? choice.own?.look : choice.key;
+  if (!key || key === "nova") return null;
+  return PORTRAITS[key] ?? null;
+}
+
+/**
+ * The face for a finished answer, from its words. Cheap and local: no extra model call.
+ * Order matters: sympathy beats a stray "!", laughter beats a smile.
+ */
+export function emotionForReply(text: string): PortraitEmotion {
+  const t = text.toLowerCase();
+  if (/(жаль|сочувств|тяжело|грустн|больно|печальн|понимаю, как|sorry to hear|that's hard|i'm sorry|sad)/.test(t)) return "sad";
+  if (/(ха-?ха|хах|😂|🤣|😄|😆|lol|haha)/.test(t)) return "laugh";
+  if (/(ого|вау|ничего себе|неожиданн|wow|whoa|unexpected)/.test(t)) return "wow";
+  if (/(поздравля|молодец|отлично|здорово|класс|ура|получилось|рада за|congrat|great job|well done|awesome)/.test(t)) return "smile";
+  const questions = (t.match(/\?/g) ?? []).length;
+  if (questions >= 2 || /(давай подумаем|подумаем|интересный вопрос|let's think|good question)/.test(t)) return "think";
+  if (/!/.test(t)) return "smile";
+  return "calm";
+}

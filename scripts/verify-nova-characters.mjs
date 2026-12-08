@@ -27,3 +27,15 @@ assert.equal(characterView({ key: "alina" }, "en").name, "Alina");
 assert.equal(characterView(own, "ru").avatar, "/nova-fox-robot.webp");
 assert.equal(characterView({ key: "mark" }, "ru").isNova, false);
 console.log("nova characters ok");
+
+const { emotionForReply, portraitFor } = await import("../lib/novaCharacters.ts");
+assert.equal(emotionForReply("Мне жаль, что так вышло. Давай найдём шаг!"), "sad");
+assert.equal(emotionForReply("Ха-ха, это прекрасно"), "laugh");
+assert.equal(emotionForReply("Ого, ты уже сделал это?"), "wow");
+assert.equal(emotionForReply("Поздравляю с первым заказом"), "smile");
+assert.equal(emotionForReply("Что для тебя важнее? И когда удобно начать?"), "think");
+assert.equal(emotionForReply("Хорошо. Вот шаг на сегодня."), "calm");
+assert.ok(portraitFor({ key: "alina" }));
+assert.equal(portraitFor({ key: "nova" }), null);
+assert.equal(portraitFor({ key: "mark" }), null);
+console.log("portrait emotions ok");

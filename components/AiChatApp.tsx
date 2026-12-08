@@ -5,7 +5,8 @@ import ProtectedImage from "@/components/ProtectedImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleHelp, History, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
-import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, lookLabel, parseCharacterChoice, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
+import NovaPortrait from "@/components/NovaPortrait";
+import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, emotionForReply, lookLabel, parseCharacterChoice, portraitFor, type PortraitEmotion, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
 import {
   NOVA_NAME,
   SUGGESTED_PROMPTS,
@@ -156,6 +157,20 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const persona = characterView(character, locale);
   const personaUi = CHARACTER_UI[locale === "ru" ? "ru" : "en"];
   const shownName = persona.isNova ? novaName : persona.name || personaUi.own;
+  const portrait = portraitFor(character);
+  const lastAssistant = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.content ?? "", [messages]);
+  const [portraitEmotion, setPortraitEmotion] = useState<PortraitEmotion>("calm");
+  const portraitTalking = Boolean(portrait) && isLoading && lastAssistant.length > 0;
+  // The face follows the tone of the finished answer; laughter and surprise settle into a smile after a few seconds.
+  useEffect(() => {
+    if (!portrait) return;
+    if (isLoading) { setPortraitEmotion("calm"); return; }
+    const next = lastAssistant ? emotionForReply(lastAssistant) : "smile";
+    setPortraitEmotion(next);
+    if (next !== "laugh" && next !== "wow") return;
+    const timer = window.setTimeout(() => setPortraitEmotion("smile"), 4_000);
+    return () => window.clearTimeout(timer);
+  }, [portrait, isLoading, lastAssistant]);
 
   useEffect(() => {
     try {
@@ -868,6 +883,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         </div>
       </header>
 
+      {portrait && messages.length > 0 ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
       {selectedContentId ? <aside className="ai-chat-shared-content" aria-live="polite">
         {sharedContentLoading ? <p>{t("app.common.loading")}</p> : sharedContent ? <>
           {sharedContent.thumbnailUrl ? <ProtectedImage src={sharedContent.thumbnailUrl} alt="" /> : null}
@@ -1090,10 +1106,12 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         <div className="ai-chat-loading">{t("ai.chat.loading")}</div>
       ) : messages.length === 0 ? (
         <div className="ai-chat-empty">
-          <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
-            <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
-            {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}
-          </div>
+          {portrait ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
+            <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
+              <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
+              {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}
+            </div>
+          )}
           <h1 className="ai-chat-empty-title">{shownName}</h1>
           {persona.isNova ? null : <p className="ai-chat-character-note">{personaUi.kicker}</p>}
         </div>

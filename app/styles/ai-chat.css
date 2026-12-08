@@ -278,3 +278,18 @@
   50% { opacity: 1; }
 }
 
+
+/* «Нова в образе»: who Nova appears as (lib/novaCharacters.ts). */
+.ai-chat-character { display: grid; gap: 8px; }
+.ai-chat-character > small { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
+.ai-chat-character-grid, .ai-chat-character-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ai-chat-character-looks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ai-chat-character-option { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.78rem; cursor: pointer; }
+.ai-chat-character-option img { border-radius: 50%; object-fit: cover; object-position: center 18%; }
+.ai-chat-character-option[aria-checked="true"], .ai-chat-character-option[aria-pressed="true"] { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 25%, transparent); }
+.ai-chat-character-own { display: grid; gap: 8px; }
+.ai-chat-character-look-label { color: var(--muted); font-size: 0.72rem; }
+.ai-chat-welcome-hero img.ai-chat-hero-character { border-radius: 22px; object-fit: cover; object-position: center 20%; animation: ai-chat-character-breathe 4.5s ease-in-out infinite; transform-origin: 50% 100%; }
+.ai-chat-character-note { margin: -4px 0 0; color: var(--muted); font-size: 0.78rem; text-align: center; }
+@keyframes ai-chat-character-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.008); } }
+@media (prefers-reduced-motion: reduce) { .ai-chat-hero-character { animation: none; } }

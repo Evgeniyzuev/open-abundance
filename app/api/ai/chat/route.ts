@@ -27,6 +27,7 @@ import { buildResourcesInstruction, pickOthersResources, type ResourceRow } from
 import { getAiUserSettings } from "@/lib/ai/userAiConnections";
 import { recordProductEvent } from "@/lib/serverAnalytics";
 import { buildBusinessInstruction, wantsBusinessHelp } from "@/lib/businessAdvisor";
+import { buildCharacterInstruction, parseCharacterChoice } from "@/lib/novaCharacters";
 import { cleanSpendCategories, demandMap } from "@/lib/spendCategories";
 
 export const runtime = "edge";
@@ -41,6 +42,7 @@ type ChatRequest = {
   contentPostId?: unknown;
   deep?: unknown;
   mode?: unknown;
+  character?: unknown;
 };
 
 const DEEP_ANSWER_INSTRUCTION = `
@@ -100,6 +102,7 @@ export async function POST(request: NextRequest) {
     body.feedback
   );
   const preferences = preferencePromptLines(body.preferences);
+  systemPrompt += buildCharacterInstruction(parseCharacterChoice(body.character), locale);
   if (preferences.length) systemPrompt += `\n\n## The person's preferences from earlier ratings\n${preferences.map((line) => `- ${line}`).join("\n")}`;
   // A deeper answer is only offered on the system route and costs two messages of the daily limit.
   const deepRequested = body.deep === true && !followup;

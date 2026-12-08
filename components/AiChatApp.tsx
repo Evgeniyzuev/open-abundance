@@ -5,6 +5,7 @@ import ProtectedImage from "@/components/ProtectedImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleHelp, History, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
+import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, lookLabel, parseCharacterChoice, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
 import {
   NOVA_NAME,
   SUGGESTED_PROMPTS,
@@ -112,6 +113,9 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [memoryCandidate, setMemoryCandidate] = useState<string | null>(null);
   const [soundsOn, setSoundsOn] = useState(false);
+  const [character, setCharacter] = useState<CharacterChoice>({ key: "nova" });
+  const [ownDraft, setOwnDraft] = useState<OwnCharacter>({ name: "", temper: "", behaviour: "", manners: "", habits: "", look: "nova" });
+  const characterRef = useRef<CharacterChoice>({ key: "nova" });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -149,6 +153,45 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   // rendering prompt chips in the empty state. The Questions button owns them.
   const quickActions = suggestions;
   const novaName = NOVA_NAME[locale] ?? NOVA_NAME.en;
+  const persona = characterView(character, locale);
+  const personaUi = CHARACTER_UI[locale === "ru" ? "ru" : "en"];
+  const shownName = persona.isNova ? novaName : persona.name || personaUi.own;
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CHARACTER_STORAGE_KEY);
+      if (!raw) return;
+      const stored = JSON.parse(raw) as { key?: unknown; own?: unknown };
+      const parsed = parseCharacterChoice(stored);
+      setCharacter(parsed);
+      characterRef.current = parsed;
+      const draft = parseCharacterChoice({ key: "own", own: stored.own });
+      if (draft.own) setOwnDraft(draft.own);
+    } catch { /* storage unavailable: stay with Nova */ }
+  }, []);
+
+  const saveCharacter = useCallback((next: CharacterChoice, draft: OwnCharacter) => {
+    setCharacter(next);
+    characterRef.current = next;
+    try { window.localStorage.setItem(CHARACTER_STORAGE_KEY, JSON.stringify({ key: next.key, own: draft })); } catch { /* ignore */ }
+  }, []);
+
+  const pickCharacter = useCallback((key: CharacterKey) => {
+    if (key === "own") {
+      const draft = { ...ownDraft, name: ownDraft.name || (locale === "ru" ? "Мой герой" : "My hero") };
+      setOwnDraft(draft);
+      saveCharacter(parseCharacterChoice({ key: "own", own: draft }), draft);
+      return;
+    }
+    saveCharacter({ key }, ownDraft);
+  }, [locale, ownDraft, saveCharacter]);
+
+  const editOwn = useCallback((field: keyof OwnCharacter, value: string) => {
+    const draft = { ...ownDraft, [field]: value } as OwnCharacter;
+    setOwnDraft(draft);
+    const parsed = parseCharacterChoice({ key: "own", own: draft });
+    saveCharacter(parsed.key === "own" ? parsed : { key: "own", own: { ...draft, name: draft.name } }, draft);
+  }, [ownDraft, saveCharacter]);
   const persistableMessages = useMemo(() => messages.filter((message) => message.content.trim() && !message.failed), [messages]);
   const isByok = aiSettings?.routeMode === "byok";
   const quotaBlocked = !isByok && Boolean(quota && (quota.dayRemaining <= 0 || quota.monthRemaining <= 0));
@@ -401,7 +444,8 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
           contentPostId: selectedContentId ?? undefined,
           feedback,
           preferences: currentAiPreferenceKeys(),
-          context: contextText
+          context: contextText,
+          character: characterRef.current.key === "nova" ? undefined : characterRef.current
         });
 
         // Up to three visible attempts: transient failures (network, a broken stream, providers down) are
@@ -480,7 +524,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
                 method: "POST",
                 headers,
                 signal: controller.signal,
-                body: JSON.stringify({ mode: "followup", messages: history.map((message) => ({ role: message.role, content: message.content })), locale, context: contextText })
+                body: JSON.stringify({ mode: "followup", messages: history.map((message) => ({ role: message.role, content: message.content })), locale, context: contextText, character: characterRef.current.key === "nova" ? undefined : characterRef.current })
               });
               if (!res.ok) return;
               const note = (await res.text()).trim();
@@ -786,10 +830,10 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       <header className="ai-chat-header">
         {messages.length > 0 ? (
           <div className="ai-chat-identity">
-            <Image className="ai-chat-avatar" src="/nova-fox-robot.webp" alt="" width={44} height={44} priority />
+            <Image className="ai-chat-avatar" src={persona.avatar} alt="" width={44} height={44} priority />
             <div>
-              <span className="ai-chat-kicker">{t("ai.chat.novaLabel")}</span>
-              <h2 className="ai-chat-welcome-title">{novaName}</h2>
+              <span className="ai-chat-kicker">{persona.isNova ? t("ai.chat.novaLabel") : personaUi.kicker}</span>
+              <h2 className="ai-chat-welcome-title">{shownName}</h2>
             </div>
           </div>
         ) : <span />}
@@ -888,6 +932,39 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
               <div><strong>{t("ai.chat.sound.title")}</strong><small>{t("ai.chat.sound.description")}</small></div>
               <button className="ai-chat-icon-btn" type="button" onClick={toggleSounds} aria-pressed={soundsOn} aria-label={t("ai.chat.sound.toggle")}>{soundsOn ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
             </div>
+          </div>
+
+          <div className="ai-chat-settings-section ai-chat-character">
+            <strong>{personaUi.title}</strong>
+            <small>{personaUi.description}</small>
+            <div className="ai-chat-character-grid" role="radiogroup" aria-label={personaUi.title}>
+              {(["nova", "alina", "mark", "own"] as CharacterKey[]).map((key) => {
+                const view = characterView(key === "own" ? { key: "own", own: { ...ownDraft, name: ownDraft.name || personaUi.own } } : { key }, locale);
+                return (
+                  <button key={key} type="button" role="radio" aria-checked={character.key === key} className="ai-chat-character-option" onClick={() => pickCharacter(key)}>
+                    <Image src={view.avatar} alt="" width={48} height={48} />
+                    <span>{personaUi[key]}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {character.key === "own" ? (
+              <div className="ai-chat-character-own">
+                <label className="ai-chat-field"><span>{personaUi.name}</span><input type="text" value={ownDraft.name} maxLength={OWN_NAME_MAX} onChange={(event) => editOwn("name", event.target.value)} /></label>
+                {(["temper", "behaviour", "manners", "habits"] as const).map((field) => (
+                  <label className="ai-chat-field" key={field}><span>{personaUi[field]}</span><input type="text" value={ownDraft[field]} maxLength={OWN_FIELD_MAX} placeholder={personaUi[`${field}Hint`]} onChange={(event) => editOwn(field, event.target.value)} /></label>
+                ))}
+                <span className="ai-chat-character-look-label">{personaUi.look}</span>
+                <div className="ai-chat-character-looks">
+                  {OWN_LOOKS.map((look) => (
+                    <button key={look} type="button" aria-pressed={ownDraft.look === look} className="ai-chat-character-option" onClick={() => editOwn("look", look)}>
+                      <Image src={characterView({ key: look }, locale).avatar} alt="" width={40} height={40} />
+                      <span>{lookLabel(look, locale)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="ai-chat-mode-grid" aria-label={t("ai.openrouter.settings.mode")}>
@@ -1014,16 +1091,17 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       ) : messages.length === 0 ? (
         <div className="ai-chat-empty">
           <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
-            <Image src="/nova-fox-robot.webp" alt="" width={640} height={760} priority />
+            <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
           </div>
-          <h1 className="ai-chat-empty-title">{novaName}</h1>
+          <h1 className="ai-chat-empty-title">{shownName}</h1>
+          {persona.isNova ? null : <p className="ai-chat-character-note">{personaUi.kicker}</p>}
         </div>
       ) : (
         <div className="ai-chat-messages">
           {messages.map((message, index) => (
             <div className={message.role === "user" ? "ai-msg-user" : "ai-msg-assistant"} key={`${message.role}-${index}`}>
               {message.role === "assistant" ? (
-                <Image className="ai-msg-avatar" src="/nova-fox-robot.webp" alt="" width={30} height={30} />
+                <Image className="ai-msg-avatar" src={persona.avatar} alt="" width={30} height={30} />
               ) : null}
               <div className="ai-msg-content">
                 {message.followup ? <small className="ai-followup-label">{t("ai.chat.followupLabel")}</small> : null}

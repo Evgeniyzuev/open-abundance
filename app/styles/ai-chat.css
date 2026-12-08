@@ -314,3 +314,7 @@
 @keyframes nova-portrait-blink { 0%, 93% { opacity: 0; } 94%, 96% { opacity: 1; } 97%, 100% { opacity: 0; } }
 @keyframes nova-portrait-talk { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .nova-portrait-blink, .nova-portrait-talk { display: none; } .nova-portrait-frame { transition: none; } }
+
+/* Header (name, settings) and the character's face stay in place; only the conversation scrolls under them. */
+.ai-chat-top { position: sticky; top: calc(var(--top-nav-height) + var(--safe-top)); z-index: 6; display: grid; gap: 6px; margin: 0 -6px; padding: 4px 6px 6px; background: var(--bg); }
+.ai-chat-top .nova-portrait-strip { margin: 0 6px; }

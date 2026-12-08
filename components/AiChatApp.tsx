@@ -842,6 +842,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
 
   return (
     <section className="ai-chat-screen">
+      <div className="ai-chat-top">
       <header className="ai-chat-header">
         {messages.length > 0 ? (
           <div className="ai-chat-identity">
@@ -884,6 +885,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       </header>
 
       {portrait && messages.length > 0 ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
+      </div>
       {selectedContentId ? <aside className="ai-chat-shared-content" aria-live="polite">
         {sharedContentLoading ? <p>{t("app.common.loading")}</p> : sharedContent ? <>
           {sharedContent.thumbnailUrl ? <ProtectedImage src={sharedContent.thumbnailUrl} alt="" /> : null}

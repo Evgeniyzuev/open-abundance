@@ -30,7 +30,10 @@ assert.match(sql, /if new\.operation_type = 'internal_turnover_fee' then return 
 assert.match(sql, /revoke all on table public\.internal_turnover_fee_configs from anon, authenticated;/);
 
 const history = readFileSync("app/api/wallet/history/route.ts", "utf8");
-assert.match(history, /"team_bonus", "internal_turnover_fee"\]\)/);
+// The fee shows in history as its own kind, not as "other" (the list of kinds is KNOWN_KINDS now).
+const knownKinds = history.match(/const KNOWN_KINDS[^=]*= \[([^\]]*)\]/)?.[1] ?? "";
+assert.match(knownKinds, /"internal_turnover_fee"/, "the fee is a known history kind");
+assert.match(history, /kind: [^;]*"internal_turnover_fee"/, "the row type lists the fee");
 assert.match(readWalletSource(), /t\("wallet\.history\.internalTurnoverFee"\)/);
 
 console.log("internal fee contract ok");

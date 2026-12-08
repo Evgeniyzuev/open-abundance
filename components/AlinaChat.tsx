@@ -1,5 +1,6 @@
 "use client";
 
+import type { BilingualLocale } from "@/lib/locales";
 import { useEffect, useRef, useState } from "react";
 import {
   ALINA_MAX_MESSAGE,
@@ -17,7 +18,7 @@ import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 type Saved = { messages: AlinaMessage[]; stage: AlinaStage; wish: string | null; step: string | null; wishSaved: boolean };
 
 /** "Разберу лично твою ситуацию": the conversation with a mentor (lib/mentors.ts), kept on the device (lib/alinaMentor.ts). */
-export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru" | "en"; mentorKey?: MentorKey }) {
+export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: BilingualLocale; mentorKey?: MentorKey }) {
   const ru = locale === "ru";
   const mentor = MENTORS[mentorKey];
   const signInHref = `/?utm_source=${mentor.key}&utm_medium=mentor_chat`;

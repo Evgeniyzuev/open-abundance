@@ -1,3 +1,4 @@
+import type { BilingualLocale } from "@/lib/locales";
 import { NextRequest, NextResponse } from "next/server";
 import { buildAiSystemPrompt } from "@/lib/ai/knowledge";
 import { generateAiJson } from "@/lib/ai/providerGateway";
@@ -195,7 +196,7 @@ export async function POST(request: NextRequest) {
 }
 
 /** The report: Nova reads it first (a short note for the member and the voters), then the entry waits for votes. */
-async function submit(request: NextRequest, body: Record<string, unknown>, locale: "ru" | "en") {
+async function submit(request: NextRequest, body: Record<string, unknown>, locale: BilingualLocale) {
   const proofText = cleanProofText(body.proofText);
   const proofUrl = cleanProofUrl(body.proofUrl);
   const entryId = typeof body.entryId === "string" ? body.entryId : "";

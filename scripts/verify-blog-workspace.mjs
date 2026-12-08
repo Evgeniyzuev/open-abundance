@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
+import { posix } from "node:path";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
@@ -48,6 +49,8 @@ function load(path) {
   const localRequire = (name) => {
     if (name === "@/lib/serverSupabase") return { getAuthenticatedUser: async () => ({ supabase, user: viewer ? { id: viewer } : null, error: viewer ? null : "No session" }) };
     if (name.startsWith("@/")) { const base = name.slice(2); return load(existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`); }
+    // lib files import each other as "./x.ts" (allowImportingTsExtensions); resolve those next to the importing file.
+    if (name.startsWith("./") || name.startsWith("../")) { const base = posix.join(posix.dirname(path), name).replace(/\.tsx?$/, ""); return load(existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`); }
     return require(name);
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: path })(localRequire, module, module.exports);
@@ -117,7 +120,8 @@ assert.ok(sourceKeys.some((key) => key.startsWith("editorial_story:")));
 assert.ok(sourceKeys.some((key) => key.startsWith("reality_demo:")));
 fixtures.feed_posts = Array.from({ length: 24 }, (_, n) => makePost(100 + n, {
   status: "published", visibility: "public", source_key: sourceKeys[n % sourceKeys.length],
-  created_at: new Date(Date.parse(date) - n * 1000).toISOString()
+  // The feed is ordered and paged by published_at (newest publication first), like real published posts.
+  created_at: new Date(Date.parse(date) - n * 1000).toISOString(), published_at: new Date(Date.parse(date) - n * 1000).toISOString()
 }));
 fixtures.feed_posts.push(
   makePost(200, { status: "published", visibility: "public", source_key: "unmapped" }),
@@ -141,21 +145,33 @@ assert.equal(second.body.nextCursor, null);
 assert.equal(new Set([...first.body.posts, ...second.body.posts].map((post) => post.id)).size, 24);
 assert.ok((await get({ scope: "feed", category: "all", limit: "50" })).body.posts.some((post) => post.id === id(200)), "Other posts remain available in the same feed");
 viewer = null;
-assert.equal((await get({ scope: "feed", category: "opportunities" })).status, 401);
+// Since 2026-10-27 a visitor without a session may read the public feed; only the personal "following" view needs one.
+const guestOpportunities = await get({ scope: "feed", category: "opportunities" });
+assert.equal(guestOpportunities.status, 200, "A signed-out visitor may read the public feed");
+assert.ok(guestOpportunities.body.posts.every((post) => post.status === "published" && post.visibility === "public"), "A guest sees only public published posts");
+assert.equal((await get({ scope: "feed", category: "following" })).status, 401, "The following view still needs a session");
 
 const { createElement } = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const Gallery = load("components/FeedPostGallery.tsx").default;
 const galleryPost = { ...first.body.posts[0], post_type: "reality_demo", system_verified: true };
-// The wish action lives in the per-tile signal menu, which is rendered for a signed-in viewer with a translator.
+// Since 2026-10-28 tiles have no "•••" menu: the wish action lives in the opened post (FeedPostSignalButtons).
 const galleryLabels = { "social.feed.wantThis": "Want this", "app.common.loading": "Loading" };
-const galleryProps = { fallbackTitle: "Story", onOpen: () => {}, onAddStoryWish: () => {}, wishActionLabel: "Want this", currentUserId: "viewer-1", t: (key) => galleryLabels[key] ?? key, evidenceLabels: { demo: "Demo evidence", verified: "Verified evidence" } };
+const t = (key) => galleryLabels[key] ?? key;
+const galleryProps = { fallbackTitle: "Story", onOpen: () => {}, onAddStoryWish: () => {}, wishActionLabel: "Want this", currentUserId: "viewer-1", t, evidenceLabels: { demo: "Demo evidence", verified: "Verified evidence" } };
 const renderGallery = (post, extra = {}) => renderToStaticMarkup(createElement(Gallery, { ...galleryProps, posts: [post], ...extra }));
-const demoHtml = renderGallery(galleryPost, { addingStoryWishKey: galleryPost.source_key });
+const demoHtml = renderGallery(galleryPost);
 assert.match(demoHtml, /Demo evidence/);
 assert.doesNotMatch(demoHtml, /Verified evidence/, "Demo must not imply an achieved verified outcome");
-assert.match(demoHtml, /aria-busy="true"[^>]*disabled=""/, "In-flight wish creation disables the action");
-assert.match(renderGallery({ ...galleryPost, post_type: "manual" }), /Verified evidence/);
+assert.doesNotMatch(demoHtml, /Want this/, "Tiles carry no wish action");
+// Since 2026-10-26 the Verified badge is shown only on the opened post, not on tiles.
+assert.doesNotMatch(renderGallery({ ...galleryPost, post_type: "manual" }), /Verified evidence/);
 const ordinaryHtml = renderGallery({ ...galleryPost, source_key: "unmapped", post_type: "manual", system_verified: false });
-assert.doesNotMatch(ordinaryHtml, /Demo evidence|Verified evidence|Want this/, "Unmapped stories get neither invented evidence nor an inert wish action");
+assert.doesNotMatch(ordinaryHtml, /Demo evidence|Verified evidence|Want this/, "Unmapped stories get no invented evidence");
+const { FeedPostSignalButtons } = load("components/FeedPostSignals.tsx");
+const renderButtons = (post, extra = {}) => renderToStaticMarkup(createElement(FeedPostSignalButtons, { currentUserId: "viewer-1", onAddStoryWish: () => {}, post, t, ...extra }));
+assert.match(renderButtons(galleryPost), /<button[^>]*>(?:(?!<\/button>).)*Want this/, "A mapped story offers the wish action in the opened post");
+assert.match(renderButtons(galleryPost, { storyWishSaving: true }), /disabled=""[^>]*>(?:(?!<\/button>).)*Loading/, "In-flight wish creation disables the action");
+assert.doesNotMatch(renderButtons({ ...galleryPost, source_key: "unmapped" }), /Want this/, "Unmapped stories get no inert wish action");
+assert.equal(renderButtons(galleryPost, { currentUserId: null }), "", "Signals need a signed-in viewer");
 console.log("Blog and feed: pagination, ownership, public projection, opportunity filtering and gallery actions passed.");

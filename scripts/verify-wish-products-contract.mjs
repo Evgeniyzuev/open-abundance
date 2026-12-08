@@ -12,7 +12,8 @@ assert.match(migration, /unique \(owner_user_id, source_url\)/, "one link is add
 assert.doesNotMatch(migration, /alter table public\.wishes/, "products must not change the wishes table that counters rely on");
 
 const list = readFileSync("app/api/wishes/products/route.ts", "utf8");
-assert.match(list, /normalizeLinkSource\(body\.url\)/, "only validated http(s) links are fetched");
+// The field may hold shared text with a link inside: the link found in it (or the raw value) still goes through normalizeLinkSource.
+assert.match(list, /normalizeLinkSource\(shared\.url \?\? body\.url\)/, "only validated http(s) links are fetched");
 assert.match(list, /\.eq\("owner_user_id", user\.id\)/);
 assert.match(list, /NO_STORE_HEADERS/);
 assert.match(list, /23505/, "a duplicate link answers 409");

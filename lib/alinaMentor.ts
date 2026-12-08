@@ -1,3 +1,5 @@
+import type { BilingualLocale } from "./locales.ts";
+
 /**
  * "Разберу лично твою ситуацию": a conversation with an AI mentor (lib/mentors.ts; Alina Agitova, Mark Sokolov).
  * Role "alina" in a message means the mentor, whichever one it is (kept so saved conversations still load).
@@ -34,7 +36,7 @@ export const ALINA_RETURN_KEY = "oa.alina.returnAfterSignIn";
 type Text = { ru: string; en: string };
 
 /** The mentor's first messages (lib/mentors.ts opening). */
-export function openingMessages(opening: Text[], locale: "ru" | "en"): AlinaMessage[] {
+export function openingMessages(opening: Text[], locale: BilingualLocale): AlinaMessage[] {
   return opening.map((line) => ({ role: "alina", text: line[locale] }));
 }
 

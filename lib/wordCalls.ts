@@ -1,3 +1,5 @@
+import type { BilingualLocale } from "./locales.ts";
+
 // «Вызовы» and «Миссии-тайны» (founder 2026-11-25; migration 20261125140000_word_calls_and_missions.sql,
 // docs/WORD_CALLS_AND_MISSIONS.md). Pure functions only, so scripts/verify-word-calls-contract.mjs runs them directly.
 
@@ -158,7 +160,7 @@ type UiKey =
   | "proofText" | "proofUrl" | "submit" | "submitted" | "giveUp" | "kept" | "rejected" | "broken" | "yes" | "no"
   | "record" | "aiNote" | "challenged" | "passOn" | "empty" | "failed" | "limit" | "galleryEmpty" | "votes" | "notNow" | "visible" | "effortHours" | "soon";
 
-const UI: Record<"ru" | "en", Record<UiKey, string>> = {
+const UI: Record<BilingualLocale, Record<UiKey, string>> = {
   ru: {
     tab: "Вызовы",
     intro: "Берёшь вызов и даёшь слово. Показываешь, как сделал, Нова и участники проверяют. Чем меньше людей справляются, тем больше награда, до ×5.",

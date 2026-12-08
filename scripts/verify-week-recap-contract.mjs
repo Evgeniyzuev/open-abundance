@@ -89,7 +89,12 @@ assert.match(css, /data-motion="reduced"\] \*/);
 
 // Only numbers leave the device, and only when the person shares.
 const modal = readFileSync("components/WeekRecapModal.tsx", "utf8");
-assert.doesNotMatch(modal, /fetch\(|supabase/i, "the recap is built from on-device data");
+// Tasks and notes never leave the device. Since 2026-10-22 the recap also reads the daily-goal week, which Today
+// keeps on the server: one GET that sends only the date. Nothing is posted and no database client is used.
+const networkCalls = modal.match(/\b\w*fetch\w*\(/gi) ?? [];
+assert.deepEqual(networkCalls, ["fetchWithSupabaseAuth("], "the only network call is the goal-week read");
+assert.match(modal, /fetchWithSupabaseAuth\(`\/api\/today\/week\?today=\$\{today\}`, \{ cache: "no-store" \}/, "the goal read sends only the date");
+assert.doesNotMatch(modal, /method:|body:|\.from\(|createClient|getSupabase/, "the recap posts nothing and does not query the database");
 assert.doesNotMatch(modal, /fillText\([^)]*\b(task|note|item)s?\.(title|body)/, "task titles and note text are never drawn on the share image");
 assert.match(modal, /shareOrDownloadFile\(/);
 const backup = readFileSync("components/LocalBackupDialog.tsx", "utf8");

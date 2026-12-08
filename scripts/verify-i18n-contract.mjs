@@ -79,12 +79,13 @@ for (const [language, full] of [["en", en], ["ru", ruFull]]) {
   for (const [key, value] of small) assert.equal(decode(value), decode(full.get(key) ?? ""), `card ${language}/${key} equals the full dictionary`);
 }
 
-// Right-to-left: Arabic is registered as rtl, and styles use logical properties (centering with left: 50% is the only allowed physical offset).
+// Right-to-left: Arabic is registered as rtl, and styles use logical properties (centering with left: 50% is the only allowed physical offset;
+// a rule placed by JS in screen coordinates says so with a "/* physical: why */" comment on its line).
 assert.ok(entries.some((entry) => entry.dir === "rtl"), "an RTL language is registered");
 assert.ok(i18n.includes("u2068") && i18n.includes('localeDirection(locale) === "rtl"'), "values inserted into RTL text are bidi-isolated");
 const cssFiles = execFileSync("git", ["ls-files", "app/styles", "components/*.module.css"], { cwd: root, encoding: "utf8" }).split("\n").filter((file) => file.endsWith(".css"));
 const physical = /(^|[\s;{])(margin-left|margin-right|padding-left|padding-right|border-left|border-right|text-align:\s*(left|right)|float:\s*(left|right)|(left|right)\s*:(?!\s*50%|\s*calc\(50%))/;
-const physicalOffenders = cssFiles.flatMap((file) => read(file).split("\n").map((line, index) => [file, index + 1, line]).filter(([, , line]) => physical.test(line) && !line.includes(".onboarding-theme-")) /* onboarding slides place text beside fixed artwork, so left/right is intentional there */.map(([f, n]) => `${f}:${n}`));
+const physicalOffenders = cssFiles.flatMap((file) => read(file).split("\n").map((line, index) => [file, index + 1, line]).filter(([, , line]) => physical.test(line) && !line.includes(".onboarding-theme-") && !line.includes("/* physical:")) /* onboarding slides place text beside fixed artwork, so left/right is intentional there */.map(([f, n]) => `${f}:${n}`));
 const doubleColon = cssFiles.flatMap((file) => read(file).split("\n").map((line, index) => [file, index + 1, line]).filter(([, , line]) => /[a-z]::\s/.test(line)).map(([f, n]) => `${f}:${n}`));
 assert.deepEqual(doubleColon, [], `CSS declaration with a doubled colon: ${doubleColon.slice(0, 5)}`);
 assert.deepEqual(physicalOffenders, [], `use logical CSS properties: ${physicalOffenders.slice(0, 5)}`);

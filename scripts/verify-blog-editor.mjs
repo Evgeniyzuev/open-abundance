@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
+import { posix } from "node:path";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
@@ -33,6 +34,8 @@ function load(path) {
     if (name === "react") return hooks;
     if (name === "@/lib/supabaseClient") return { getBrowserSupabaseClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: "test-only" } } }) } }) };
     if (name.startsWith("@/")) { const base = name.slice(2); return load(existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`); }
+    // lib files import each other as "./x.ts" (allowImportingTsExtensions); resolve those next to the importing file.
+    if (name.startsWith("./") || name.startsWith("../")) { const base = posix.join(posix.dirname(path), name).replace(/\.tsx?$/, ""); return load(existsSync(`${base}.ts`) ? `${base}.ts` : `${base}.tsx`); }
     return require(name);
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: path })(localRequire, module, module.exports);

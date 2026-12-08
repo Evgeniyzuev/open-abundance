@@ -22,6 +22,8 @@ type Preset = {
   avatar: string;
   /** Tall picture on the empty chat screen. */
   hero: string;
+  /** Same picture with closed eyes (transparent except the eyes), for blinking. */
+  heroBlink?: string;
   /** Voice for the system prompt, in English (the model reads it). */
   voice: string;
 };
@@ -36,6 +38,7 @@ const PRESETS: Record<Exclude<CharacterKey, "own">, Preset> = {
     name: { ru: "Алина", en: "Alina" },
     avatar: "/characters/alina-face.webp",
     hero: "/characters/alina-cafe.webp",
+    heroBlink: "/characters/alina-cafe-blink.webp",
     voice: [
       "Temper: warm, direct, light, drawn to beautiful things, places and people; brave about wanting her own life.",
       "Behaviour: celebrates a person's small wins out loud; after a setback she does not pity, she offers one small easy step; when someone goes quiet she writes that she missed them.",
@@ -90,17 +93,17 @@ export function parseCharacterChoice(raw: unknown): CharacterChoice {
   return { key: "own", own: parsed };
 }
 
-export type CharacterView = { key: CharacterKey; name: string; avatar: string; hero: string; isNova: boolean };
+export type CharacterView = { key: CharacterKey; name: string; avatar: string; hero: string; heroBlink?: string; isNova: boolean };
 
 export function characterView(choice: CharacterChoice, locale: string): CharacterView {
   const lang = locale === "ru" ? "ru" : "en";
   if (choice.key === "own" && choice.own) {
     const look = PRESETS[choice.own.look];
-    return { key: "own", name: choice.own.name, avatar: look.avatar, hero: look.hero, isNova: false };
+    return { key: "own", name: choice.own.name, avatar: look.avatar, hero: look.hero, heroBlink: look.heroBlink, isNova: false };
   }
   const key = choice.key === "own" ? "nova" : choice.key;
   const preset = PRESETS[key];
-  return { key, name: preset.name[lang], avatar: preset.avatar, hero: preset.hero, isNova: key === "nova" };
+  return { key, name: preset.name[lang], avatar: preset.avatar, hero: preset.hero, heroBlink: preset.heroBlink, isNova: key === "nova" };
 }
 
 /** System prompt block; empty for plain Nova. */

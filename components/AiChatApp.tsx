@@ -1092,6 +1092,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         <div className="ai-chat-empty">
           <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
             <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
+            {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}
           </div>
           <h1 className="ai-chat-empty-title">{shownName}</h1>
           {persona.isNova ? null : <p className="ai-chat-character-note">{personaUi.kicker}</p>}

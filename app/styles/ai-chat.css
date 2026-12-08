@@ -293,3 +293,7 @@
 .ai-chat-character-note { margin: -4px 0 0; color: var(--muted); font-size: 0.78rem; text-align: center; }
 @keyframes ai-chat-character-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.008); } }
 @media (prefers-reduced-motion: reduce) { .ai-chat-hero-character { animation: none; } }
+.ai-chat-welcome-hero:has(.ai-chat-hero-blink) { position: relative; }
+.ai-chat-welcome-hero img.ai-chat-hero-blink { position: absolute; inset: 0; filter: none; animation: ai-chat-character-breathe 4.5s ease-in-out infinite, ai-chat-character-blink 5.3s steps(1, end) infinite; }
+@keyframes ai-chat-character-blink { 0%, 93% { opacity: 0; } 94%, 96% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ai-chat-welcome-hero img.ai-chat-hero-blink { display: none; } }

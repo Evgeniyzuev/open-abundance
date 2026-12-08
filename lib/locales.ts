@@ -17,6 +17,8 @@ export const LOCALES = [
 ] as const;
 
 export type AppLocale = (typeof LOCALES)[number]["code"];
+/** For texts written only in English and Russian (other languages fall back to English before reaching them). */
+export type BilingualLocale = Extract<AppLocale, "en" | "ru">;
 export type TextDirection = "ltr" | "rtl";
 
 export const SUPPORTED_LOCALES: AppLocale[] = LOCALES.map((locale) => locale.code);

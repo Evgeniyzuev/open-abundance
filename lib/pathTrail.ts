@@ -1,3 +1,5 @@
+import type { BilingualLocale } from "./locales.ts";
+
 // «Путь» (founder 2026-11-27, docs/PATH_EXPERIENCE.md): Home as one trail to the main wish. Quests, calls, sealed
 // missions and the chest become points on the trail; one next step is shown under it. Pure, so
 // scripts/verify-path-trail-contract.mjs runs it directly.
@@ -156,7 +158,7 @@ type UiKey = "myWish" | "chooseWish" | "change" | "toGoal" | "next" | "nothing" 
   | "fog.path" | "fog.calls" | "fog.wishes" | "fog.caught" | "fog.own" | "fog.notes"
   | "goWish" | "goPost" | "goNote" | "goExplore" | "mapAria" | "mapHint" | "zoomIn" | "zoomOut" | "resetView" | "expandMap" | "collapseMap" | "explored" | "kind.find" | "findTitle" | "findLocked" | "findReady" | "findOpen" | "findGoTask" | "findStep";
 
-const UI: Record<"ru" | "en", Record<UiKey, string>> = {
+const UI: Record<BilingualLocale, Record<UiKey, string>> = {
   ru: {
     myWish: "Моё желание", chooseWish: "Выбери желание, к которому идёшь", change: "Сменить", toGoal: "{saved} из {target}",
     next: "Следующий шаг", nothing: "На сегодня всё сделано", pickNext: "Выбрать следующее", open: "Подробнее",

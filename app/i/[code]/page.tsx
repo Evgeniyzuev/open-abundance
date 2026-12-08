@@ -1,10 +1,11 @@
+import type { BilingualLocale } from "@/lib/locales";
 import type { Metadata } from "next";
 import InviteRedirect from "@/components/InviteRedirect";
 import { createServiceSupabaseClient } from "@/lib/serverSupabase";
 
 export const revalidate = 3600;
 
-type Invite = { name: string | null; locale: "ru" | "en" };
+type Invite = { name: string | null; locale: BilingualLocale };
 
 const TEXT = {
   ru: {

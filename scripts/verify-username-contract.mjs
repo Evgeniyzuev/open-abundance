@@ -114,7 +114,9 @@ assert.equal(usernameMatchRank({ username: null }, "ivan"), 0);
 // --- Short links and referral alias ---
 const config = read("next.config.mjs");
 assert.match(config, /source: "\/@:username"/, "/@nickname is rewritten to the redirect route");
-const redirect = read("app/u/by-username/[username]/route.ts");
+// The route delegates to lib/usernameRedirect.ts (shared with /@nickname/blog).
+assert.match(read("app/u/by-username/[username]/route.ts"), /return redirectToProfile\(request, params\.username, false\)/);
+const redirect = read("lib/usernameRedirect.ts");
 assert.match(redirect, /NextResponse\.redirect\(.*307\)/, "the short link uses a temporary redirect");
 assert.match(redirect, /username_changes/, "a nickname released in the last 30 days still leads to its owner");
 assert.match(redirect, /30 \* 24 \* 60 \* 60_000/);

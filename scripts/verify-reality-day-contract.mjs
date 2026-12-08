@@ -65,7 +65,11 @@ const home = readFileSync("components/HomeTodayApp.tsx", "utf8");
 assert.match(home, /<RealityDayCard active=\{active\} \/>/);
 
 // Day posts accept the author's photo or video while still a draft.
+// The check moved into getEditableDraft (lib/serverFeedMedia.ts), which both POST and DELETE use.
 const media = readFileSync("app/api/social/feed/posts/[postId]/media/route.ts", "utf8");
-assert.match(media, /\["manual", "daily_progress", "level_up"\]\.includes\(data\.post_type\) && data\.status === "draft"/);
+assert.equal((media.match(/await getEditableDraft\(supabase, params\.postId, user\.id\)/g) ?? []).length, 2, "upload and delete go through the draft check");
+const feedMedia = readFileSync("lib/serverFeedMedia.ts", "utf8");
+assert.match(feedMedia, /\.eq\("author_user_id", userId\)/, "only the author's own post");
+assert.match(feedMedia, /\["manual", "daily_progress", "level_up"\]\.includes\(data\.post_type\) && data\.status === "draft"/);
 
 console.log("reality day contract ok");

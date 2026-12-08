@@ -1,3 +1,5 @@
+import type { BilingualLocale } from "./locales.ts";
+
 // Live comments under stories, honestly: Nova (marked as AI) asks one question under a story that invites people
 // to tell their own experience, and the quest "Tell how it was for you" pays when three other people mark such a
 // comment as useful (▲). No project imports, so node tests it directly.
@@ -6,7 +8,7 @@ export const USEFUL_STORY_COMMENT_LOGIC = "story_comment_useful";
 export const USEFUL_STORY_COMMENT_MIN_LENGTH = 60;
 export const USEFUL_STORY_COMMENT_MIN_VOTES = 3;
 
-type Lang = "ru" | "en";
+type Lang = BilingualLocale;
 
 /** Questions for the editorial and system stories, by source key. Other posts get the general question. */
 const STORY_QUESTIONS: Record<string, Record<Lang, string>> = {

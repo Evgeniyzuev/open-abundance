@@ -1,3 +1,5 @@
+import type { BilingualLocale } from "./locales.ts";
+
 // Challenges "get a code through a channel": Telegram bot, web push, a message from Nova. The code is derived, not
 // stored (lib/channelCodesServer.ts). Shared by the client and the server, so no server-only imports here.
 
@@ -17,7 +19,7 @@ export function isChannelCodeLogic(value: string | null | undefined): value is C
   return Boolean(value && Object.prototype.hasOwnProperty.call(CHANNEL_CODE_CHALLENGES, value));
 }
 
-export const CHANNEL_CODE_TEXT: Record<"ru" | "en", { title: string; body: (code: string) => string }> = {
+export const CHANNEL_CODE_TEXT: Record<BilingualLocale, { title: string; body: (code: string) => string }> = {
   ru: { title: "Код для челленджа", body: (code) => `Ваш код: ${code}. Введите его в карточке челленджа.` },
   en: { title: "Your challenge code", body: (code) => `Your code: ${code}. Enter it on the challenge card.` }
 };

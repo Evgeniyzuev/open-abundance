@@ -1,10 +1,12 @@
+import type { AppLocale } from "./locales.ts";
+
 // The inviter's path in one line for a person who came by their link: «день 12 · уровень 4 · 9 заданий» and the wish
 // they walk to. Only public facts: days since sign-up, level, completed quests, a wish they made public themselves.
 // Pure, so scripts/verify-inviter-path-contract.mjs runs it directly.
 
 export type InviterPath = { days: number; level: number; quests: number; wish: string | null };
 
-type Locale = "ru" | "en" | "es" | "zh" | "hi" | "ar";
+type Locale = AppLocale;
 
 const TEXT: Record<Locale, { day: string; level: string; quests: string; wish: string }> = {
   ru: { day: "день {n}", level: "уровень {n}", quests: "заданий: {n}", wish: "идёт к «{wish}»" },

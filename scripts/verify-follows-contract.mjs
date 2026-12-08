@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-
+
+
 import { readSocialSource } from "./lib/splitSources.mjs";
 // Schema: one row per pair, no self-follow, reads limited to the two sides, writes only through the server.
 const sql = readFileSync("supabase/migrations/20261014100000_user_follows.sql", "utf8");
@@ -18,9 +19,12 @@ assert.match(api, /targetUserId === user\.id/);
 assert.match(api, /ignoreDuplicates: true/);
 assert.match(api, /\.delete\(\)\s*\.eq\("follower_user_id", user\.id\)/);
 
-// Signed-out visitors: only an author's public blog and the public part of a profile.
+// Signed-out visitors: an author's public blog, the public feed (since 2026-10-27, without the personal "following"
+// view) and the public part of a profile. Both guest views get the same trimming as a public blog.
 const feed = readFileSync("app/api/social/feed/route.ts", "utf8");
-assert.match(feed, /if \(!user && !\(publicBlog && requestedAuthorId\)\)/);
+assert.match(feed, /const guestFeed = scope === "feed" && !user && category !== "following" && !postType;/);
+assert.match(feed, /const publicView = publicBlog \|\| guestFeed;/);
+assert.match(feed, /if \(!user && !\(publicBlog && requestedAuthorId\) && !guestFeed\)/);
 const getHandler = feed.slice(feed.indexOf("export async function GET"), feed.indexOf("export async function POST"));
 assert.doesNotMatch(getHandler, /user\.id/, "GET uses the nullable viewer id");
 assert.match(feed, /if \(category === "following"\)/);

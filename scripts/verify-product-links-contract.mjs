@@ -36,6 +36,10 @@ for (const key of ["wishes.products.open", "wishes.products.edit", "wishes.produ
 // A purchase never starts from the buy button: the Shop and the Market open the confirmation first.
 const shop = read("components/SacredShop.tsx");
 assert.ok(shop.includes("setPendingKey(item.key)") && !/onClick=\{\(\) => \{ void buy\(item\.key\)/.test(shop) && shop.includes("<ConfirmPurchase"), "the Shop asks before buying");
+// The Market buys from the listing sheet: its buy button only opens the confirmation, and onBuy runs only from it.
 const market = read("components/wallet/WalletPanels.tsx");
-assert.ok(market.includes("onClick={() => setConfirmListing(listing)}") && !market.includes("onClick={() => onBuy(listing.id)}") && market.includes("<ConfirmPurchase"), "the Market asks before buying");
+assert.ok(!market.includes("onClick={() => onBuy(listing.id)}") && market.includes("<MarketListingSheet"), "Market cards do not buy directly");
+const sheet = read("components/wallet/MarketListingSheet.tsx");
+const sheetBuys = sheet.match(/\bonBuy\(/g) ?? [];
+assert.ok(sheet.includes("onClick={() => setConfirming(true)}") && sheet.includes("<ConfirmPurchase") && sheetBuys.length === 1 && /onConfirm=\{\(\) => \{ setConfirming\(false\); onBuy\(/.test(sheet), "the Market asks before buying");
 console.log("Product links and purchase confirmation contract verified.");

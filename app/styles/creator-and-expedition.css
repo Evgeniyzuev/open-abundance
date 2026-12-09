@@ -871,3 +871,32 @@
 .dream-emoji { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); font-size: 7rem; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.3)); pointer-events: none; }
 .dream-emoji-thumb { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 1.1rem; }
 .dream-finale-item .dream-emoji-thumb { position: static; width: 64px; height: 64px; border-radius: 12px; font-size: 1.8rem; }
+/* «Лента мечты» round 1 after swiping: obstacle chips, wish board, reward ladder, first task. */
+.dream-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 440px; margin-top: 14px; }
+.dream-chip-btn { min-height: 46px; padding: 0 18px; border: 1px solid rgba(255,255,255,0.3); border-radius: 999px; background: rgba(255,255,255,0.1); color: #fff; font: inherit; font-weight: 800; }
+.dream-chip-btn:active { background: rgba(255,255,255,0.28); }
+.dream-chip-skip { border-style: dashed; opacity: 0.75; }
+.dream-board-item { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: 1px solid rgba(255,255,255,0.18); border-radius: 18px; background: rgba(255,255,255,0.08); color: #fff; font: inherit; text-align: left; }
+.dream-board-item[data-main="true"] { border-color: #ffd27a; background: rgba(255,210,122,0.14); box-shadow: 0 0 0 1px #ffd27a inset; }
+.dream-board-item img, .dream-board-item .dream-emoji-thumb, .dream-ladder-row img, .dream-ladder-row .dream-emoji-thumb { position: static; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; font-size: 1.8rem; }
+.dream-board-text { display: grid; gap: 3px; min-width: 0; }
+.dream-board-text b { font-weight: 800; line-height: 1.2; }
+.dream-board-text small { color: #ffd27a; font-weight: 800; font-size: 0.8rem; }
+.dream-board-text em { font-style: normal; font-size: 0.8rem; opacity: 0.85; line-height: 1.3; }
+.dream-board-item strong { padding: 6px 10px; border-radius: 999px; background: #ffd27a; color: #2a1a3a; font-size: 0.75rem; white-space: nowrap; }
+.dream-final-actions { display: grid; gap: 10px; justify-items: center; }
+.dream-ghost { min-height: 46px; padding: 0 20px; border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 800; }
+.dream-reward-burst { margin-top: 18px; font-size: 3.4rem; animation: dream-float 2.4s ease-in-out infinite; }
+.dream-reward-title { font-size: 2rem; color: #ffd27a; }
+.dream-ladder { display: grid; gap: 6px; width: min(100%, 420px); margin: 10px 0 6px; }
+.dream-ladder-row { display: grid; grid-template-columns: 40px 44px 1fr; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 14px; background: rgba(255,255,255,0.06); text-align: left; font-weight: 700; opacity: 0.7; }
+.dream-ladder-row img, .dream-ladder-row .dream-emoji-thumb { width: 44px; height: 44px; font-size: 1.3rem; }
+.dream-ladder-row[data-open="true"] { opacity: 1; }
+.dream-ladder-level { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.14); font-weight: 900; }
+.dream-ladder-you { grid-template-columns: 40px 1fr; background: rgba(255,210,122,0.16); color: #ffd27a; opacity: 1; }
+.dream-ladder-you .dream-ladder-level { background: #ffd27a; color: #2a1a3a; }
+.dream-task { display: grid; gap: 8px; justify-items: center; width: min(100%, 420px); margin: 8px 0; padding: 14px; border-radius: 20px; background: rgba(255,255,255,0.08); }
+.dream-task small { font-weight: 800; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.06em; }
+.dream-task p { margin: 0; font-size: 0.9rem; opacity: 0.85; }
+.dream-task .dream-start { display: inline-flex; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .dream-reward-burst { animation: none; } }

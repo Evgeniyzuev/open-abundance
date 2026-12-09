@@ -35,7 +35,7 @@ import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
 import DreamFeed from "@/components/DreamFeed";
-import { DREAM_STORAGE, dreamFeedEnabled } from "@/lib/dreamFeed";
+import { DREAM_STORAGE, dreamFeedEnabled, dreamLocalDay, dreamRound2Due, parseDreamRound, type DreamRound } from "@/lib/dreamFeed";
 
 // One flat icon set (the app's own lucide icons) for every choice, spheres and reasons.
 const ICONS: Record<string, LucideIcon> = {
@@ -347,13 +347,30 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
   const [open, setOpen] = useState(false);
   const [challengeId, setChallengeId] = useState<string | null>(null);
   // The first visit starts with «Лента мечты»; «Продолжить приключение» still opens the mini path.
-  const [mode, setMode] = useState<"dreams" | "life">("life");
+  const [mode, setMode] = useState<"dreams" | "dreams2" | "life">("life");
+  const [notifyId, setNotifyId] = useState<string | null>(null);
+  const [round1, setRound1] = useState<DreamRound | null>(null);
 
   useEffect(() => {
     const openNow = () => { setMode("life"); setOpen(true); };
     window.addEventListener(OPEN_LIFE_CHOICES_EVENT, openNow);
     return () => window.removeEventListener(OPEN_LIFE_CHOICES_EVENT, openNow);
   }, []);
+
+  // «Лента мечты», round 2: on a later day than round 1, once, without waiting for the server.
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      const store = window.localStorage;
+      if (!dreamFeedEnabled(window.location.search, (key) => store.getItem(key), (key, value) => store.setItem(key, value))) return;
+      if (window.sessionStorage.getItem(LIFE_STORAGE.closed) === "1") return;
+      const saved = parseDreamRound(store.getItem(DREAM_STORAGE.round1));
+      if (!dreamRound2Due(saved, dreamLocalDay(new Date()), store.getItem(DREAM_STORAGE.round2) === "1")) return;
+      setRound1(saved);
+      setMode("dreams2");
+      setOpen(true);
+    } catch { /* storage unavailable */ }
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -371,6 +388,7 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
         const first = payload.challenges?.find((item) => item.verification_logic === "first_step_motive");
         if (cancelled || !first || first.user_challenge_status === "completed" || payload.quest?.motive) return;
         setChallengeId(first.id);
+        setNotifyId(payload.challenges?.find((item) => item.verification_logic === "app_installed")?.id ?? null);
         let dreams = false;
         try {
           dreams = dreamFeedEnabled(window.location.search, (key) => window.localStorage.getItem(key), (key, value) => window.localStorage.setItem(key, value))
@@ -403,8 +421,20 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
     setOpen(false);
   }
 
+  if (mode === "dreams2") {
+    return <DreamFeed locale={locale} round={2} roundData={round1} onDone={() => setOpen(false)} onClose={() => { try { window.localStorage.setItem(DREAM_STORAGE.round2, "1"); } catch { /* device only */ } setOpen(false); }} />;
+  }
   if (mode === "dreams") {
-    return <DreamFeed locale={locale} onDone={() => { setOpen(false); window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT)); }} onClose={close} />;
+    return (
+      <DreamFeed
+        locale={locale}
+        firstChallengeId={challengeId}
+        notifyChallengeId={notifyId}
+        onAnswered={() => window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT))}
+        onDone={() => { setOpen(false); window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT)); }}
+        onClose={close}
+      />
+    );
   }
 
   return (

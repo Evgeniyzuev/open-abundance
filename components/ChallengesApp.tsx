@@ -44,6 +44,7 @@ import { DuoQuestPanel } from "@/components/DuoQuest";
 import { DUO_LOGIC } from "@/lib/duoQuest";
 import { FocusDaysPanel, HelpNewcomerPanel } from "@/components/SimpleQuests";
 import { FOCUS_DAYS_LOGIC, HELP_NEWCOMER_LOGIC } from "@/lib/simpleQuests";
+import { communityById } from "@/lib/communities";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { getChallengeAccessReasons, isChallengeAlmostAvailable, type ChallengeAccessReason } from "@/lib/challengeEligibility";
 
@@ -959,7 +960,12 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
           {projectStatus === "offline" && !hasProjects ? <ChallengeState title={t("app.common.offline")} description={t("projects.offline.description")} /> : null}
 
           {projectStatus === "loading" && !hasProjects ? null : (
-            <ProjectSection projects={projects} emptyMessage={t("projects.no_projects")} locale={locale} t={t} onOpen={(project) => setSelectedProject(project)} />
+            <ProjectSection projects={projects} emptyMessage={t("projects.no_projects")} locale={locale} t={t} onOpen={(project) => {
+              // A project with a community page opens it (feed, join, tasks, mission); others keep the detail sheet.
+              const community = communityById(project.id);
+              if (community) window.location.assign(`/c/${community.slug}`);
+              else setSelectedProject(project);
+            }} />
           )}
         </>
       )}

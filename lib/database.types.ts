@@ -497,6 +497,27 @@ export type Database = {
           },
         ]
       }
+      community_posts: {
+        Row: {
+          created_at: string
+          flair: string
+          post_id: string
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          flair?: string
+          post_id: string
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          flair?: string
+          post_id?: string
+          project_id?: string
+        }
+        Relationships: []
+      }
       feed_post_comments: {
         Row: {
           body: string

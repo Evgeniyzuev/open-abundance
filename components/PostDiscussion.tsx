@@ -19,14 +19,14 @@ export type DiscussionPost = {
   publishedAt: string | null;
 };
 
-export default function PostDiscussion({ post }: { post: DiscussionPost }) {
+export default function PostDiscussion({ post, community = null }: { post: DiscussionPost; community?: { slug: string; title: Record<"ru" | "en", string> } | null }) {
   const { authResolved, locale, t, user } = useUserContext();
   const authorHref = post.authorUsername ? `/@${post.authorUsername}` : post.authorUserId ? `/u/${post.authorUserId}` : null;
   return (
     <main className="discussion-page">
       <div>
         <header>
-          <a href="/">Open Abundance</a>
+          {community ? <a href={`/c/${community.slug}`}>← {community.title[locale === "ru" ? "ru" : "en"]}</a> : <a href="/">Open Abundance</a>}
           <span>{t("social.feed.discussionTitle")}</span>
         </header>
         <article className="discussion-post">

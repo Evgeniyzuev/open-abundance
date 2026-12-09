@@ -22,6 +22,7 @@
     "test:telegram-day2": "node --experimental-strip-types scripts/verify-telegram-day2-contract.mjs",
     "test:ai-essay": "node --experimental-strip-types scripts/verify-ai-essay-contract.mjs",
     "test:feed-comments": "node --experimental-strip-types scripts/verify-feed-comments.mjs",
+    "test:communities": "node --experimental-strip-types scripts/verify-communities.mjs",
     "test:nova-inbox": "node --experimental-strip-types scripts/verify-nova-inbox-contract.mjs",
     "test:project-review": "node --experimental-strip-types scripts/verify-project-review-contract.mjs",
     "test:lead-week": "node --experimental-strip-types scripts/verify-lead-week-contract.mjs",

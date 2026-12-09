@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL, guideIndexPath, guidePath, guidesFor, type GuideLocale } from "@/lib/guideLocales";
+import { COMMUNITIES } from "@/lib/communities";
 import { publicListingPath } from "@/lib/marketplaceGuestVisibility";
 import { loadPublicListings } from "@/lib/marketplacePublic";
 
@@ -31,6 +32,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 0.5
     },
+    {
+      url: `${SITE_URL}/c`,
+      changeFrequency: "daily" as const,
+      priority: 0.7
+    },
+    ...COMMUNITIES.map((community) => ({
+      url: `${SITE_URL}/c/${community.slug}`,
+      changeFrequency: "daily" as const,
+      priority: 0.6
+    })),
     ...GUIDE_LOCALES.flatMap((locale) => [
       {
         url: `${SITE_URL}${guideIndexPath(locale)}`,

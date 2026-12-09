@@ -72,7 +72,8 @@ export async function POST(request: NextRequest) {
       {
         project_id: project.id,
         user_id: user.id,
-        status: "pending",
+        // Joining is one tap: there is no review step, the person is a member right away.
+        status: "approved",
         message: message || null,
         updated_at: new Date().toISOString()
       },

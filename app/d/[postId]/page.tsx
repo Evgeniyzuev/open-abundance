@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PostDiscussion, { type DiscussionPost } from "@/components/PostDiscussion";
 import { UserProvider } from "@/components/UserProvider";
+import { loadPostCommunity } from "@/lib/communitiesServer";
 import { createServiceSupabaseClient } from "@/lib/serverSupabase";
 import { isSharedContentId } from "@/lib/sharedContentAccess";
 
@@ -55,5 +56,6 @@ export async function generateMetadata({ params }: { params: { postId: string } 
 export default async function DiscussionRoute({ params }: { params: { postId: string } }) {
   const post = await loadDiscussionPost(params.postId);
   if (!post) notFound();
-  return <UserProvider><PostDiscussion post={post} /></UserProvider>;
+  const community = await loadPostCommunity(post.id);
+  return <UserProvider><PostDiscussion post={post} community={community ? { slug: community.slug, title: community.title } : null} /></UserProvider>;
 }

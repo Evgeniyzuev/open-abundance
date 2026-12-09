@@ -44,7 +44,8 @@ export default function DreamFeed({ locale, round = 1, roundData = null, firstCh
   const [leaving, setLeaving] = useState<"left" | "right" | null>(null);
   const [flying, setFlying] = useState<string | null>(null);
   const [phase, setPhase] = useState<"swipe" | "obstacle" | "board" | "reward">("swipe");
-  const [obstacle, setObstacle] = useState<string | null>(null);
+  // Round 2 keeps yesterday's «…, но» for the Nova message.
+  const [obstacle, setObstacle] = useState<string | null>(round === 2 ? roundData?.obstacle ?? null : null);
   const [mainId, setMainId] = useState<string | null>(null);
   const [reward, setReward] = useState<{ claimed: boolean; core: number | null } | null>(null);
   const [saving, setSaving] = useState(false);

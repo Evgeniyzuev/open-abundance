@@ -481,10 +481,11 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
   // The adventure saves the first quest's answer from outside this list: reload so the card shows the result and the
   // reward button, not «Продолжить приключение» again (found on a fresh account, 2026-12-03).
   useEffect(() => {
-    const reload = () => void loadChallenges();
+    // The dream feed also claims the reward there, so Core and level refresh too (QA 2026-12-10).
+    const reload = () => { void loadChallenges(); void onRefresh(); };
     window.addEventListener(LIFE_CHOICES_ANSWERED_EVENT, reload);
     return () => window.removeEventListener(LIFE_CHOICES_ANSWERED_EVENT, reload);
-  }, [loadChallenges]);
+  }, [loadChallenges, onRefresh]);
 
   useEffect(() => {
     if (active && activeTab === "challenges" && status === "ready") onChallengesViewed?.();

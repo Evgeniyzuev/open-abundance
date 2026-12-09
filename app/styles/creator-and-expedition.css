@@ -696,8 +696,8 @@
 .star-map.expanded .star-map-tools { bottom: calc(14px + env(safe-area-inset-bottom)); right: 14px; }
 .star-map-hero { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); }
 .star-map-hero-dot { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #111; box-shadow: 0 0 0 4px rgba(124, 196, 255, 0.45); }
-.star-map-explored { position: absolute; left: 10px; bottom: 10px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 0.75rem; font-weight: 800; backdrop-filter: blur(8px); pointer-events: none; }
-.star-map.expanded .star-map-explored { bottom: calc(14px + env(safe-area-inset-bottom)); left: 14px; }
+.star-map-explored { position: absolute; left: 10px; top: 10px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 0.75rem; font-weight: 800; backdrop-filter: blur(8px); pointer-events: none; }
+.star-map.expanded .star-map-explored { top: calc(60px + env(safe-area-inset-top)); left: 14px; }
 .path-props-thumb { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; color: #fff; }
 .path-find { display: grid; gap: 8px; animation: noticed-in 0.35s ease-out; }
 .path-find p, .path-find-hint { margin: 0; line-height: 1.45; }

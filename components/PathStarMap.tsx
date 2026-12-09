@@ -539,7 +539,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       {/* The same stars as a list, for screen readers and keyboards. */}
       <ul className="sr-only">
         {map.stars.filter((star) => star.title || star.kind === "fog").map((star) => (
-          <li key={star.id}><button type="button" onClick={() => onSelect(star)}>{star.title || labels[`fog.${star.ref}`]}</button></li>
+          <li key={star.id}><button type="button" onClick={() => openStar(star)}>{star.title || labels[`fog.${star.ref}`]}</button></li>
         ))}
       </ul>
     </div>

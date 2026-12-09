@@ -1,6 +1,6 @@
 "use client";
 
-import { Compass, Maximize2, Minimize2, Minus, Plus } from "lucide-react";
+import { Compass, Maximize2, Minimize2, Minus, Plus, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HERO_STEP_KEY } from "@/lib/dailyFind";
 import { useHistoryLayer } from "@/lib/historyLayer";
@@ -530,7 +530,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       />
       {hero ? <div className="star-map-hero" ref={heroRef} aria-hidden="true">{hero}</div> : null}
       <div className="star-map-tools">
-        {explorableStars.length ? <span className="star-map-explored">{ui.explored(visitedCount, explorableStars.length)}</span> : null}
+        {explorableStars.length ? <span className="star-map-explored" role="status" aria-label={ui.explored(visitedCount, explorableStars.length)} title={ui.explored(visitedCount, explorableStars.length)}><Sparkles size={12} aria-hidden="true" /> {visitedCount}/{explorableStars.length}</span> : null}
         <button type="button" aria-label={ui.zoomIn} onClick={() => step(1.3)}><Plus size={18} /></button>
         <button type="button" aria-label={ui.zoomOut} onClick={() => step(1 / 1.3)}><Minus size={18} /></button>
         <button type="button" aria-label={ui.reset} onClick={() => { cameraRef.current = startCamera(map, size.width, size.height); touchedRef.current = false; heroAt.current = { x: homeStar.x, y: homeStar.y }; walkRef.current = null; drawRef.current(); }}><Compass size={18} /></button>

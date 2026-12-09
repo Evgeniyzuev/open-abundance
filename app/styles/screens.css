@@ -2213,3 +2213,5 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .community-task span, .community-note { color: var(--muted); font-size: 0.76rem; }
 .community-empty { margin: 0; padding: 18px 14px; border-radius: var(--radius-md); background: var(--surface); color: var(--muted); font-size: 0.86rem; text-align: center; }
 .community-page a { text-decoration: none; }
+.community-row { align-items: center; }
+.community-row > .community-badge { margin: 8px 0 8px 10px; }

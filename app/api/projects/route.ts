@@ -82,6 +82,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500, headers: NO_STORE_HEADERS });
   }
 
+  // Members are the people who joined (approved rows); the stored counter was never maintained.
+  const projectIds = ((projects ?? []) as unknown as ProjectWithRelations[]).map((project) => project.id);
+  const memberCounts = new Map<string, number>();
+  if (projectIds.length > 0) {
+    const { data: memberRows } = await supabase.from("project_applications").select("project_id").in("project_id", projectIds).eq("status", "approved");
+    for (const row of memberRows ?? []) memberCounts.set(row.project_id, (memberCounts.get(row.project_id) ?? 0) + 1);
+  }
+
   let userProjectCount = 0;
   const data = ((projects ?? []) as unknown as ProjectWithRelations[]).map((project) => {
     const [application] = project.project_applications ?? [];
@@ -90,6 +98,7 @@ export async function GET(request: NextRequest) {
 
     return {
       ...publicProject,
+      current_participants: Math.max(publicProject.current_participants ?? 0, memberCounts.get(project.id) ?? 0),
       project_tasks: (projectTasks ?? [])
         .filter((task) => task.is_active)
         .sort((left, right) => left.sort_order - right.sort_order)

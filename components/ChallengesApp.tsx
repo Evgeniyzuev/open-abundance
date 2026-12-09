@@ -44,7 +44,8 @@ import { DuoQuestPanel } from "@/components/DuoQuest";
 import { DUO_LOGIC } from "@/lib/duoQuest";
 import { FocusDaysPanel, HelpNewcomerPanel } from "@/components/SimpleQuests";
 import { FOCUS_DAYS_LOGIC, HELP_NEWCOMER_LOGIC } from "@/lib/simpleQuests";
-import { communityById } from "@/lib/communities";
+import { CommunityBadge } from "@/components/CommunityPage";
+import { communityById, communityLang } from "@/lib/communities";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { getChallengeAccessReasons, isChallengeAlmostAvailable, type ChallengeAccessReason } from "@/lib/challengeEligibility";
 
@@ -1174,6 +1175,25 @@ function TodayChallengeCard({
 
 function ProjectRow({ project, locale, t, onOpen }: { project: Project; locale: AppLocale; t: TFunction; onOpen: () => void }) {
   const status = project.user_application_status;
+  const community = communityById(project.id);
+  if (community) {
+    // A community row: its own badge, the current title and tagline from the catalog, members, and whether you joined.
+    const lang = communityLang(locale);
+    const joined = status === "approved" || status === "pending";
+    return (
+      <button className="challenge-row project-row community-row" type="button" onClick={onOpen}>
+        <CommunityBadge content={community} size={56} />
+        <span className="challenge-row-body">
+          <span className="challenge-row-title">{community.title[lang]}</span>
+          <small>{community.tagline[lang]}</small>
+          <span className="challenge-meta">
+            {joined ? <span className="project-status approved">{t("projects.approved")}</span> : null}
+            <span><Users size={12} aria-hidden="true" />{project.current_participants}</span>
+          </span>
+        </span>
+      </button>
+    );
+  }
 
   return (
     <button className="challenge-row project-row" type="button" onClick={onOpen}>

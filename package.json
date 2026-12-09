@@ -145,7 +145,8 @@
     "test:focus-today": "node --experimental-strip-types scripts/verify-focus-today-contract.mjs",
     "test:settlement-funnel": "node --experimental-strip-types scripts/verify-settlement-funnel.mjs",
     "test:shared-resources": "node --experimental-strip-types scripts/verify-shared-resources.mjs",
-    "test:nova-characters": "node --experimental-strip-types scripts/verify-nova-characters.mjs"
+    "test:nova-characters": "node --experimental-strip-types scripts/verify-nova-characters.mjs",
+    "test:dream-feed": "node --experimental-strip-types scripts/verify-dream-feed.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.80",

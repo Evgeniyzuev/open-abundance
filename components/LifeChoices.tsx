@@ -34,6 +34,8 @@ import {
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
+import DreamFeed from "@/components/DreamFeed";
+import { DREAM_STORAGE, dreamFeedEnabled } from "@/lib/dreamFeed";
 
 // One flat icon set (the app's own lucide icons) for every choice, spheres and reasons.
 const ICONS: Record<string, LucideIcon> = {
@@ -344,9 +346,11 @@ export const LIFE_CHOICES_ANSWERED_EVENT = "oa:life-choices-answered";
 export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId: string | null }) {
   const [open, setOpen] = useState(false);
   const [challengeId, setChallengeId] = useState<string | null>(null);
+  // The first visit starts with «Лента мечты»; «Продолжить приключение» still opens the mini path.
+  const [mode, setMode] = useState<"dreams" | "life">("life");
 
   useEffect(() => {
-    const openNow = () => setOpen(true);
+    const openNow = () => { setMode("life"); setOpen(true); };
     window.addEventListener(OPEN_LIFE_CHOICES_EVENT, openNow);
     return () => window.removeEventListener(OPEN_LIFE_CHOICES_EVENT, openNow);
   }, []);
@@ -367,6 +371,12 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
         const first = payload.challenges?.find((item) => item.verification_logic === "first_step_motive");
         if (cancelled || !first || first.user_challenge_status === "completed" || payload.quest?.motive) return;
         setChallengeId(first.id);
+        let dreams = false;
+        try {
+          dreams = dreamFeedEnabled(window.location.search, (key) => window.localStorage.getItem(key), (key, value) => window.localStorage.setItem(key, value))
+            && window.localStorage.getItem(DREAM_STORAGE.done) !== "1";
+        } catch { /* storage unavailable: the mini path */ }
+        setMode(dreams ? "dreams" : "life");
         setOpen(true);
         trackProductEvent("life_choices_opened", { auto: true });
       })
@@ -391,6 +401,10 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
     }
     trackProductEvent("life_choices_closed", {});
     setOpen(false);
+  }
+
+  if (mode === "dreams") {
+    return <DreamFeed locale={locale} onDone={() => { setOpen(false); window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT)); }} onClose={close} />;
   }
 
   return (

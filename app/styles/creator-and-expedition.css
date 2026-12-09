@@ -868,3 +868,6 @@
 @keyframes dream-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes dream-fly { from { transform: translate(-50%, -50%) scale(1); opacity: 1; } to { transform: translate(-260%, -330%) scale(0.25); opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) { .dream-hand, .dream-intro-hearts, .dream-fly { animation: none; } .dream-card-rest, .dream-card-leaving { transition: none; } }
+.dream-emoji { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); font-size: 7rem; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.3)); pointer-events: none; }
+.dream-emoji-thumb { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 1.1rem; }
+.dream-finale-item .dream-emoji-thumb { position: static; width: 64px; height: 64px; border-radius: 12px; font-size: 1.8rem; }

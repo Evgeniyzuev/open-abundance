@@ -22,7 +22,7 @@ type Liked = { card: DreamCard; wishId: string | null };
  * Right = save as a private wish, left = skip. Five likes open the finale where Nova offers to start.
  */
 export default function DreamFeed({ locale, onDone, onClose }: { locale: string; onDone: () => void; onClose: () => void }) {
-  const [deck, setDeck] = useState<DreamCard[] | null>(null);
+  const [deck] = useState<DreamCard[]>(() => dreamDeck(locale));
   const [index, setIndex] = useState(-1); // -1 = the instruction card
   const [liked, setLiked] = useState<Liked[]>([]);
   const [drag, setDrag] = useState(0);
@@ -36,14 +36,8 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
 
   useEffect(() => {
     try { setCharacter(parseCharacterChoice(JSON.parse(window.localStorage.getItem(CHARACTER_STORAGE_KEY) ?? "null"))); } catch { /* Nova */ }
-    let cancelled = false;
-    void fetch("/api/recommended-wishes", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((payload: { wishes?: unknown[] }) => { if (!cancelled) setDeck(dreamDeck((payload.wishes ?? []) as never[], locale)); })
-      .catch(() => { if (!cancelled) setDeck([]); });
     trackProductEvent("dream_feed_opened", {});
-    return () => { cancelled = true; };
-  }, [locale]);
+  }, []);
 
   // Preload the next two pictures so a swipe never shows an empty card.
   useEffect(() => {
@@ -57,7 +51,7 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceRecommendedWishId: card.id, locale, visibility: "private" })
+        body: JSON.stringify({ title: card.title, description: card.description, category: card.category, imageUrl: card.imageUrl ?? undefined, locale, visibility: "private" })
       }, { authRequired: true });
       const payload = (await response.json().catch(() => ({}))) as { wish?: { id?: string } };
       return response.ok ? payload.wish?.id ?? null : null;
@@ -79,9 +73,9 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
       const entry: Liked = { card, wishId: null };
       setLiked((current) => [...current, entry]);
       void saveWish(card).then((wishId) => { entry.wishId = wishId; });
-      trackProductEvent("dream_feed_like", { category: card.category ?? "" });
+      trackProductEvent("dream_feed_like", { card: card.id });
     } else {
-      trackProductEvent("dream_feed_skip", { category: card.category ?? "" });
+      trackProductEvent("dream_feed_skip", { card: card.id });
     }
     window.setTimeout(() => {
       setLeaving(null);
@@ -136,7 +130,7 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ verificationLogic: "first_step_motive", proofKey: "motive_chosen", motives: lifeQuestMotives(dreamSphere(item.card.category)), note: item.card.title.slice(0, 200) })
+        body: JSON.stringify({ verificationLogic: "first_step_motive", proofKey: "motive_chosen", motives: lifeQuestMotives(item.card.sphere ?? dreamSphere(item.card.category)), note: item.card.title.slice(0, 200) })
       }, { authRequired: true });
       // An already answered first step is fine: the person still goes on to Nova.
       if (!response.ok && response.status >= 500) throw new Error("save_failed");
@@ -144,7 +138,7 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
         window.localStorage.setItem(DREAM_STORAGE.done, "1");
         window.localStorage.setItem(LIFE_STORAGE.done, "1");
       } catch { /* device only */ }
-      trackProductEvent("dream_feed_started", { liked: liked.length, category: item.card.category ?? "" });
+      trackProductEvent("dream_feed_started", { liked: liked.length, card: item.card.id });
       onDone();
       window.dispatchEvent(new CustomEvent(OPEN_AI_PROMPT_EVENT, { detail: { text: dreamRoutePrompt(item.card.title, liked.map((entry) => entry.card.title), locale) } }));
     } catch {
@@ -170,7 +164,7 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
         <div className="dream-finale-list">
           {liked.map((item) => (
             <button key={item.card.id} type="button" className="dream-finale-item" disabled={saving} onClick={() => void begin(item)}>
-              {item.card.imageUrl ? <img src={item.card.imageUrl} alt="" /> : null}
+              {item.card.imageUrl ? <img src={item.card.imageUrl} alt="" /> : <i className="dream-emoji-thumb" style={{ background: item.card.gradient }}>{item.card.emoji}</i>}
               <span>{item.card.title}</span>
               <strong>{dreamUi("pick", locale)}</strong>
             </button>
@@ -193,7 +187,7 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
         <div className="dream-slots" aria-label={dreamUi("progress", locale, { n: liked.length })}>
           {Array.from({ length: DREAM_GOAL }, (_, slot) => (
             <span key={slot} className="dream-slot" data-on={slot < liked.length}>
-              {liked[slot]?.card.imageUrl ? <img src={liked[slot].card.imageUrl ?? ""} alt="" /> : <Heart size={14} />}
+              {liked[slot] ? (liked[slot].card.imageUrl ? <img src={liked[slot].card.imageUrl ?? ""} alt="" /> : <i className="dream-emoji-thumb" style={{ background: liked[slot].card.gradient }}>{liked[slot].card.emoji}</i>) : <Heart size={14} />}
             </span>
           ))}
         </div>
@@ -202,13 +196,13 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
 
       <div className="dream-stage">
         {next && index >= 0 ? (
-          <div className="dream-card dream-card-under" aria-hidden="true">
+          <div className="dream-card dream-card-under" aria-hidden="true" style={next.imageUrl ? undefined : { background: next.gradient }}>
             {next.imageUrl ? <img src={next.imageUrl} alt="" /> : null}
           </div>
         ) : null}
         <div
           className={`dream-card${leaving ? " dream-card-leaving" : ""}${drag === 0 && !leaving ? " dream-card-rest" : ""}`}
-          style={{ transform: `translateX(${offset}px) rotate(${leaving ? (leaving === "right" ? 20 : -20) : rotate}deg)` }}
+          style={{ transform: `translateX(${offset}px) rotate(${leaving ? (leaving === "right" ? 20 : -20) : rotate}deg)`, ...(card && !card.imageUrl && card.gradient ? { background: card.gradient } : {}) }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -228,7 +222,7 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
             </div>
           ) : card ? (
             <>
-              {card.imageUrl ? <img src={card.imageUrl} alt="" draggable={false} /> : null}
+              {card.imageUrl ? <img src={card.imageUrl} alt="" draggable={false} /> : <span className="dream-emoji" aria-hidden="true">{card.emoji}</span>}
               <div className="dream-shade" />
               <span className="dream-stamp dream-stamp-like" style={{ opacity: Math.max(0, Math.min(1, drag / SWIPE_DISTANCE)) }}>{dreamUi("like", locale)}</span>
               <span className="dream-stamp dream-stamp-nope" style={{ opacity: Math.max(0, Math.min(1, -drag / SWIPE_DISTANCE)) }}>{dreamUi("nope", locale)}</span>
@@ -239,7 +233,7 @@ export default function DreamFeed({ locale, onDone, onClose }: { locale: string;
               </div>
             </>
           ) : (
-            <div className="dream-intro"><p>{deck ? dreamUi("empty", locale) : dreamUi("saving", locale)}</p></div>
+            <div className="dream-intro"><p>{dreamUi("empty", locale)}</p></div>
           )}
         </div>
         {flying ? <img className="dream-fly" src={flying} alt="" /> : null}

@@ -2,20 +2,16 @@
 import assert from "node:assert/strict";
 import { dreamDeck, dreamRoutePrompt, dreamSphere, dreamFeedEnabled, dreamUi } from "../lib/dreamFeed.ts";
 
-const rows = [
-  { id: "a", title: { ru: "Дом", en: "House" }, image_url: "https://x/a.jpg", category: "Home", difficulty_level: 21 },
-  { id: "b", title: { ru: "Марафон", en: "Marathon" }, image_url: "https://x/b.jpg", category: "Health", difficulty_level: 10, estimated_cost: "$500" },
-  { id: "c", title: { ru: "Япония", en: "Japan" }, image_url: "https://x/c.jpg", category: "Travel", difficulty_level: 15 },
-  { id: "d", title: { ru: "Путешествие", en: "Trip" }, image_url: "https://x/d.jpg", category: "Travel", difficulty_level: 15 },
-  { id: "e", title: { ru: "Без картинки" }, image_url: null, category: "Self", difficulty_level: 1 },
-  { id: "f", title: { ru: "Форма" }, image_url: "https://x/f.jpg", category: "Health", difficulty_level: 16 }
-];
-const deck = dreamDeck(rows, "ru");
-assert.equal(deck.length, 5, "cards without a picture are dropped");
-assert.equal(deck[0].id, "b", "lighter dreams first");
-assert.equal(deck[0].cost, "$500");
-for (let i = 1; i < deck.length; i += 1) assert.notEqual(deck[i].category, deck[i - 1].category, "categories alternate when possible");
-assert.equal(dreamDeck(rows, "en")[0].title, "Marathon");
+const deck = dreamDeck("ru");
+assert.ok(deck.length >= 20, "a full deck");
+assert.equal(new Set(deck.map((card) => card.id)).size, deck.length, "unique keys");
+for (const card of deck) {
+  assert.ok(card.title && card.description, `${card.id} has texts`);
+  assert.ok(card.imageUrl === null || card.imageUrl.startsWith("https://") || card.imageUrl.startsWith("/dreams/"), `${card.id} image`);
+  assert.ok(card.gradient && card.emoji && card.sphere, `${card.id} fallback look`);
+}
+assert.equal(deck[0].id, "slim", "the strongest first");
+assert.equal(dreamDeck("en")[0].title, "A light body without harsh diets");
 
 assert.equal(dreamSphere("Finance"), "money");
 assert.equal(dreamSphere("Education"), "learning");

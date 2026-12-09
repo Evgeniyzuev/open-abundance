@@ -130,11 +130,11 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
   const explorableStars = map.stars.filter(explorable);
   const visitedCount = explorableStars.filter((star) => visited.has(star.id)).length;
 
-  // The hero stands on the current step (or the goal) and walks to the star the person taps.
+  // The hero stands on the current step (or the goal) and moves only when a quest is done.
   const heroRef = useRef<HTMLDivElement>(null);
   const homeStar = map.stars.find((star) => star.state === "current" && star.kind === "task") ?? map.stars[0];
   const heroAt = useRef<{ x: number; y: number } | null>(null);
-  const walkRef = useRef<{ from: { x: number; y: number }; to: Star; start: number; silent?: boolean } | null>(null);
+  const walkRef = useRef<{ from: { x: number; y: number }; to: Star; start: number } | null>(null);
   const burstRef = useRef<{ x: number; y: number; start: number; color: string } | null>(null);
   const reducedMotion = useRef(false);
   useEffect(() => { reducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches; }, []);
@@ -151,12 +151,12 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
     heroAt.current = { x: from.x, y: from.y };
     // Not cancelled when the map is rebuilt (data arriving): the step is already saved, the walk must still happen.
     const to = homeStar;
-    window.setTimeout(() => { walkRef.current = { from: { x: from.x, y: from.y }, to, start: performance.now(), silent: true }; }, 500);
+    window.setTimeout(() => { walkRef.current = { from: { x: from.x, y: from.y }, to, start: performance.now() }; }, 500);
   }, [homeStar, map.stars, size.width]);
 
-  const arrive = useCallback((star: Star) => {
-    heroAt.current = { x: star.x, y: star.y };
-    walkRef.current = null;
+  // A tap only opens the star: the hero does not move. It walks only when a quest is done (above), so its place on the
+  // map always means real progress.
+  const openStar = useCallback((star: Star) => {
     burstRef.current = { x: star.x, y: star.y, start: performance.now(), color: COLOR[star.kind] };
     if (explorable(star) && !visitedRef.current.has(star.id)) {
       const next = new Set(visitedRef.current);
@@ -167,12 +167,6 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
     drawRef.current();
     onSelect(star);
   }, [onSelect]);
-
-  const walkTo = useCallback((star: Star) => {
-    const from = heroAt.current ?? { x: homeStar.x, y: homeStar.y };
-    if (reducedMotion.current || Math.hypot(star.x - from.x, star.y - from.y) < 1) return arrive(star);
-    walkRef.current = { from, to: star, start: performance.now() };
-  }, [arrive, homeStar.x, homeStar.y]);
 
   const draw = useCallback((time = 0) => {
     const canvas = canvasRef.current;
@@ -186,7 +180,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const { width, height } = size;
 
-    // The walk: the hero moves along a straight line, the view drifts after it, then the star opens.
+    // The walk after a done quest: the hero moves along a straight line and the view drifts after it.
     const walk = walkRef.current;
     let heroWorld = heroAt.current ?? { x: homeStar.x, y: homeStar.y };
     if (walk) {
@@ -200,10 +194,8 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       }
       if (t >= 1) {
         walkRef.current = null;
-        if (walk.silent) {
-          heroAt.current = { x: walk.to.x, y: walk.to.y };
-          burstRef.current = { x: walk.to.x, y: walk.to.y, start: performance.now(), color: COLOR[walk.to.kind] };
-        } else window.setTimeout(() => arrive(walk.to), 0);
+        heroAt.current = { x: walk.to.x, y: walk.to.y };
+        burstRef.current = { x: walk.to.x, y: walk.to.y, start: performance.now(), color: COLOR[walk.to.kind] };
       }
     }
 
@@ -356,7 +348,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       }
     }
 
-    // A small burst where the hero arrived.
+    // A small burst where the hero arrived or a star opened.
     const burst = burstRef.current;
     if (burst) {
       const t = (performance.now() - burst.start) / 700;
@@ -392,7 +384,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
       ctx.fillStyle = `${CLUSTER_COLOR[cluster.id]}dd`;
       ctx.fillText(label.toUpperCase(), spot.x, spot.y);
     }
-  }, [arrive, homeStar.x, homeStar.y, labels, map, size]);
+  }, [homeStar.x, homeStar.y, labels, map, size]);
 
   useEffect(() => {
     drawRef.current = () => draw(performance.now());
@@ -412,7 +404,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
   function onClick() {
     const star = tapStar.current;
     tapStar.current = null;
-    if (star) walkTo(star);
+    if (star) openStar(star);
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {

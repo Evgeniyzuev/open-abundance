@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- wish pictures are remote images of any host; next/image would need every host listed. */
-import { Bell, Heart, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Heart, X } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import NovaPortrait from "@/components/NovaPortrait";
@@ -350,10 +350,9 @@ export default function DreamFeed({ locale, round = 1, roundData = null, firstCh
               <h2>{dreamUi(round === 2 ? "round2Title" : "introTitle", locale)}</h2>
               <p>{round === 2 ? dreamUi("round2Text", locale, { liked: round2Liked }) : dreamUi("introText", locale)}</p>
               <div className="dream-intro-hint" aria-hidden="true"><span className="dream-hand">👆</span></div>
-              <ul>
-                <li><X size={16} /> {dreamUi("left", locale)}</li>
-                <li><Heart size={16} /> {dreamUi("right", locale)}</li>
-              </ul>
+              <span className="dream-side dream-side-left" aria-hidden="true"><ArrowLeft size={34} /><small>{dreamUi("left", locale)}</small></span>
+              <span className="dream-side dream-side-right" aria-hidden="true"><ArrowRight size={34} /><small>{dreamUi("right", locale)}</small></span>
+              <p className="sr-only">{`← ${dreamUi("left", locale)} · ${dreamUi("right", locale)} →`}</p>
               <button className="dream-start" type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => decide("right")}>{dreamUi("start", locale)}</button>
             </div>
           ) : card ? (

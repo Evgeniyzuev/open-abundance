@@ -900,3 +900,15 @@
 .dream-task p { margin: 0; font-size: 0.9rem; opacity: 0.85; }
 .dream-task .dream-start { display: inline-flex; align-items: center; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .dream-reward-burst { animation: none; } }
+/* Intro: arrows on both sides of the card, labels under them, level with «Начать» (Evgen 2026-12-10). */
+.dream-intro { padding: 24px 22px 96px; }
+.dream-intro h2 { font-size: clamp(1.6rem, 8vw, 2rem); }
+.dream-intro p { font-size: clamp(0.95rem, 4.4vw, 1.05rem); }
+.dream-intro .dream-start { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 0 26px; }
+.dream-side { position: absolute; bottom: 22px; display: grid; justify-items: center; gap: 2px; color: #fff; opacity: 0.95; pointer-events: none; }
+.dream-side small { font-size: 0.85rem; font-weight: 900; white-space: nowrap; }
+.dream-side-left { left: 14px; animation: dream-nudge-left 1.6s ease-in-out infinite; }
+.dream-side-right { right: 14px; animation: dream-nudge-right 1.6s ease-in-out infinite; }
+@keyframes dream-nudge-left { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-5px); } }
+@keyframes dream-nudge-right { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { .dream-side-left, .dream-side-right { animation: none; } }

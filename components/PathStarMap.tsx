@@ -529,8 +529,8 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
         onKeyDown={onKeyDown}
       />
       {hero ? <div className="star-map-hero" ref={heroRef} aria-hidden="true">{hero}</div> : null}
-      {explorableStars.length ? <span className="star-map-explored">{ui.explored(visitedCount, explorableStars.length)}</span> : null}
       <div className="star-map-tools">
+        {explorableStars.length ? <span className="star-map-explored">{ui.explored(visitedCount, explorableStars.length)}</span> : null}
         <button type="button" aria-label={ui.zoomIn} onClick={() => step(1.3)}><Plus size={18} /></button>
         <button type="button" aria-label={ui.zoomOut} onClick={() => step(1 / 1.3)}><Minus size={18} /></button>
         <button type="button" aria-label={ui.reset} onClick={() => { cameraRef.current = startCamera(map, size.width, size.height); touchedRef.current = false; heroAt.current = { x: homeStar.x, y: homeStar.y }; walkRef.current = null; drawRef.current(); }}><Compass size={18} /></button>

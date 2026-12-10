@@ -14,6 +14,7 @@ export const AI_TOOL_LIMITS = {
   "tools.watch": { dayLimit: WATCH_AI_DAY_LIMIT, monthLimit: WATCH_AI_MONTH_LIMIT },
   "tools.noticed": { dayLimit: 15, monthLimit: 200 },
   "tools.calls": { dayLimit: 10, monthLimit: 100 },
+  "tools.dreams": { dayLimit: 6, monthLimit: 40 },
   "tools.project": { dayLimit: 3, monthLimit: 20 },
   "tools.alina": { dayLimit: ALINA_DAY_LIMIT, monthLimit: ALINA_MONTH_LIMIT },
   "tools.mark": { dayLimit: ALINA_DAY_LIMIT, monthLimit: ALINA_MONTH_LIMIT }

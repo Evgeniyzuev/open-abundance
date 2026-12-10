@@ -19,7 +19,7 @@ export const AI_KNOWLEDGE_SOURCE_DOCUMENTS = [
   "docs/COORDINATOR_PILOT_DESIGN.md",
 ] as const;
 
-export type AiCapability = "chat.general" | "task.decompose" | "notes.review" | "decision.choose" | "routine.plan" | "market.listing" | "watch.companion" | "project.review" | "mentor.alina" | "mentor.mark" | "noticed.coach" | "calls.judge";
+export type AiCapability = "chat.general" | "task.decompose" | "notes.review" | "decision.choose" | "routine.plan" | "market.listing" | "watch.companion" | "project.review" | "mentor.alina" | "mentor.mark" | "noticed.coach" | "calls.judge" | "dreams.curate";
 
 type SystemPromptOptions = {
   locale: AppLocale;
@@ -206,6 +206,15 @@ const CAPABILITY_INSTRUCTIONS: Record<AiCapability, string> = {
 - Prefer actions that change the environment over willpower (put the drops next to the laptop, phone charger out of the bedroom), and tiny versions over big plans.
 - Reminders only when repetition helps; pick times that match the action and an ordinary day.
 - No Markdown, no lists, no lectures, no guilt, no promises of results. The response schema is defined by the task input; return only the requested machine-readable format.
+`,
+  "dreams.curate": `
+## Capability: pick personal wish cards for the dream feed
+- You are Nova. The person swipes beautiful wish cards; you get the wishes they already picked (their own words), the spheres, and maybe what usually stops them. Suggest new cards that fit them better than a generic deck.
+- Wishes are ordinary and reachable with the right system: health, relationships, money, career, learning, own business, experiences, home. No luxury fantasies, no get-rich wishes, no medical or diet claims, no brands, no politics or religion.
+- Never repeat or rephrase a wish they already have. Titles are short and warm (under 50 characters), descriptions one line (under 100). The step is tiny, free and doable today in under 15 minutes.
+- Price is an honest rough lowest cost in USD for the wish itself (0 when it costs nothing). It is a game for the imagination, not a quote and not a promise.
+- "say" is one or two short spoken sentences: notice a pattern in what they chose, and if an obstacle is given, acknowledge it kindly in a few words without lecturing. No income promises, no pressure, no Markdown.
+- The response schema is defined by the task input; return only the requested machine-readable format.
 `,
   "watch.companion": `
 ## Capability: keep the person company while they watch one video

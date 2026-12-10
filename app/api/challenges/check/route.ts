@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { DREAM_ROUND_PROOF, dreamRoundFromLogic } from "@/lib/dreamRounds";
 import { NextRequest, NextResponse } from "next/server";
 import { ACHIEVEMENT_CATEGORY, COUNTED_COMMENT_MIN_LENGTH, FIRST_COMMENT_LOGIC, FIRST_POST_LOGIC } from "@/lib/achievements";
 import { countComments, countPosts } from "@/lib/achievementsServer";
@@ -343,6 +344,11 @@ async function verifyChallenge(
       .or(`inviter_user_id.eq.${userId},partner_user_id.eq.${userId}`);
     if (error) return { ok: false, reason: "Could not check the task for two. Try again." };
     return Number(count ?? 0) > 0 ? { ok: true } : { ok: false, reason: "You and your friend need 5 days with a step each." };
+  }
+  if (dreamRoundFromLogic(challenge.verification_logic)) {
+    const progress = await getChallengeProgressProof(supabase, userId, challenge, DREAM_ROUND_PROOF);
+    if (progress.error) return { ok: false, reason: "Could not check the round. Try again." };
+    return progress.proved ? { ok: true } : { ok: false, reason: "Finish the round in the feed first." };
   }
   if (challenge.verification_logic === FIRST_STEP_LOGIC) {
     const progress = await getChallengeProgressProof(supabase, userId, challenge, "motive_chosen");

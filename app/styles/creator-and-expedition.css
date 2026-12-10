@@ -912,3 +912,19 @@
 @keyframes dream-nudge-left { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-5px); } }
 @keyframes dream-nudge-right { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) { .dream-side-left, .dream-side-right { animation: none; } }
+/* «Карта желаний»: the map after every round and the round quest card. */
+.dream-map-title { margin: 10px 0 0; font-size: 1.15rem; font-weight: 900; }
+.dream-map-say { max-width: 400px; margin: 0; font-size: 0.85rem; line-height: 1.35; opacity: 0.8; }
+.wish-map { display: grid; justify-items: center; gap: 8px; width: min(100%, 360px); }
+.wish-map svg { width: 100%; height: auto; border-radius: 50%; box-shadow: 0 0 40px rgba(143,124,240,0.35); }
+.wish-map-note { display: grid; gap: 2px; margin: 0; min-height: 40px; text-align: center; }
+.wish-map-note b { font-weight: 800; }
+.wish-map-note span { color: #ffd27a; font-size: 0.8rem; font-weight: 800; }
+.wish-map-fresh { animation: wish-map-glow 1.8s ease-in-out infinite; }
+@keyframes wish-map-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.dream-intro-round { padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.18); font-weight: 800; font-size: 0.8rem; }
+.dream-quest { display: grid; gap: 8px; margin: 8px 0; }
+.dream-quest small { font-weight: 800; opacity: 0.65; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.72rem; }
+.dream-quest p { margin: 0; }
+.dream-quest-wait { padding: 10px 12px; border-radius: 12px; background: rgba(127,127,127,0.12); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .wish-map-fresh { animation: none; } }

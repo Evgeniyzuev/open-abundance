@@ -24,6 +24,8 @@ import { LIFE_CHOICES_ANSWERED_EVENT, LifeChoicesResult, OPEN_LIFE_CHOICES_EVENT
 import { lifeChoicesEnabled, lifeUi } from "@/lib/lifeChoices";
 import { AbundanceQuiz, AppInstalledQuest, ChooseWishQuest, ContinueQuestion, CorePowerQuest, FirstStepQuest, NovaBubble, PathMap, PathTree, QuestLeaders, novaLine, type PathMapItem } from "@/components/QuestScenes";
 import { ABUNDANCE_QUIZ_LOGIC } from "@/lib/abundanceQuiz";
+import DreamRoundQuest from "@/components/DreamRoundQuest";
+import { dreamRoundFromLogic } from "@/lib/dreamRounds";
 import { TOPUP_BONUS_LOGIC, TOPUP_BONUS_MAX_USD, TOPUP_BONUS_PERCENT } from "@/lib/stayStreak";
 import { APP_INSTALLED_LOGIC, FIRST_STEP_LOGIC, parseMotives, type QuestPlacement } from "@/lib/questPath";
 import { getOrCreateLocalGuest } from "@/lib/guestIdentity";
@@ -1344,7 +1346,8 @@ function ChallengeDetailContent({
   const needsDuo = challenge.verification_logic === DUO_LOGIC && accepted && !completed && !locked;
   const needsFocusDays = challenge.verification_logic === FOCUS_DAYS_LOGIC && accepted && !completed && !locked;
   const needsHelpNewcomer = challenge.verification_logic === HELP_NEWCOMER_LOGIC && accepted && !completed && !locked;
-  const hasOwnScene = needsFirstStep || needsWish || needsGoalPlan || needsInvite || needsAppInstalled || needsAbundanceQuiz || needsDuo || needsFocusDays || needsHelpNewcomer;
+  const dreamRound = !completed && !locked ? dreamRoundFromLogic(challenge.verification_logic) : null;
+  const hasOwnScene = Boolean(dreamRound) || needsFirstStep || needsWish || needsGoalPlan || needsInvite || needsAppInstalled || needsAbundanceQuiz || needsDuo || needsFocusDays || needsHelpNewcomer;
   const needsAttentionChallenge = challenge.verification_logic === "attention_value_audit" && accepted && !completed && !locked;
   const needsNicheChallenge = challenge.verification_logic === "niche_task_chosen" && accepted && !completed && !locked;
   const needsValuesChallenge = challenge.verification_logic === "values_goals_defined" && accepted && !completed && !locked;
@@ -1639,11 +1642,13 @@ function ChallengeDetailContent({
 
       {needsFirstStep ? (
         lifeChoices && !parseMotives(questMotives).length
-          ? <button className="challenge-primary-action" type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_LIFE_CHOICES_EVENT))}>{lifeUi("continue", locale)}</button>
+          ? <button className="challenge-primary-action" type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_LIFE_CHOICES_EVENT, { detail: { challengeId: challenge.id } }))}>{lifeUi("continue", locale)}</button>
           : lifeChoices && parseMotives(questMotives).includes("own")
             ? <LifeChoicesResult locale={locale} claimLabel={t("quests.firstStep.claim")} claiming={checkStatus === "loading"} onClaim={() => void handleCheck({ proofJustSaved: true })} fallback={<FirstStepQuest savedMotives={parseMotives(questMotives)} question={displayText(challenge.description, "", locale)} t={t} onAnswered={() => void handleCheck({ proofJustSaved: true })} />} />
             : <FirstStepQuest savedMotives={parseMotives(questMotives)} question={displayText(challenge.description, "", locale)} t={t} onAnswered={() => void handleCheck({ proofJustSaved: true })} />
       ) : null}
+
+      {dreamRound ? <DreamRoundQuest round={dreamRound} challengeId={challenge.id} locale={locale} claiming={checkStatus === "loading"} onClaim={() => void handleCheck({ proofJustSaved: true })} /> : null}
 
       {needsWish ? <ChooseWishQuest locale={locale} motives={questMotives} t={t} userId={viewerId} onSaved={() => void handleCheck({ proofJustSaved: true })} /> : null}
 
@@ -1739,7 +1744,7 @@ function ChallengeDetailContent({
         />
       ) : null}
 
-      {!completed && !locked && accepted && !needsFirstStep && !needsAppTesting && !needsAcquisition && !needsPeerReviews && !needsAiEssay && !needsAppInstalled && !needsAbundanceQuiz && challenge.verification_logic !== "referral_program" ? (
+      {!completed && !locked && accepted && !dreamRound && !needsFirstStep && !needsAppTesting && !needsAcquisition && !needsPeerReviews && !needsAiEssay && !needsAppInstalled && !needsAbundanceQuiz && challenge.verification_logic !== "referral_program" ? (
         <button className="challenge-primary-action" type="button" disabled={checkStatus === "loading"} onClick={() => void handleCheck()}>
           {checkStatus === "loading" ? t("challenges.checking") : t("challenges.check")}
         </button>

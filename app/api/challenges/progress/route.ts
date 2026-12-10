@@ -5,6 +5,7 @@ import { isNicheTaskKey, nicheKeyForTask } from "@/lib/nicheTasks";
 import { recordProductEvent } from "@/lib/serverAnalytics";
 import { ABUNDANCE_QUIZ_LOGIC, ABUNDANCE_QUIZ_PROOF, cleanOpinions, gradeKnowledge } from "@/lib/abundanceQuiz";
 import { APP_INSTALLED_LOGIC, FIRST_STEP_LOGIC, MOTIVE_NOTE_MAX, QUEST_MOTIVES, parseMotives } from "@/lib/questPath";
+import { DREAM_ROUND_PROOF, DREAM_ROUNDS } from "@/lib/dreamRounds";
 
 type ProgressRequest = {
   proofKey?: string;
@@ -16,6 +17,8 @@ type ProgressRequest = {
   motive?: string;
   motives?: string[];
   note?: string;
+  /** «Карта желаний»: card ids the feed showed and the «…, но» answer, kept so later rounds never repeat. */
+  dream?: { seen?: unknown; obstacle?: unknown };
   /** «Про изобилие»: the first answer to each knowledge question, and the opinion answers. */
   answers?: Record<string, string>;
   opinions?: Record<string, string>;
@@ -30,8 +33,18 @@ const PROGRESS_PROOF_KEYS: Record<string, string[]> = {
   [FIRST_STEP_LOGIC]: ["motive_chosen"],
   // «Будем на связи»: sent by the task opened inside the installed app (standalone display).
   [APP_INSTALLED_LOGIC]: ["app_installed"],
-  [ABUNDANCE_QUIZ_LOGIC]: [ABUNDANCE_QUIZ_PROOF]
+  [ABUNDANCE_QUIZ_LOGIC]: [ABUNDANCE_QUIZ_PROOF],
+  ...Object.fromEntries(DREAM_ROUNDS.map((item) => [item.logic, [DREAM_ROUND_PROOF]]))
 };
+
+const DREAM_LOGICS = new Set<string>([FIRST_STEP_LOGIC, ...DREAM_ROUNDS.map((item) => item.logic)]);
+
+function cleanDream(input: ProgressRequest["dream"]): { dream_seen: string[]; dream_obstacle: string | null } | null {
+  if (!input || typeof input !== "object") return null;
+  const seen = Array.isArray(input.seen) ? input.seen.filter((item): item is string => typeof item === "string" && /^[a-z0-9-]{1,24}$/i.test(item)).slice(0, 40) : [];
+  const obstacle = typeof input.obstacle === "string" && /^[a-z]{1,12}$/.test(input.obstacle) ? input.obstacle : null;
+  return { dream_seen: seen, dream_obstacle: obstacle };
+}
 
 export async function POST(request: NextRequest) {
   const supabaseUrl = process.env.SUPABASE_URL;
@@ -151,7 +164,8 @@ export async function POST(request: NextRequest) {
     ...(body.verificationLogic === "attention_value_audit"
       ? { attention_minutes_per_day: minutesPerDay, attention_hourly_value_usd: hourlyValueUsd }
       : {}),
-    ...(body.verificationLogic === FIRST_STEP_LOGIC ? { motive, motives } : {})
+    ...(body.verificationLogic === FIRST_STEP_LOGIC ? { motive, motives } : {}),
+    ...(DREAM_LOGICS.has(body.verificationLogic) ? cleanDream(body.dream) ?? {} : {})
   };
   const nextStatus = existing?.status && existing.status !== "declined" ? existing.status : "accepted";
 

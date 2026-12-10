@@ -35,7 +35,8 @@ import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
 import DreamFeed from "@/components/DreamFeed";
-import { DREAM_STORAGE, dreamFeedEnabled, dreamLocalDay, dreamRound2Due, parseDreamRound, type DreamRound } from "@/lib/dreamFeed";
+import { DREAM_STORAGE, dreamFeedEnabled, dreamLocalDay, dreamRound2Due, parseDreamRound } from "@/lib/dreamFeed";
+import { OPEN_DREAM_ROUND_EVENT } from "@/lib/dreamRounds";
 
 // One flat icon set (the app's own lucide icons) for every choice, spheres and reasons.
 const ICONS: Record<string, LucideIcon> = {
@@ -347,14 +348,36 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
   const [open, setOpen] = useState(false);
   const [challengeId, setChallengeId] = useState<string | null>(null);
   // The first visit starts with «Лента мечты»; «Продолжить приключение» still opens the mini path.
-  const [mode, setMode] = useState<"dreams" | "dreams2" | "life">("life");
+  const [mode, setMode] = useState<"dreams" | "round" | "life">("life");
   const [notifyId, setNotifyId] = useState<string | null>(null);
-  const [round1, setRound1] = useState<DreamRound | null>(null);
+  // «Карта желаний» rounds 2-5 (or only the map) opened from their quests.
+  const [round, setRound] = useState<{ round: number; challengeId: string | null; mapOnly: boolean }>({ round: 2, challengeId: null, mapOnly: false });
 
   useEffect(() => {
-    const openNow = () => { setMode("life"); setOpen(true); };
+    // «Продолжить приключение» on the first quest: the dream feed where it is on, else the mini path.
+    const openNow = (event: Event) => {
+      const detail = (event as CustomEvent<{ challengeId?: string } | undefined>).detail;
+      if (detail?.challengeId) setChallengeId(detail.challengeId);
+      let dreams = false;
+      try {
+        dreams = dreamFeedEnabled(window.location.search, (key) => window.localStorage.getItem(key), (key, value) => window.localStorage.setItem(key, value))
+          && window.localStorage.getItem(DREAM_STORAGE.done) !== "1";
+      } catch { /* the mini path */ }
+      setMode(dreams ? "dreams" : "life");
+      setOpen(true);
+    };
+    const openRound = (event: Event) => {
+      const detail = (event as CustomEvent<{ round?: number; challengeId?: string | null; mapOnly?: boolean } | undefined>).detail ?? {};
+      setRound({ round: Number(detail.round) || 2, challengeId: detail.challengeId ?? null, mapOnly: Boolean(detail.mapOnly) });
+      setMode("round");
+      setOpen(true);
+    };
     window.addEventListener(OPEN_LIFE_CHOICES_EVENT, openNow);
-    return () => window.removeEventListener(OPEN_LIFE_CHOICES_EVENT, openNow);
+    window.addEventListener(OPEN_DREAM_ROUND_EVENT, openRound);
+    return () => {
+      window.removeEventListener(OPEN_LIFE_CHOICES_EVENT, openNow);
+      window.removeEventListener(OPEN_DREAM_ROUND_EVENT, openRound);
+    };
   }, []);
 
   // «Лента мечты», round 2: on a later day than round 1, once, without waiting for the server.
@@ -366,8 +389,8 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
       if (window.sessionStorage.getItem(LIFE_STORAGE.closed) === "1") return;
       const saved = parseDreamRound(store.getItem(DREAM_STORAGE.round1));
       if (!dreamRound2Due(saved, dreamLocalDay(new Date()), store.getItem(DREAM_STORAGE.round2) === "1")) return;
-      setRound1(saved);
-      setMode("dreams2");
+      setRound({ round: 2, challengeId: null, mapOnly: false });
+      setMode("round");
       setOpen(true);
     } catch { /* storage unavailable */ }
   }, [userId]);
@@ -421,14 +444,25 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
     setOpen(false);
   }
 
-  if (mode === "dreams2") {
-    return <DreamFeed locale={locale} round={2} roundData={round1} onDone={() => setOpen(false)} onClose={() => { try { window.localStorage.setItem(DREAM_STORAGE.round2, "1"); } catch { /* device only */ } setOpen(false); }} />;
+  if (mode === "round") {
+    const done = () => { setOpen(false); window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT)); };
+    return (
+      <DreamFeed
+        locale={locale}
+        round={round.round}
+        mapOnly={round.mapOnly}
+        challengeId={round.challengeId}
+        onAnswered={() => window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT))}
+        onDone={done}
+        onClose={() => { if (round.round === 2) { try { window.localStorage.setItem(DREAM_STORAGE.round2, "1"); } catch { /* device only */ } } setOpen(false); }}
+      />
+    );
   }
   if (mode === "dreams") {
     return (
       <DreamFeed
         locale={locale}
-        firstChallengeId={challengeId}
+        challengeId={challengeId}
         notifyChallengeId={notifyId}
         onAnswered={() => window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT))}
         onDone={() => { setOpen(false); window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT)); }}

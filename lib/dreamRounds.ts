@@ -186,10 +186,10 @@ export function dreamRoundDeck(round: number, state: DreamState, locale: string,
     : dreamDeck(locale);
   const ready = library.filter(fresh).sort((a, b) => rank(a) - rank(b));
   const personal = ai.map((card, index) => aiDreamCard(card, index, round, locale)).filter(fresh);
-  const aiShare = def.kind === "refine" ? 6 : 3;
+  const aiShare = def.kind === "refine" ? 8 : 5;
   const deck = [...personal.slice(0, aiShare), ...(def.kind === "refine" ? ready.filter((card) => spheres.has((card.sphere ?? "") as DreamSphere)) : ready)];
   const unique = deck.filter((card, index) => deck.findIndex((other) => other.title === card.title) === index);
-  return unique.slice(0, 12);
+  return unique.slice(0, 18);
 }
 
 /** Map position of a wish: sector by sphere, distance by level (0 in the centre ring, 20+ at the edge). */
@@ -217,7 +217,9 @@ const UI: Record<"ru" | "en", Record<string, string>> = {
     rewardRound: "+$1 в Core за раунд",
     nextTomorrow: "Завтра раунд {n}: «{title}»",
     seriesDone: "Ты прошёл(а) все 5 раундов. Карта будет расти вместе с тобой.",
-    myMap: "Моя карта желаний"
+    myMap: "Моя карта желаний",
+    finish: "Готово · {n}",
+    cardOf: "{i} из {n}"
   },
   en: {
     roundLabel: "Round {n} of 5",
@@ -234,7 +236,9 @@ const UI: Record<"ru" | "en", Record<string, string>> = {
     rewardRound: "+$1 to Core for the round",
     nextTomorrow: "Tomorrow round {n}: “{title}”",
     seriesDone: "You finished all 5 rounds. The map will grow with you.",
-    myMap: "My wish map"
+    myMap: "My wish map",
+    finish: "Done · {n}",
+    cardOf: "{i} of {n}"
   }
 };
 

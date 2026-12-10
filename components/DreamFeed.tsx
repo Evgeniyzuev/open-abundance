@@ -41,7 +41,9 @@ type Props = {
 export default function DreamFeed({ locale, round = 1, mapOnly = false, challengeId = null, notifyChallengeId = null, onAnswered = () => undefined, onDone, onClose }: Props) {
   const def = round > 1 ? dreamRoundDef(round) : null;
   const [deck, setDeck] = useState<DreamCard[]>(() => (round === 1 && !mapOnly ? dreamDeck(locale) : []));
-  const goal = def ? def.goal : DREAM_GOAL;
+  // Round 1 stops at 5 likes; rounds 2-5 go through the whole deck, as many likes as the person wants (Evgen 2026-12-10).
+  const goal = def ? Number.POSITIVE_INFINITY : DREAM_GOAL;
+  const [finished, setFinished] = useState(false);
   const [server, setServer] = useState<DreamState>(emptyDreamState);
   const [say, setSay] = useState("");
   const [index, setIndex] = useState(-1); // -1 = the instruction card
@@ -153,14 +155,14 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
   // The goal, or the end of the deck, ends the swiping: round 1 asks about the obstacle, round 2 shows the board.
   useEffect(() => {
     if (phase !== "swipe" || leaving) return;
-    if (liked.length >= goal || (index >= deck.length && deck.length > 0)) {
+    if (finished || liked.length >= goal || (index >= deck.length && deck.length > 0)) {
       setMainId(liked[0]?.card.id ?? null);
       setPhase(round === 1 && liked.length > 0 ? "obstacle" : "board");
       playUiSound("reward");
       trackProductEvent("dream_feed_finale", { liked: liked.length, round });
       if (round > 1) { try { window.localStorage.setItem(DREAM_STORAGE.round2, "1"); } catch { /* device only */ } }
     }
-  }, [deck.length, goal, index, leaving, liked, phase, round]);
+  }, [deck.length, finished, goal, index, leaving, liked, phase, round]);
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (leaving) return;
@@ -419,6 +421,15 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
   return (
     <div className="dream-feed" role="dialog" aria-modal="true">
       <div className="dream-top">
+        {def ? (
+          <div className="dream-run">
+            <div className="dream-run-bar"><i style={{ width: `${deck.length ? Math.min(100, (Math.max(0, index) / deck.length) * 100) : 0}%` }} /></div>
+            <div className="dream-run-liked">
+              {liked.slice(-5).map((item) => (item.card.imageUrl ? <img key={item.card.id} src={item.card.imageUrl} alt="" /> : <i key={item.card.id} className="dream-emoji-thumb" style={{ background: item.card.gradient }}>{item.card.emoji}</i>))}
+              {liked.length ? <button type="button" className="dream-run-done" onClick={() => setFinished(true)}>{roundUi("finish", locale, { n: liked.length })}</button> : null}
+            </div>
+          </div>
+        ) : (
         <div className="dream-slots" aria-label={dreamUi("progress", locale, { n: liked.length })}>
           {Array.from({ length: goal }, (_, slot) => (
             <span key={slot} className="dream-slot" data-on={slot < liked.length}>
@@ -426,6 +437,7 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
             </span>
           ))}
         </div>
+        )}
         <button className="dream-close" type="button" aria-label={dreamUi("close", locale)} onClick={onClose}><X size={22} /></button>
       </div>
 
@@ -477,7 +489,7 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
       {index >= 0 && card ? (
         <div className="dream-actions">
           <button type="button" className="dream-btn dream-btn-nope" aria-label={dreamUi("nope", locale)} onClick={() => decide("left")}><X size={28} /></button>
-          <span className="dream-count">{dreamUi("progress", locale, { n: liked.length }).replace(String(DREAM_GOAL), String(goal))}</span>
+          <span className="dream-count">{def ? roundUi("cardOf", locale, { i: Math.min(index + 1, deck.length), n: deck.length }) : dreamUi("progress", locale, { n: liked.length })}</span>
           <button type="button" className="dream-btn dream-btn-like" aria-label={dreamUi("like", locale)} onClick={() => decide("right")}><Heart size={28} /></button>
         </div>
       ) : null}

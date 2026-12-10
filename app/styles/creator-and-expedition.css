@@ -928,3 +928,10 @@
 .dream-quest p { margin: 0; }
 .dream-quest-wait { padding: 10px 12px; border-radius: 12px; background: rgba(127,127,127,0.12); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .wish-map-fresh { animation: none; } }
+/* Rounds 2-5: the whole deck, a progress bar and the liked ones with «Готово». */
+.dream-run { display: grid; gap: 8px; flex: 1; min-width: 0; margin-right: 10px; }
+.dream-run-bar { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.15); overflow: hidden; }
+.dream-run-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f08fb4, #ffd27a); transition: width 0.25s ease; }
+.dream-run-liked { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+.dream-run-liked img, .dream-run-liked .dream-emoji-thumb { position: static; width: 34px; height: 34px; border-radius: 10px; object-fit: cover; font-size: 1rem; }
+.dream-run-done { margin-left: auto; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #ffd27a; color: #2a1a3a; font: inherit; font-weight: 900; white-space: nowrap; }

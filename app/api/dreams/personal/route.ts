@@ -11,10 +11,10 @@ export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 const KIND_TASK: Record<string, string> = {
-  closer: "Suggest 4 NEW wishes in or next to the spheres they chose, a bit more personal than a generic deck.",
-  refine: "For their strongest 2-3 wishes, suggest 5-6 concrete variants (for example a trip: sea, mountains or a city weekend; a light body: running, yoga or a gym habit). Each variant is its own card and keeps the sphere of the wish it refines.",
-  small: "Suggest 3 small joys for this week that echo their wishes: free or under $50.",
-  people: "Suggest 3 wishes that are done together with other people (friends, family, neighbours, a team) and echo their wishes."
+  closer: "Suggest 6 NEW wishes in or next to the spheres they chose, a bit more personal than a generic deck.",
+  refine: "For their strongest 2-3 wishes, suggest 8 concrete variants (for example a trip: sea, mountains or a city weekend; a light body: running, yoga or a gym habit). Each variant is its own card and keeps the sphere of the wish it refines.",
+  small: "Suggest 5 small joys for this week that echo their wishes: free or under $50.",
+  people: "Suggest 5 wishes that are done together with other people (friends, family, neighbours, a team) and echo their wishes."
 };
 
 /** «Карта желаний», rounds 2-5: Nova picks a few personal cards and says one line about the person's choices. */
@@ -49,7 +49,7 @@ Return JSON only: {"say":"one or two short sentences","cards":[{"title":"...","d
     const result = await generateAiJson<{ say: string; cards: DreamAiCard[] }>({
       systemPrompt: buildAiSystemPrompt({ locale, capability: "dreams.curate" }),
       userPrompt,
-      maxOutputTokens: 900,
+      maxOutputTokens: 1500,
       validate: (value) => {
         const reply = normalizeDreamAi(value);
         if (!reply) throw new Error("No usable cards.");

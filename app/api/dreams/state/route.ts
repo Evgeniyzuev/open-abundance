@@ -17,9 +17,10 @@ export async function GET(request: NextRequest) {
   if (error || !user) return NextResponse.json({ error: error ?? "Sign in." }, { status: 401, headers: NO_STORE_HEADERS });
 
   const logics = [FIRST_STEP_LOGIC, ...DREAM_ROUNDS.map((item) => item.logic)];
-  const [challengesResult, wishesResult] = await Promise.all([
+  const [challengesResult, wishesResult, coreResult] = await Promise.all([
     supabase.from("challenges").select("id,verification_logic").in("verification_logic", logics).eq("is_active", true),
-    supabase.from("wishes").select("id,title,category,target_amount,target_currency,difficulty_level,image_url,status").eq("owner_user_id", user.id).is("deleted_at", null).order("created_at", { ascending: true }).limit(120)
+    supabase.from("wishes").select("id,title,category,target_amount,target_currency,difficulty_level,image_url,status").eq("owner_user_id", user.id).is("deleted_at", null).order("created_at", { ascending: true }).limit(120),
+    supabase.from("core_accounts").select("level,balance").eq("user_id", user.id).maybeSingle()
   ]);
   if (challengesResult.error || wishesResult.error) return NextResponse.json({ error: "Could not load the wish map." }, { status: 500, headers: NO_STORE_HEADERS });
 
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     : { data: [], error: null };
   if (progress.error) return NextResponse.json({ error: "Could not load the wish map." }, { status: 500, headers: NO_STORE_HEADERS });
 
-  const state: DreamState = { doneAt: {}, completed: {}, challengeIds: {}, seen: [], obstacle: null, wishes: [] };
+  const state: DreamState = { doneAt: {}, completed: {}, challengeIds: {}, seen: [], obstacle: null, wishes: [], level: Number(coreResult.data?.level ?? 0), core: Number(coreResult.data?.balance ?? 0) };
   const seen = new Set<string>();
   for (const challenge of challenges) {
     const round = challenge.verification_logic === FIRST_STEP_LOGIC ? 1 : DREAM_ROUNDS.find((item) => item.logic === challenge.verification_logic)?.round;

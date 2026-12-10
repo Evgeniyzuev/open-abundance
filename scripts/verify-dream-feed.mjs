@@ -83,3 +83,19 @@ assert.equal(dreamRoundStatus({ ...state, completed: { 2: true } }, 2, now), "do
 const p = wishMapPoint("health", 20, 0, 320);
 assert.ok(p.x >= 0 && p.x <= 320 && p.y >= 0 && p.y <= 320);
 console.log("dream rounds ok");
+
+// Star unlocks and today's step.
+const { unlockedWishIds, newUnlocks, dreamStepFor, parseTodayStep, dreamUnlockPrompt } = rounds;
+const wishes = [{ id: "a", level: 0 }, { id: "b", level: 3 }, { id: "c", level: 11 }];
+assert.deepEqual(unlockedWishIds({ wishes, level: 5 }), ["b"], "free wishes are not 'unlocks'");
+const first = newUnlocks(["b"], null);
+assert.deepEqual(first.fresh, [], "first look only remembers");
+assert.deepEqual(newUnlocks(["b", "c"], first.store).fresh, ["c"]);
+assert.deepEqual(newUnlocks(["b"], "garbage").fresh, []);
+assert.equal(dreamStepFor("Лёгкое тело без жёстких диет", "ru"), "Записать, что ешь сегодня, без оценок");
+assert.equal(dreamStepFor("Свой вариант", "ru", { "свой вариант": "Шаг" }), "Шаг");
+assert.match(dreamStepFor("Что-то своё", "ru"), /10 минут/);
+assert.equal(parseTodayStep(JSON.stringify({ wishId: "a", title: "T", step: "S", day: "2026-12-10" })).done, false);
+assert.equal(parseTodayStep("x"), null);
+assert.match(dreamUnlockPrompt("Авто", 15000, 18, "ru"), /рассрочку/);
+console.log("dream map steps ok");

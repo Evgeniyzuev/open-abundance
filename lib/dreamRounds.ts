@@ -4,7 +4,7 @@
  * the wish map as it stands now. Cards never repeat: what was seen is kept on the quest on the server.
  * Pure and standalone so tests can import it.
  */
-import { dreamDeck, dreamLevel, dreamPriceLabel, type DreamCard, type DreamSeed } from "./dreamFeed.ts";
+import { DREAM_CARDS, dreamDeck, dreamLevel, dreamPriceLabel, type DreamCard, type DreamSeed } from "./dreamFeed.ts";
 
 type Text = { ru: string; en: string };
 export type DreamSphere = DreamSeed["sphere"];
@@ -88,6 +88,10 @@ export const PEOPLE_CARDS: DreamSeed[] = ([
   { key: "parentstech", sphere: "relations", emoji: "📱", price: 0, title: { ru: "Родители на связи легко", en: "Parents connected with ease" }, description: { ru: "Настроить им видеозвонки и полезные приложения", en: "Set up video calls and useful apps for them" }, step: { ru: "Договориться о часе вместе на выходных", en: "Agree on an hour together this weekend" } }
 ] satisfies MiniSeed[]).map(seed);
 
+function DREAM_CARDS_ALL(): DreamSeed[] {
+  return [...DREAM_CARDS, ...SMALL_CARDS, ...PEOPLE_CARDS];
+}
+
 /** What the server keeps about the series (GET /api/dreams/state). */
 export type DreamWishLite = { id: string; title: string; category: string | null; price: number | null; level: number; imageUrl: string | null };
 export type DreamState = {
@@ -99,10 +103,59 @@ export type DreamState = {
   seen: string[];
   obstacle: string | null;
   wishes: DreamWishLite[];
+  /** Core level and balance now (core_accounts). */
+  level: number;
+  core: number;
 };
 
 export function emptyDreamState(): DreamState {
-  return { doneAt: {}, completed: {}, challengeIds: {}, seen: [], obstacle: null, wishes: [] };
+  return { doneAt: {}, completed: {}, challengeIds: {}, seen: [], obstacle: null, wishes: [], level: 0, core: 0 };
+}
+
+export const DREAM_MAP_STORAGE = { unlocked: "oa.dreamMap.unlocked", steps: "oa.dreamMap.steps", today: "oa.dreamMap.todayStep" } as const;
+export const DREAM_STEP_EVENT = "oa:dream-step";
+
+/** Wishes the person's level has reached (priced ones only: free ones are open from the start). */
+export function unlockedWishIds(state: Pick<DreamState, "wishes" | "level">): string[] {
+  return state.wishes.filter((wish) => wish.level > 0 && wish.level <= state.level).map((wish) => wish.id);
+}
+
+/** New unlocks since the device last looked; the first look only remembers, so nobody gets a burst of old ones. */
+export function newUnlocks(current: string[], storedRaw: string | null): { fresh: string[]; store: string } {
+  let known: string[] | null = null;
+  try { const parsed = storedRaw ? JSON.parse(storedRaw) : null; known = Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : null; } catch { known = null; }
+  const fresh = known ? current.filter((id) => !known.includes(id)) : [];
+  return { fresh, store: JSON.stringify(Array.from(new Set([...(known ?? []), ...current])).slice(-200)) };
+}
+
+/** The small first step of a wish: remembered when it was liked, or the ready card's own step, or a gentle default. */
+export function dreamStepFor(title: string, locale: string, remembered: Record<string, string> = {}): string {
+  const key = title.trim().toLowerCase();
+  if (remembered[key]) return remembered[key];
+  const lang = locale === "ru" ? "ru" : "en";
+  for (const card of [...DREAM_CARDS_ALL()]) {
+    if (card.title.ru.toLowerCase() === key || card.title.en.toLowerCase() === key) return card.step[lang];
+  }
+  return lang === "ru" ? `10 минут: записать, с чего начнёшь «${title}»` : `10 minutes: write down how you'll start "${title}"`;
+}
+
+/** The ready Nova message when a wish opens; the person still presses Send. */
+export function dreamUnlockPrompt(title: string, price: number | null, level: number, locale: string): string {
+  if (locale === "ru") return `Моё желание «${title}»${price ? ` (примерно $${price})` : ""} открылось: мой уровень ${level}. Как мне его получить: можно ли взять его в рассрочку из дохода Core, что для этого нужно, и какие есть варианты дешевле или быстрее?`;
+  return `My wish "${title}"${price ? ` (about $${price})` : ""} just opened: my level is ${level}. How do I get it: can I take it in installments from Core income, what do I need for that, and are there cheaper or faster options?`;
+}
+
+/** What the person promised for today. */
+export type DreamTodayStep = { wishId: string; title: string; step: string; day: string; done: boolean };
+
+export function parseTodayStep(raw: string | null): DreamTodayStep | null {
+  try {
+    const value = raw ? (JSON.parse(raw) as Partial<DreamTodayStep>) : null;
+    if (!value || typeof value.title !== "string" || typeof value.step !== "string" || typeof value.day !== "string") return null;
+    return { wishId: String(value.wishId ?? ""), title: value.title.slice(0, 120), step: value.step.slice(0, 160), day: value.day, done: value.done === true };
+  } catch {
+    return null;
+  }
 }
 
 function localDay(value: string | Date): string {
@@ -219,6 +272,17 @@ const UI: Record<"ru" | "en", Record<string, string>> = {
     seriesDone: "Ты прошёл(а) все 5 раундов. Карта будет расти вместе с тобой.",
     myMap: "Моя карта желаний",
     finish: "Готово · {n}",
+    unlockTitle: "Желание открылось!",
+    unlockSay: "Ты дорос(ла) до уровня желания «{title}». Спроси Нову, как его получить: рассрочка из дохода Core или ближайшие шаги.",
+    unlockAsk: "Как получить «{title}»",
+    stepToday: "Сделаю сегодня",
+    stepLabel: "Шаг на сегодня",
+    stepTo: "к желанию «{title}»",
+    stepDone: "Сделал(а)!",
+    stepOther: "Другой шаг",
+    stepYay: "Шаг сделан. Как прошло?",
+    stepTell: "Рассказать Нове",
+    stepChosen: "Шаг на сегодня выбран: он ждёт тебя в Заданиях.",
     cardOf: "{i} из {n}"
   },
   en: {
@@ -238,6 +302,17 @@ const UI: Record<"ru" | "en", Record<string, string>> = {
     seriesDone: "You finished all 5 rounds. The map will grow with you.",
     myMap: "My wish map",
     finish: "Done · {n}",
+    unlockTitle: "A wish just opened!",
+    unlockSay: "You've reached the level of \u201c{title}\u201d. Ask Nova how to get it: an installment from Core income or the next steps.",
+    unlockAsk: "How to get \u201c{title}\u201d",
+    stepToday: "I'll do it today",
+    stepLabel: "Today's step",
+    stepTo: "towards \u201c{title}\u201d",
+    stepDone: "Done!",
+    stepOther: "Another step",
+    stepYay: "Step done. How did it go?",
+    stepTell: "Tell Nova",
+    stepChosen: "Today's step is set: it waits for you in Tasks.",
     cardOf: "{i} of {n}"
   }
 };

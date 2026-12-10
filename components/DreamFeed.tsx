@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import NovaPortrait from "@/components/NovaPortrait";
 import WishMap, { type WishMapStar } from "@/components/WishMap";
 import { DREAM_GOAL, DREAM_OBSTACLES, DREAM_STORAGE, dreamDeck, dreamLevelForCore, dreamLocalDay, dreamObstacleText, dreamRoutePrompt, dreamSphere, dreamUi, parseDreamRound, type DreamCard, type DreamRound } from "@/lib/dreamFeed";
-import { DREAM_ROUND_PROOF, dreamRoundDef, dreamRoundDeck, emptyDreamState, roundUi, sphereOfCategory, type DreamAiCard, type DreamSphere, type DreamState } from "@/lib/dreamRounds";
+import { DREAM_MAP_STORAGE, DREAM_ROUND_PROOF, DREAM_STEP_EVENT, dreamRoundDef, dreamRoundDeck, dreamStepFor, dreamUnlockPrompt, emptyDreamState, roundUi, type DreamTodayStep, sphereOfCategory, type DreamAiCard, type DreamSphere, type DreamState } from "@/lib/dreamRounds";
 import { lifeQuestMotives, LIFE_STORAGE } from "@/lib/lifeChoices";
 import { CHARACTER_STORAGE_KEY, characterView, parseCharacterChoice, portraitFor, type CharacterChoice } from "@/lib/novaCharacters";
 import { OPEN_AI_PROMPT_EVENT } from "@/lib/noteAiClient";
@@ -26,6 +26,8 @@ type Props = {
   /** Only the wish map, without swiping. */
   mapOnly?: boolean;
   challengeId?: string | null;
+  /** Wishes the level has just reached: the map opens with them glowing (lib/dreamRounds.ts newUnlocks). */
+  unlockIds?: string[];
   notifyChallengeId?: string | null;
   /** The first quest got its answer (lists reload); the overlay stays open for the reward screen. */
   onAnswered?: () => void;
@@ -38,7 +40,7 @@ type Props = {
  * «Ты хочешь X, но…» → wish board with levels → +$1 Core, the path ladder and the first task. Round 2 the
  * next day: 3 more from the person's spheres → board → Nova.
  */
-export default function DreamFeed({ locale, round = 1, mapOnly = false, challengeId = null, notifyChallengeId = null, onAnswered = () => undefined, onDone, onClose }: Props) {
+export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockIds = [], challengeId = null, notifyChallengeId = null, onAnswered = () => undefined, onDone, onClose }: Props) {
   const def = round > 1 ? dreamRoundDef(round) : null;
   const [deck, setDeck] = useState<DreamCard[]>(() => (round === 1 && !mapOnly ? dreamDeck(locale) : []));
   // Round 1 stops at 5 likes; rounds 2-5 go through the whole deck, as many likes as the person wants (Evgen 2026-12-10).
@@ -46,6 +48,8 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
   const [finished, setFinished] = useState(false);
   const [server, setServer] = useState<DreamState>(emptyDreamState);
   const [say, setSay] = useState("");
+  const [stepChosen, setStepChosen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [index, setIndex] = useState(-1); // -1 = the instruction card
   const [liked, setLiked] = useState<Liked[]>([]);
   const [drag, setDrag] = useState(0);
@@ -83,6 +87,7 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
       } catch { /* server data only */ }
       if (cancelled) return;
       setServer(state);
+      setLoaded(true);
       setObstacle(state.obstacle);
       if (mapOnly || !def) { setPhase("map"); return; }
       let ai: DreamAiCard[] = [];
@@ -140,6 +145,11 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
       const entry: Liked = { card, wishId: null };
       setLiked((current) => [...current, entry]);
       void saveWish(card).then((wishId) => { entry.wishId = wishId; });
+      try {
+        const steps = JSON.parse(window.localStorage.getItem(DREAM_MAP_STORAGE.steps) ?? "{}") as Record<string, string>;
+        steps[card.title.trim().toLowerCase()] = card.step;
+        window.localStorage.setItem(DREAM_MAP_STORAGE.steps, JSON.stringify(Object.fromEntries(Object.entries(steps).slice(-150))));
+      } catch { /* device only */ }
       trackProductEvent("dream_feed_like", { card: card.id });
     } else {
       trackProductEvent("dream_feed_skip", { card: card.id });
@@ -286,6 +296,22 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
     }
   }
 
+  function stepFor(star: WishMapStar): string {
+    let remembered: Record<string, string> = {};
+    try { remembered = JSON.parse(window.localStorage.getItem(DREAM_MAP_STORAGE.steps) ?? "{}") as Record<string, string>; } catch { /* none */ }
+    return dreamStepFor(star.title, locale, remembered);
+  }
+
+  /** «Сделаю сегодня»: the step becomes today's small task in Tasks (device only, no reward). */
+  function chooseStep(star: WishMapStar, step: string) {
+    const value: DreamTodayStep = { wishId: star.id, title: star.title, step, day: dreamLocalDay(new Date()), done: false };
+    try { window.localStorage.setItem(DREAM_MAP_STORAGE.today, JSON.stringify(value)); } catch { /* device only */ }
+    window.dispatchEvent(new CustomEvent(DREAM_STEP_EVENT));
+    playUiSound("action");
+    trackProductEvent("dream_step_chosen", { level: star.level });
+    setStepChosen(true);
+  }
+
   function talkToNova() {
     const item = liked.find((entry) => entry.card.id === mainId) ?? liked[0];
     onDone();
@@ -367,7 +393,8 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
         <h2 className="dream-finale-title dream-reward-title">{dreamUi("rewardTitle", locale)}</h2>
         <p className="dream-finale-say">{reward?.claimed ? dreamUi("rewardSay", locale) : `${dreamUi("rewardSay", locale)} ${dreamUi("rewardLater", locale)}`}</p>
         <h3 className="dream-map-title">{roundUi("map", locale)}</h3>
-        <WishMap stars={likedStars} userLevel={userLevel} locale={locale} />
+        <WishMap stars={likedStars} userLevel={userLevel} locale={locale} stepFor={stepFor} onStep={chooseStep} />
+        {stepChosen ? <p className="dream-map-say"><b>{roundUi("stepChosen", locale)}</b></p> : null}
         <p className="dream-map-say">{roundUi("mapSay", locale)}</p>
         <div className="dream-task">
           <small>{dreamUi("taskTitle", locale)}</small>
@@ -390,7 +417,8 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
   }
 
   if (phase === "map") {
-    const userLevel = dreamLevelForCore(reward?.core ?? 1);
+    const userLevel = reward?.core != null ? dreamLevelForCore(reward.core) : loaded ? server.level : dreamLevelForCore(1);
+    const unlocked = server.wishes.filter((wish) => unlockIds.includes(wish.id));
     const known = new Set(liked.map((item) => item.card.title.trim().toLowerCase()));
     const stars: WishMapStar[] = [
       ...server.wishes.filter((wish) => !known.has(wish.title.trim().toLowerCase())).map((wish) => ({ id: wish.id, title: wish.title, sphere: sphereOfCategory(wish.category), level: wish.level, price: wish.price })),
@@ -401,8 +429,17 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
       <div key={phase} className="dream-feed dream-finale" role="dialog" aria-modal="true">
         <button className="dream-close" type="button" aria-label={dreamUi("close", locale)} onClick={onDone}><X size={22} /></button>
         {reward?.claimed ? <><div className="dream-reward-burst" aria-hidden="true">✨</div><h2 className="dream-finale-title dream-reward-title">{roundUi("rewardRound", locale)}</h2></> : null}
+        {unlocked[0] ? (
+          <>
+            <div className="dream-reward-burst" aria-hidden="true">🌟</div>
+            <h2 className="dream-finale-title dream-reward-title">{roundUi("unlockTitle", locale)}</h2>
+            <p className="dream-finale-say">{roundUi("unlockSay", locale, { title: unlocked.map((wish) => wish.title).join("», «") })}</p>
+            <button className="dream-start" type="button" onClick={() => { onDone(); window.dispatchEvent(new CustomEvent(OPEN_AI_PROMPT_EVENT, { detail: { text: dreamUnlockPrompt(unlocked[0].title, unlocked[0].price, server.level, locale) } })); }}>{roundUi("unlockAsk", locale, { title: unlocked[0].title })}</button>
+          </>
+        ) : null}
         <h3 className="dream-map-title">{roundUi(mapOnly ? "myMap" : "map", locale)}</h3>
-        <WishMap stars={stars} userLevel={userLevel} locale={locale} />
+        <WishMap stars={stars} userLevel={userLevel} locale={locale} burst={unlockIds} stepFor={stepFor} onStep={chooseStep} />
+        {stepChosen ? <p className="dream-map-say"><b>{roundUi("stepChosen", locale)}</b></p> : null}
         <p className="dream-map-say">{roundUi("mapSay", locale)}</p>
         {!mapOnly ? <p className="dream-finale-say"><b>{nextDef ? roundUi("nextTomorrow", locale, { n: nextDef.round, title: nextDef.title[locale === "ru" ? "ru" : "en"] }) : roundUi("seriesDone", locale)}</b></p> : null}
         <div className="dream-final-actions">

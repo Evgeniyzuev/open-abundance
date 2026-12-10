@@ -36,7 +36,7 @@ import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
 import DreamFeed from "@/components/DreamFeed";
 import { DREAM_STORAGE, dreamFeedEnabled, dreamLocalDay, dreamRound2Due, parseDreamRound } from "@/lib/dreamFeed";
-import { OPEN_DREAM_ROUND_EVENT } from "@/lib/dreamRounds";
+import { DREAM_MAP_STORAGE, newUnlocks, OPEN_DREAM_ROUND_EVENT, unlockedWishIds, type DreamState } from "@/lib/dreamRounds";
 
 // One flat icon set (the app's own lucide icons) for every choice, spheres and reasons.
 const ICONS: Record<string, LucideIcon> = {
@@ -351,7 +351,30 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
   const [mode, setMode] = useState<"dreams" | "round" | "life">("life");
   const [notifyId, setNotifyId] = useState<string | null>(null);
   // «Карта желаний» rounds 2-5 (or only the map) opened from their quests.
-  const [round, setRound] = useState<{ round: number; challengeId: string | null; mapOnly: boolean }>({ round: 2, challengeId: null, mapOnly: false });
+  const [round, setRound] = useState<{ round: number; challengeId: string | null; mapOnly: boolean; unlock?: string[] }>({ round: 2, challengeId: null, mapOnly: false });
+
+  // «Звезда открывается»: once a visit, if the level has reached a wish on the map since last time, show it glowing.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      try { if (window.sessionStorage.getItem("oa.dreamMap.checked") === "1") return; window.sessionStorage.setItem("oa.dreamMap.checked", "1"); } catch { return; }
+      void fetchWithSupabaseAuth("/api/dreams/state", { cache: "no-store" }, { authRequired: true })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((state: DreamState | null) => {
+          if (cancelled || !state || !Array.isArray(state.wishes)) return;
+          const result = newUnlocks(unlockedWishIds(state), window.localStorage.getItem(DREAM_MAP_STORAGE.unlocked));
+          window.localStorage.setItem(DREAM_MAP_STORAGE.unlocked, result.store);
+          if (!result.fresh.length) return;
+          trackProductEvent("dream_wish_unlocked", { count: result.fresh.length, level: state.level });
+          setRound({ round: 2, challengeId: null, mapOnly: true, unlock: result.fresh });
+          setMode("round");
+          setOpen(true);
+        })
+        .catch(() => undefined);
+    }, 4000);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [userId]);
 
   useEffect(() => {
     // «Продолжить приключение» on the first quest: the dream feed where it is on, else the mini path.
@@ -451,6 +474,7 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
         locale={locale}
         round={round.round}
         mapOnly={round.mapOnly}
+        unlockIds={round.unlock ?? []}
         challengeId={round.challengeId}
         onAnswered={() => window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT))}
         onDone={done}

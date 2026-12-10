@@ -12,8 +12,8 @@ const RINGS = [5, 10, 15, 20];
  * «Карта желаний»: the person's wishes as stars. Sector = life sphere, distance from the centre = the level at
  * which Core income covers the wish. The centre is «ты» with the current level; new stars of this round glow.
  */
-export default function WishMap({ stars, userLevel, locale }: { stars: WishMapStar[]; userLevel: number; locale: string }) {
-  const [picked, setPicked] = useState<WishMapStar | null>(null);
+export default function WishMap({ stars, userLevel, locale, burst = [], stepFor, onStep }: { stars: WishMapStar[]; userLevel: number; locale: string; burst?: string[]; stepFor?: (star: WishMapStar) => string; onStep?: (star: WishMapStar, step: string) => void }) {
+  const [picked, setPicked] = useState<WishMapStar | null>(() => stars.find((star) => burst.includes(star.id)) ?? null);
   const ringRadius = (level: number) => (SIZE / 2) * (0.2 + 0.72 * Math.min(1, level / 20));
   const nearest = [...stars].filter((star) => star.level > userLevel).sort((a, b) => a.level - b.level)[0] ?? null;
   const shown = picked ?? nearest;
@@ -49,9 +49,11 @@ export default function WishMap({ stars, userLevel, locale }: { stars: WishMapSt
           const point = wishMapPoint(star.sphere, star.level, index, SIZE);
           const color = SPHERE_LOOK[star.sphere].color;
           const active = shown?.id === star.id;
+          const bursting = burst.includes(star.id);
           return (
-            <g key={star.id} className={star.fresh ? "wish-map-fresh" : undefined} onClick={() => setPicked(star)} style={{ cursor: "pointer" }}>
+            <g key={star.id} className={bursting ? "wish-map-burst" : star.fresh ? "wish-map-fresh" : undefined} onClick={() => setPicked(star)} style={{ cursor: "pointer" }}>
               <circle cx={point.x} cy={point.y} r={16} fill="transparent" />
+              {bursting ? <circle className="wish-map-ring" cx={point.x} cy={point.y} r={14} fill="none" stroke="#ffd27a" strokeWidth={2} /> : null}
               {star.fresh || active ? <circle cx={point.x} cy={point.y} r={active ? 11 : 9} fill={color} opacity={0.25} /> : null}
               <circle cx={point.x} cy={point.y} r={star.level <= userLevel ? 6 : 4.5} fill={star.level <= userLevel ? "#ffd27a" : color} stroke="#fff" strokeWidth={active ? 1.6 : 0.6} />
             </g>
@@ -64,6 +66,12 @@ export default function WishMap({ stars, userLevel, locale }: { stars: WishMapSt
         <p className="wish-map-note">
           <b>{SPHERE_LOOK[shown.sphere].emoji} {shown.title}</b>
           <span>{shown.level > 0 ? (locale === "ru" ? `уровень ${shown.level}` : `level ${shown.level}`) : locale === "ru" ? "открыто сразу" : "open now"}</span>
+          {stepFor && onStep ? (
+            <>
+              <em>{roundUi("stepLabel", locale)}: {stepFor(shown)}</em>
+              <button type="button" className="wish-map-step" onClick={() => onStep(shown, stepFor(shown))}>{roundUi("stepToday", locale)}</button>
+            </>
+          ) : null}
         </p>
       ) : null}
     </div>

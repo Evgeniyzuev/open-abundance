@@ -25,6 +25,7 @@ import { lifeChoicesEnabled, lifeUi } from "@/lib/lifeChoices";
 import { AbundanceQuiz, AppInstalledQuest, ChooseWishQuest, ContinueQuestion, CorePowerQuest, FirstStepQuest, NovaBubble, PathMap, PathTree, QuestLeaders, novaLine, type PathMapItem } from "@/components/QuestScenes";
 import { ABUNDANCE_QUIZ_LOGIC } from "@/lib/abundanceQuiz";
 import DreamRoundQuest from "@/components/DreamRoundQuest";
+import DreamStepCard from "@/components/DreamStepCard";
 import { dreamRoundFromLogic } from "@/lib/dreamRounds";
 import { TOPUP_BONUS_LOGIC, TOPUP_BONUS_MAX_USD, TOPUP_BONUS_PERCENT } from "@/lib/stayStreak";
 import { APP_INSTALLED_LOGIC, FIRST_STEP_LOGIC, parseMotives, type QuestPlacement } from "@/lib/questPath";
@@ -822,6 +823,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
           {status === "loading" && !hasChallenges ? <ChallengeState title={t("app.common.loading")} description={t("challenges.loading.description")} /> : null}
           {status === "offline" && !hasChallenges ? <ChallengeState title={t("app.common.offline")} description={t("challenges.offline.description")} /> : null}
 
+          <DreamStepCard locale={locale} />
           {activeQuest ? (
             <section className="quest-log" aria-label={t("quests.active.label")}>
               <header className="quest-log-head">

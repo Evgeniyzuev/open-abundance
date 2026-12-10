@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import NovaPortrait from "@/components/NovaPortrait";
 import WishMap, { type WishMapStar } from "@/components/WishMap";
-import { DREAM_GOAL, DREAM_OBSTACLES, DREAM_STORAGE, dreamDeck, dreamLevelForCore, dreamLocalDay, dreamObstacleText, dreamRoutePrompt, dreamSphere, dreamUi, type DreamCard, type DreamRound } from "@/lib/dreamFeed";
+import { DREAM_GOAL, DREAM_OBSTACLES, DREAM_STORAGE, dreamDeck, dreamLevelForCore, dreamLocalDay, dreamObstacleText, dreamRoutePrompt, dreamSphere, dreamUi, parseDreamRound, type DreamCard, type DreamRound } from "@/lib/dreamFeed";
 import { DREAM_ROUND_PROOF, dreamRoundDef, dreamRoundDeck, emptyDreamState, roundUi, sphereOfCategory, type DreamAiCard, type DreamSphere, type DreamState } from "@/lib/dreamRounds";
 import { lifeQuestMotives, LIFE_STORAGE } from "@/lib/lifeChoices";
 import { CHARACTER_STORAGE_KEY, characterView, parseCharacterChoice, portraitFor, type CharacterChoice } from "@/lib/novaCharacters";
@@ -74,6 +74,11 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, challeng
         const response = await fetchWithSupabaseAuth("/api/dreams/state", { cache: "no-store" }, { authRequired: true });
         if (response.ok) state = { ...state, ...((await response.json()) as DreamState) };
       } catch { /* an empty map */ }
+      // Round 1 finished before the server kept its cards: take what this device remembers.
+      try {
+        const local = parseDreamRound(window.localStorage.getItem(DREAM_STORAGE.round1));
+        if (local) state = { ...state, seen: Array.from(new Set([...state.seen, ...local.seen])), obstacle: state.obstacle ?? local.obstacle };
+      } catch { /* server data only */ }
       if (cancelled) return;
       setServer(state);
       setObstacle(state.obstacle);

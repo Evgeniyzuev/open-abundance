@@ -176,7 +176,9 @@ export function buildQuestPath(quests: QuestRecord[], motive: QuestMotive | Ques
   }
 
   const pathNextShown = Boolean(nextPath);
-  const ranked = [...sideCandidates].sort((left, right) => scoreFor(right) - scoreFor(left) || left.sort_order - right.sort_order || left.difficulty_level - right.difficulty_level);
+  // «Карта желаний» rounds (one a day) go first: the next open round is the daily return hook (QA 2026-12-10).
+  const dreamFirst = (quest: QuestRecord) => (String(quest.verification_logic ?? "").startsWith("dream_round_") ? 0 : 1);
+  const ranked = [...sideCandidates].sort((left, right) => dreamFirst(left) - dreamFirst(right) || scoreFor(right) - scoreFor(left) || left.sort_order - right.sort_order || left.difficulty_level - right.difficulty_level);
   const availableLimit = pathNextShown ? AVAILABLE_LIMIT : AVAILABLE_LIMIT + 1;
   ranked.forEach((quest, index) => {
     placements[quest.id] = index < availableLimit ? "available" : "more";

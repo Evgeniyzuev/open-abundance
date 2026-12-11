@@ -114,7 +114,7 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: quality.tier !== "low", alpha: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     } catch {
       setNoGl(true);
       return;
@@ -137,49 +137,107 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
     controls.autoRotateSpeed = 0.6;
 
     const sprite = glowTexture();
-    const coreColor = new THREE.Color(look.color);
-    const hotColor = new THREE.Color(look.hot);
+    const coolColor = new THREE.Color(look.color);
+    const warmColor = new THREE.Color(look.warm);
 
-    // The Core: a noisy, breathing sphere with a fresnel rim.
-    const uniforms = { uTime: { value: 0 }, uPulse: { value: 0 }, uTurb: { value: look.turbulence }, uColor: { value: coreColor }, uHot: { value: hotColor } };
+    // The Core: a glass sphere with a swirling two-colour nebula and a bright heart, ray-marched in the shader.
+    const uniforms = {
+      uTime: { value: 0 },
+      uPulse: { value: 0 },
+      uEnergy: { value: look.energy },
+      uDensity: { value: look.density },
+      uCool: { value: coolColor },
+      uWarm: { value: warmColor },
+      uCam: { value: new THREE.Vector3() }
+    };
     const coreMaterial = new THREE.ShaderMaterial({
       uniforms,
-      vertexShader: `${NOISE}
-        uniform float uTime; uniform float uPulse; uniform float uTurb;
-        varying vec3 vNormal; varying vec3 vView; varying float vNoise;
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec3 vPos; varying vec3 vWNormal; varying vec3 vWView;
         void main(){
-          float n = snoise(normal * 1.6 + vec3(uTime * 0.35));
-          float n2 = snoise(normal * 4.0 - vec3(uTime * 0.6)) * 0.35;
-          vNoise = n + n2;
-          vec3 p = position + normal * (vNoise * 0.08 * uTurb + uPulse * 0.18);
-          vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          vNormal = normalize(normalMatrix * normal);
-          vView = normalize(-mv.xyz);
-          gl_Position = projectionMatrix * mv;
+          vPos = position;
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vWNormal = normalize(mat3(modelMatrix) * normal);
+          vWView = cameraPosition - w.xyz;
+          gl_Position = projectionMatrix * viewMatrix * w;
         }`,
-      fragmentShader: `
-        uniform vec3 uColor; uniform vec3 uHot; uniform float uPulse;
-        varying vec3 vNormal; varying vec3 vView; varying float vNoise;
+      fragmentShader: `${NOISE}
+        #define STEPS ${quality.steps}
+        uniform float uTime; uniform float uPulse; uniform float uEnergy; uniform float uDensity;
+        uniform vec3 uCool; uniform vec3 uWarm; uniform vec3 uCam;
+        varying vec3 vPos; varying vec3 vWNormal; varying vec3 vWView;
+        mat2 rot(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
         void main(){
-          float fres = pow(1.0 - max(dot(vNormal, vView), 0.0), 2.2);
-          vec3 base = mix(uColor, uHot, smoothstep(-0.4, 0.9, vNoise));
-          vec3 col = base * (0.75 + 0.5 * smoothstep(0.2, 1.0, vNoise)) + uHot * fres * 0.9 + vec3(uPulse * 0.45);
-          col = col / (1.0 + col * 0.35);
-          gl_FragColor = vec4(col * 1.25, 1.0);
+          vec3 ro = vPos;
+          vec3 rd = normalize(vPos - uCam);
+          float stepLen = max(0.0, -2.0 * dot(ro, rd)) / float(STEPS);
+          vec3 col = vec3(0.0);
+          for (int i = 0; i < STEPS; i++) {
+            vec3 p = ro + rd * (float(i) + 0.5) * stepLen;
+            float r = length(p);
+            vec3 q = p;
+            q.xz = rot(uTime * 0.22 + r * 2.8) * q.xz;
+            float n = snoise(q * 1.9 + vec3(0.0, uTime * 0.12, 0.0));
+            float fil = pow(1.0 - abs(n), 7.0);
+            float n2 = snoise(q * 4.4 - vec3(uTime * 0.18));
+            fil += pow(1.0 - abs(n2), 14.0) * 0.6;
+            float side = smoothstep(-0.35, 0.35, q.x * 0.9 + q.y * 0.45 + n * 0.25);
+            vec3 c = mix(uCool, uWarm, side);
+            float shell = smoothstep(1.0, 0.5, r);
+            col += c * fil * shell * uDensity * stepLen * 1.7;
+            col += mix(uWarm, vec3(1.0), 0.65) * exp(-r * r * 48.0) * stepLen * 2.4 * (uEnergy + uPulse * 1.5);
+          }
+          col *= uEnergy + uPulse * 0.7;
+          vec3 N = normalize(vWNormal);
+          vec3 V = normalize(vWView);
+          float ndv = max(dot(N, V), 0.0);
+          float fres = pow(1.0 - ndv, 3.0);
+          col += mix(uCool, vec3(1.0), 0.55) * fres * 0.85;
+          vec3 L = normalize(vec3(-0.55, 0.75, 0.6));
+          float spec = pow(max(dot(reflect(-L, N), V), 0.0), 90.0);
+          col += vec3(spec * 0.95) + mix(uCool, vec3(1.0), 0.7) * pow(max(dot(reflect(-L, N), V), 0.0), 14.0) * 0.22;
+          float caustic = smoothstep(0.08, 0.0, abs(ndv - 0.2)) * 0.1;
+          col += uWarm * caustic;
+          col += mix(uCool, uWarm, 0.5) * 0.03;
+          gl_FragColor = vec4(col, 1.0);
         }`
     });
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1, quality.detail), coreMaterial);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), coreMaterial);
     core.scale.setScalar(look.size);
     scene.add(core);
 
-    // Corona: additive glow sprites around the Core.
-    const glows: THREE.Sprite[] = [];
-    for (const [scale, opacity] of [[3.0, 0.45], [5.0, 0.16]] as const) {
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: hotColor, transparent: true, opacity: opacity * look.glow, blending: THREE.AdditiveBlending, depthWrite: false }));
-      glow.scale.setScalar(scale * look.size);
-      glows.push(glow);
-      scene.add(glow);
+    // Light: a small bright heart and a soft cool halo behind the glass.
+    const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: warmColor.clone().lerp(new THREE.Color("#ffffff"), 0.6), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+    scene.add(heart);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: coolColor, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }));
+    scene.add(halo);
+
+    // Orbits: thin precise rings with a light node running on each; more orbits with the level.
+    const orbitGroup = new THREE.Group();
+    const nodes: Array<{ sprite: THREE.Sprite; radius: number; speed: number; phase: number; holder: THREE.Object3D }> = [];
+    const tilts: Array<[number, number]> = [[1.25, 0.25], [-0.85, 0.9], [0.35, -1.15]];
+    for (let index = 0; index < look.rings; index += 1) {
+      const radius = 1.38 + index * 0.24;
+      const points: THREE.Vector3[] = [];
+      for (let step = 0; step <= 256; step += 1) {
+        const angle = (step / 256) * Math.PI * 2;
+        points.push(new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius));
+      }
+      const holder = new THREE.Object3D();
+      holder.rotation.set(tilts[index][0], tilts[index][1], 0);
+      const color = index % 2 ? warmColor : coolColor;
+      holder.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })));
+      const node = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color: color.clone().lerp(new THREE.Color("#ffffff"), 0.5), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+      node.scale.setScalar(0.16);
+      holder.add(node);
+      nodes.push({ sprite: node, radius, speed: 0.5 - index * 0.12, phase: index * 2.1, holder });
+      orbitGroup.add(holder);
     }
+    orbitGroup.scale.setScalar(look.size);
+    scene.add(orbitGroup);
 
     // Energy: particles that leave the surface at the pace of the real income.
     const max = quality.particles;
@@ -188,7 +246,7 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
     const ages = new Float32Array(max).fill(99);
     const energyGeometry = new THREE.BufferGeometry();
     energyGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const energy = new THREE.Points(energyGeometry, new THREE.PointsMaterial({ map: sprite, color: hotColor, size: 0.16, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const energy = new THREE.Points(energyGeometry, new THREE.PointsMaterial({ map: sprite, color: warmColor, size: 0.07, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
     energy.frustumCulled = false; // positions move every frame, the first bounding sphere would hide them
     scene.add(energy);
     let cursor = 0;
@@ -203,21 +261,7 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
       }
     };
 
-    // A slow dust disc and far stars for depth.
-    const dustCount = quality.dust;
-    const dustPositions = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i += 1) {
-      const radius = 1.8 + Math.random() * 2.6;
-      const angle = Math.random() * Math.PI * 2;
-      dustPositions.set([Math.cos(angle) * radius, (Math.random() - 0.5) * 0.18, Math.sin(angle) * radius], i * 3);
-    }
-    const dustGeometry = new THREE.BufferGeometry();
-    dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
-    const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({ map: sprite, color: new THREE.Color("#b9a6ff"), size: 0.05, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
-    dust.rotation.x = 0.35;
-    dust.scale.setScalar(look.size);
-    scene.add(dust);
-
+    // Far stars for depth.
     const starPositions = new Float32Array(quality.stars * 3);
     for (let i = 0; i < quality.stars; i += 1) {
       const direction = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(40 + Math.random() * 40);
@@ -225,11 +269,11 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
     }
     const starGeometry = new THREE.BufferGeometry();
     starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.8, depthWrite: false }));
+    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.55, depthWrite: false }));
     scene.add(stars);
 
     // Shock ring for the tap.
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96), new THREE.MeshBasicMaterial({ color: hotColor, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96), new THREE.MeshBasicMaterial({ color: coolColor.clone().lerp(new THREE.Color("#ffffff"), 0.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
     scene.add(ring);
     let ringAge = 99;
 
@@ -289,12 +333,18 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
       last = time;
       uniforms.uTime.value += dt * (reduced ? 0.4 : 1);
       uniforms.uPulse.value = Math.max(0, uniforms.uPulse.value - dt * 1.8);
-      const breathe = 1 + Math.sin(uniforms.uTime.value * 1.3) * 0.015 + uniforms.uPulse.value * 0.08;
+      const breathe = 1 + Math.sin(uniforms.uTime.value * 1.3) * 0.01 + uniforms.uPulse.value * 0.05;
       core.scale.setScalar(look.size * breathe);
-      core.rotation.y += dt * 0.15;
-      glows.forEach((glow, index) => glow.scale.setScalar((index ? 5.0 : 3.0) * look.size * (breathe + uniforms.uPulse.value * 0.15)));
-      dust.rotation.y += dt * 0.08;
-
+      core.updateMatrixWorld();
+      uniforms.uCam.value.copy(camera.position);
+      core.worldToLocal(uniforms.uCam.value);
+      heart.scale.setScalar(look.size * (0.5 + Math.sin(uniforms.uTime.value * 2.1) * 0.03 + uniforms.uPulse.value * 0.8));
+      halo.scale.setScalar(look.size * (3.4 + uniforms.uPulse.value * 0.6));
+      orbitGroup.rotation.y += dt * 0.12;
+      nodes.forEach((node) => {
+        const angle = uniforms.uTime.value * node.speed + node.phase;
+        node.sprite.position.set(Math.cos(angle) * node.radius, 0, Math.sin(angle) * node.radius);
+      });
       carry += rate * dt;
       const count = Math.floor(carry);
       if (count > 0) { emit(count, 0.7 + Math.random() * 0.5); carry -= count; }

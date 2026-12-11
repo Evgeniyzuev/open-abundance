@@ -1,10 +1,11 @@
 "use client";
 
 import PathHomeSky from "@/components/PathHomeSky";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Backpack, BookOpen, Flame, Heart, KeyRound, Lock, NotebookPen, Sparkles, Star as StarIcon, Trophy, UserRound } from "lucide-react";
+import { ArrowRight, Backpack, BookOpen, Flame, Heart, KeyRound, Lock, Mountain, NotebookPen, Sparkles, Star as StarIcon, Trophy, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
 import FocusToday from "@/components/FocusToday";
@@ -19,8 +20,12 @@ import { FIND_OPENED_KEY, findState, pickFind } from "@/lib/dailyFind";
 import { buildTrail, nextTrailStep, nextWalletStep, pathUi, type TrailNode } from "@/lib/pathTrail";
 import { buildStarMap, type MapItem, type Star, type StarMap } from "@/lib/starMap";
 import { trackProductEvent } from "@/lib/productAnalytics";
+import { trailSteps, trailUi } from "@/lib/trailScene";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { calculateWishJourney, PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, type PrimaryWishSummary } from "@/lib/wishJourney";
+
+// «Тропа роста» in 3D (docs/IMMERSIVE_SCENES_PLAN.md): a separate variant opened from the map; three.js loads only then.
+const TrailScene3D = dynamic(() => import("@/components/TrailScene3D"), { ssr: false });
 
 type PathChallenge = JourneyChallenge & { path_order?: number | null; core_reward_amount?: number | null; wallet_reward_amount?: number | null; image_url?: string | null };
 type CallsPayload = {
@@ -81,6 +86,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const [mapData, setMapData] = useState<MapPayload | null>(null);
   const [selected, setSelected] = useState<Star | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
+  const [trailOpen, setTrailOpen] = useState(false);
   const router = useRouter();
   const { state: chest } = useChestState(refreshNonce);
   // «Звезда дня»: today's find, opened after any task done today.
@@ -195,6 +201,12 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, calls, chest?.openable, core?.level, cachedLevel, locale]);
+
+  const trail = useMemo(() => {
+    if (!rows) return [];
+    const title = (row: PathChallenge) => row.title?.[locale] ?? row.title?.en ?? "";
+    return trailSteps(rows.map((row) => ({ id: row.id, title: title(row), status: row.user_challenge_status ?? null, pathOrder: row.path_order ?? null, reward: row.core_reward_amount ?? null, wallet: Number(row.wallet_reward_amount ?? 0) || null })));
+  }, [rows, locale]);
 
   const walletAhead = useMemo(() => {
     if (!rows) return null;
@@ -316,6 +328,11 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
           onSelect={(star) => { trackProductEvent("path_star_tapped", { kind: star.kind }); setSelected(star); }}
         />}
         <p className="path-map-hint">{ui("mapHint")}</p>
+        {trail.length > 1 ? (
+          <button className="path-trail-open" type="button" onClick={() => { trackProductEvent("trail_scene_entry", {}); setTrailOpen(true); }}>
+            <Mountain size={16} aria-hidden="true" />{trailUi("open3d", locale)}
+          </button>
+        ) : null}
       </div>
 
       <div className="path-next">
@@ -333,6 +350,18 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <span><Backpack size={18} aria-hidden="true" />{ui("backpack")}</span>
         <span>Core · {money.format(core?.balance ?? 0)}</span>
       </button>
+
+      {trailOpen ? (
+        <TrailScene3D
+          steps={trail}
+          level={core?.level ?? cachedLevel ?? 0}
+          look={life?.look ?? "man"}
+          userId={userId}
+          locale={locale}
+          onOpenChallenge={onOpenChallenge}
+          onClose={() => setTrailOpen(false)}
+        />
+      ) : null}
 
       {selected ? (
         <Sheet backCloses title={ui(starKind(selected))} closeLabel="×" onClose={() => setSelected(null)}>

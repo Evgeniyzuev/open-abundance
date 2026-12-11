@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Calculator } from "lucide-react";
 import CoreCtaButton from "@/components/CoreCtaButton";
 import CoreIncomeTicker from "@/components/CoreIncomeTicker";
+import dynamic from "next/dynamic";
 import CoreGrowthPopup, { type CoreSnapshot } from "@/components/CoreGrowthPopup";
 import CorePlayRow from "@/components/CorePlayRow";
 import CoreSheet from "@/components/CoreSheet";
@@ -30,6 +31,9 @@ import InstallmentLine from "@/components/wallet/InstallmentLine";
 import { loadCoreHistory, formatHistoryDay, coreHistoryLabel, coreHistoryDetail, historyBalanceText, historyDetail, loadWalletHistory, loadMarketplaceData, loadMarketplaceDeals, loadMarketplaceListing, updateMarketplaceListing, createMarketplaceDeal, marketplaceDealAction, createMarketplaceListing, cancelMarketplaceListing, getAccessToken, formatPercent, formatPercentCompact, formatDate, formatDay, shortId, formatFixedUsd, formatCryptoDepositDetails, formatCryptoWithdrawalDetails, parseNumber, isValidPercentString, formatInputNumber, formatDuration, formatTargetSummary, targetCalculationDays } from "@/components/wallet/walletHelpers";
 import { MarketplaceListingDetailModal, MarketplaceEditModal, SellItemModal, TonWithdrawalModal, TonDepositModal, WalletTransferModal, TopupCoreModal, FinanceState } from "@/components/wallet/WalletModals";
 import { EconomyMetricsPanel, HistoryPanel, ReinvestPanel, CoreCalculatorPanel, BalancePanel, CoreLevelProgress, MarketplacePanel } from "@/components/wallet/WalletPanels";
+
+// «Ядро в 3D»: three.js loads only when the person opens the scene.
+const CoreScene3D = dynamic(() => import("@/components/CoreScene3D"), { ssr: false });
 
 export type { WalletCalculatorRequest } from "@/components/wallet/walletTypes";
 
@@ -70,6 +74,7 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
   const [targetDailyIncome, setTargetDailyIncome] = useState("10");
   const [targetCalculationTouched, setTargetCalculationTouched] = useState(false);
   const [topupOpen, setTopupOpen] = useState(false);
+  const [coreSceneOpen, setCoreSceneOpen] = useState(false);
   const [coreSheet, setCoreSheet] = useState<{ open: boolean; view: "menu" | "story" }>({ open: false, view: "menu" });
   const closeCoreSheet = useCallback(() => setCoreSheet((current) => ({ ...current, open: false })), []);
   const [depositMethodOpen, setDepositMethodOpen] = useState(false);
@@ -874,8 +879,10 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
               locale={locale}
               t={t}
               onOpen={() => setCoreSheet({ open: true, view: "menu" })}
+              onOpen3d={() => setCoreSceneOpen(true)}
             />
           ) : null}
+          {user && core && coreSceneOpen ? <CoreScene3D balance={core.balance} level={core.level} reinvestPercent={core.reinvest_percent} locale={locale} onClose={() => setCoreSceneOpen(false)} /> : null}
           {user && core ? <CoreIncomeTicker balance={core.balance} reinvestPercent={core.reinvest_percent} locale={locale} t={t} /> : null}
           {user && core ? (
             <div className="core-cta-wrap">

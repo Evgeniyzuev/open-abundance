@@ -498,12 +498,15 @@ export function CoreLevelProgress({
   core,
   locale,
   t,
-  onOpen
+  onOpen,
+  onOpen3d
 }: {
   core: CoreAccount;
   locale: AppLocale;
   t: TFunction;
   onOpen: () => void;
+  /** «Ядро в 3D»: a tap on the reactor itself opens the scene; the rest of the panel opens the sheet. */
+  onOpen3d?: () => void;
 }) {
   const threshold = Number.isFinite(core.next_level_threshold ?? NaN) && (core.next_level_threshold ?? 0) > 0 ? core.next_level_threshold ?? null : null;
   const progress = threshold ? clamp((core.balance / threshold) * 100, 0, 100) : 100;
@@ -514,7 +517,9 @@ export function CoreLevelProgress({
   return (
     <section className={`core-level-panel is-interactive${chargeClass}`} aria-label={t("wallet.coreProgress.aria")}>
       <button className="core-level-open" type="button" aria-label={t("core.sheet.open")} onClick={onOpen} />
-      <div className="core-reactor" aria-hidden="true">
+      <div className="core-reactor" aria-hidden={onOpen3d ? undefined : true}>
+        {onOpen3d ? <button className="core-reactor-3d" type="button" aria-label={locale === "ru" ? "Ядро в 3D" : "Core in 3D"} onClick={onOpen3d} /> : null}
+        {onOpen3d ? <span className="core-reactor-3d-badge">3D</span> : null}
         <span className="core-reactor-halo" />
         <span className="core-reactor-orb">
           <span className="core-reactor-energy" />

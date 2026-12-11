@@ -945,3 +945,22 @@
 .dream-step-card b { font-size: 1.05rem; }
 .dream-step-card p { margin: 0; opacity: 0.8; }
 .dream-step-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* «Ядро в 3D»: full-screen scene opened from the Core reactor. */
+.core-scene { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(circle at 50% 45%, #2a1846, #07050d 70%); color: #fff; touch-action: none; }
+.core-scene-canvas { position: absolute; inset: 0; }
+.core-scene-canvas canvas { display: block; width: 100%; height: 100%; }
+.core-scene-top { position: absolute; top: max(12px, var(--safe-top, 0px)); left: 16px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+.core-scene-top small { display: block; font-weight: 800; opacity: 0.75; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.core-scene-top strong { font-size: 1.8rem; font-weight: 900; }
+.core-scene-close { pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,0.14); color: #fff; }
+.core-scene-bottom { position: absolute; left: 16px; right: 16px; bottom: max(18px, var(--safe-bottom, 0px)); display: grid; gap: 10px; justify-items: center; text-align: center; pointer-events: none; }
+.core-scene-ticker { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.core-scene-ticker b { font-size: 1.35rem; color: #ffd27a; }
+.core-scene-ticker span { font-size: 0.85rem; opacity: 0.8; }
+.core-scene-ticker i { font-style: normal; font-size: 0.8rem; opacity: 0.65; }
+.core-scene-hint { margin: 0; font-size: 0.85rem; opacity: 0.6; }
+.core-scene-tap { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 18px; background: rgba(255,255,255,0.1); backdrop-filter: blur(8px); }
+.core-scene-tap button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #ffd27a; color: #2a1a3a; font: inherit; font-weight: 900; }
+.core-scene-nogl { position: absolute; top: 45%; left: 24px; right: 24px; text-align: center; opacity: 0.85; }
+.core-reactor-3d { position: absolute; z-index: 3; inset: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.core-reactor-3d-badge { position: absolute; z-index: 3; right: -2px; bottom: 0; padding: 1px 5px; border-radius: 999px; background: #ffd27a; color: #2a1a3a; font-size: 0.6rem; font-weight: 900; pointer-events: none; }

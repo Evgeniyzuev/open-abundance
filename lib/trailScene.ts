@@ -1,44 +1,46 @@
 /**
- * «Тропа роста» (components/TrailScene3D.tsx, docs/IMMERSIVE_SCENES_PLAN.md scene 1): the quest path as terraces of a
- * floating mountain. Every three steps are one terrace with its glowing stones; you walk freely on a terrace, and a
- * platform at its end lifts you to the next one once the terrace's steps are really done. Pure layout, walking and
- * routing, so scripts/verify-trail-scene.mjs runs it directly.
+ * «Тропа роста» (components/TrailScene3D.tsx, docs/IMMERSIVE_SCENES_PLAN.md scene 1): the ladder of Core levels as the
+ * terraces of a floating mountain. A terrace is one Core level and carries the stones of its quests; you walk freely on
+ * a terrace, and a platform at its end lifts you to the next level once the Core has grown to that level's size. Pure
+ * layout, walking and routing, so scripts/verify-trail-scene.mjs runs it directly. Which quest stands on which terrace
+ * is lib/trailLadder.ts.
  */
 
 import { coreForLevel } from "./wishPrice.ts";
 
-export type TrailStepState = "done" | "current" | "ahead";
-export type TrailStep = { id: string; title: string; reward: number | null; wallet: number | null; state: TrailStepState };
-export type TrailQuestInput = { id: string; title: string; status: string | null; pathOrder: number | null; reward: number | null; wallet?: number | null };
-
-const isDone = (status: string | null) => String(status ?? "").toLowerCase() === "completed";
-
-/** Every path quest in order: done ones, then the first open one as «now», the rest ahead. */
-export function trailSteps(quests: TrailQuestInput[]): TrailStep[] {
-  const path = quests.filter((quest) => quest.pathOrder !== null).sort((a, b) => (a.pathOrder ?? 0) - (b.pathOrder ?? 0));
-  let currentGiven = false;
-  return path.map((quest) => {
-    let state: TrailStepState = "ahead";
-    if (isDone(quest.status)) state = "done";
-    else if (!currentGiven) { state = "current"; currentGiven = true; }
-    return { id: quest.id, title: quest.title, reward: quest.reward, wallet: quest.wallet ?? null, state };
-  });
-}
-
-/** Index of the step the hero belongs to: the current step, or the last one when the whole path is done. */
-export function trailHeroIndex(steps: TrailStep[]): number {
-  const current = steps.findIndex((step) => step.state === "current");
-  return current >= 0 ? current : steps.length - 1;
-}
-
-/**
- * Where the hero starts when the scene opens: on the stone it saw last time, so new steps done since then are walked
- * over in front of the person. First visit: right where it should be.
- */
-export function trailHeroStart(seenIndex: number | null, heroIndex: number): number {
-  if (seenIndex === null || !Number.isFinite(seenIndex)) return heroIndex;
-  return Math.max(0, Math.min(heroIndex, Math.floor(seenIndex)));
-}
+/** done: lit; current: the quest the person is on now; open: can be taken or is already taken; ahead: locked for now. */
+export type TrailStepState = "done" | "current" | "open" | "ahead";
+/** path: a numbered step of the guided path; side: any other task. */
+export type TrailStepKind = "path" | "side";
+/** Why a stone is locked: the Core level, an earlier path step, a number of finished tasks, or something else. */
+export type TrailLock = "level" | "step" | "tasks" | "other";
+export type TrailStep = {
+  id: string;
+  title: string;
+  reward: number | null;
+  wallet: number | null;
+  state: TrailStepState;
+  kind: TrailStepKind;
+  /** The terrace the stone stands on. */
+  tier: number;
+  /** 1-based number on the guided path (path stones only). */
+  pathNo: number | null;
+  /** The Core level the task belongs to. */
+  level: number;
+  /** Already taken. */
+  taken: boolean;
+  /** Not taken yet and the server lets the person take it now. */
+  canTake: boolean;
+  lock: TrailLock | null;
+  /** A level lock: the level that opens the task. */
+  needLevel: number | null;
+  /** A step lock: the path step to start first. */
+  needStep: number | null;
+  /** A tasks lock: how many more finished tasks open it. */
+  needTasks: number | null;
+};
+/** What the layout needs to know about a stone: the terrace and the row it goes to. */
+export type StepSlot = Pick<TrailStep, "tier" | "kind">;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Noise and randomness (seeded, so the world is the same every time it opens)
@@ -96,7 +98,8 @@ export function fbm(x: number, y: number, z: number, octaves = 4): number {
 // ---------------------------------------------------------------------------------------------------------------------
 // Terraces
 
-export const STONES_PER_TIER = 3;
+/** Terraces with stones in one chapter of the mountain; the summit with the gate stands on top of them. */
+export const TIER_COUNT = 4;
 /** Height between two terraces. */
 export const RISE = 2.5;
 /** Depth of the walkable strip of a terrace in front of the next one. */
@@ -116,10 +119,13 @@ export type Circle = Spot & { r: number };
 export type Tier = { index: number; summit: boolean; cx: number; cz: number; a: number; b: number; y: number; front: number };
 export type TierLayout = {
   tier: Tier;
-  /** Which way the stones run along the terrace: the path snakes up the mountain. */
+  /** Which way the road of path stones runs along the terrace: it snakes up the mountain. */
   dir: 1 | -1;
+  /** Indices of the steps standing here: the road (path) stones first, then the side stones. */
   steps: number[];
   stones: Spot[];
+  /** How many of `stones` are on the road. */
+  road: number;
   padUp: Spot | null;
   padDown: Spot | null;
   /** Where you land coming up from the terrace below (on terrace 0: where you start). */
@@ -141,16 +147,12 @@ export type TrailLayout = {
   gateStand: Spot;
 };
 
-export function trailTierCount(stepCount: number): number {
-  return Math.max(1, Math.ceil(stepCount / STONES_PER_TIER));
-}
-
-const tierWidth = (index: number) => Math.max(6.8, 11.4 - index * 1.5);
+const tierWidth = (index: number) => Math.max(7.8, 12 - index * 1.2);
 
 function makeTier(index: number, count: number): Tier {
   const summit = index >= count;
   const front = 4.5 - index * STRIP;
-  const a = summit ? Math.max(4.4, tierWidth(count - 1) - 1.4) : tierWidth(index);
+  const a = summit ? Math.max(4.4, tierWidth(count - 1) - 1.6) : tierWidth(index);
   const b = summit ? 4.4 : 7;
   return { index, summit, cx: 0, cz: front - b, a, b, y: 1.6 + index * RISE, front };
 }
@@ -199,46 +201,136 @@ export function clampWalk(layout: TrailLayout, tier: number, x: number, z: numbe
   return clampToTier(layout.tiers[tier].tier, layout.tiers[tier + 1]?.tier ?? null, x, z);
 }
 
-export function trailLayout(stepCount: number): TrailLayout {
-  const count = trailTierCount(stepCount);
+/** How many stones fit a terrace: its road of path stones and its row of side stones. */
+export function trailCapacity(): { road: number; side: number } {
+  return { road: 6, side: 5 };
+}
+
+// Rows of a terrace, as distances behind its front edge: the arrival and the chest in front, the road, then the side
+// stones with the platform at the back.
+const FRONT_ROW = 0.95;
+const ROAD_ROW = 2.75;
+const SIDE_ROW = 4.8;
+
+type Spec = { spot: Spot; r: number };
+const apart = (spot: Spot, r: number, others: Spec[], gap: number) => others.every((other) => Math.hypot(other.spot.x - spot.x, other.spot.z - spot.z) >= other.r + r + gap);
+
+/**
+ * The layout of the mountain for the given stones (sorted by terrace, path stones first on each terrace). Every
+ * terrace has a road of numbered path stones across its middle, side stones in a row behind it, the platform up at the
+ * back, and in front the place you land, the platform down and the chest. All special places keep their distance, which
+ * scripts/verify-trail-scene.mjs checks for every number of stones.
+ */
+export function trailLayout(slots: StepSlot[], tierCount = TIER_COUNT): TrailLayout {
+  const count = tierCount;
   const tiers: TierLayout[] = [];
-  const stepTier: number[] = [];
-  const stepSpot: Spot[] = [];
+  const stepTier: number[] = slots.map((slot) => slot.tier);
+  const stepSpot: Spot[] = slots.map(() => ({ x: 0, z: 0 }));
+  const cap = trailCapacity();
   for (let index = 0; index <= count; index += 1) {
     const tier = makeTier(index, count);
     const next = index < count ? makeTier(index + 1, count) : null;
     const dir: 1 | -1 = index % 2 === 0 ? 1 : -1;
-    const from = index * STONES_PER_TIER;
-    const m = tier.summit ? 0 : Math.max(0, Math.min(STONES_PER_TIER, stepCount - from));
-    const fractions = m === 3 ? [-0.5, 0, 0.5] : m === 2 ? [-0.32, 0.32] : m === 1 ? [0] : [];
-    const rowZ = tier.front - 3;
-    const stones = fractions.map((fraction, j) => clampToTier(tier, next, dir * fraction * tier.a, rowZ + (j % 2 === 0 ? -0.35 : 0.35)));
-    const steps = fractions.map((_, j) => from + j);
-    const padFraction = m === 3 ? 0.26 : m === 2 ? 0 : 0.35;
-    const padUp = next ? clampToTier(tier, next, dir * padFraction * tier.a, tier.front - STRIP + 1.4) : null;
+    const mine = tier.summit ? [] : slots.map((slot, i) => ({ slot, i })).filter(({ slot }) => slot.tier === index);
+    const roadIds = mine.filter(({ slot }) => slot.kind === "path").map(({ i }) => i).slice(0, cap.road);
+    const sideIds = mine.filter(({ slot }) => slot.kind !== "path").map(({ i }) => i).slice(0, cap.side);
+    const a = tier.a;
+    const front = tier.front;
+    const m = roadIds.length;
+
+    // The road runs from the arrival side to the platform side, centred on the terrace.
+    const spacing = m > 1 ? Math.min(0.37 * a, (1.48 * a) / (m - 1)) : 0;
+    const amp = spacing >= 2.6 ? 0.28 : spacing >= 2.1 ? 0.18 : 0;
+    const roadStones: Spot[] = roadIds.map((_, j) => {
+      const x = dir * (j - (m - 1) / 2) * spacing - dir * (m === 1 ? 0.12 * a : 0);
+      return clampToTier(tier, next, x, front - ROAD_ROW + (j % 2 === 0 ? -amp : amp));
+    });
+
     const prev = tiers[index - 1];
-    let landUp: Spot;
+    const landRow = front - FRONT_ROW;
+    // The side stones sit in a row at the back, on both sides of the platform; the platform leaves room for them.
+    const sideSlotsFor = (padX: number | null): number[] => {
+      const found: number[] = [];
+      for (let n = 0; n <= 14; n += 1) {
+        const x = (n % 2 === 0 ? 1 : -1) * Math.ceil(n / 2) * 2.0;
+        if (Math.abs(x) > 0.88 * a) continue;
+        if (padX !== null && Math.abs(x - padX) < 2.2) continue;
+        found.push(x);
+      }
+      return found;
+    };
+    // The platform up: at the back, away from the road stones, and where the spot below the platform is clear too.
+    let padUp: Spot | null = null;
+    if (next) {
+      // From the middle of the terrace outwards, preferring a platform a little behind the middle.
+      const xs = roadStones.map((stone) => stone.x).sort((p, q) => p - q);
+      const gaps = xs.slice(1).map((x, i) => (x + xs[i]) / 2).filter((x) => Math.abs(x) <= 0.52 * a);
+      const fractions: number[] = [];
+      for (let f = 0.06; f <= 0.5001; f += 0.02) fractions.push(dir * f * a);
+      const candidates = [...gaps, ...fractions].sort((p, q) => Math.abs(p - dir * 0.3 * a) - Math.abs(q - dir * 0.3 * a));
+      const place = (x: number) => clampToTier(tier, next, x, front - SIDE_ROW - 0.1);
+      const clearOfRoad = (x: number) => {
+        const spot = place(x);
+        const below = clampToTier(tier, next, x, spot.z + 1.9);
+        return roadStones.every((stone) => Math.hypot(stone.x - spot.x, stone.z - spot.z) >= 2.0 && Math.hypot(stone.x - below.x, stone.z - below.z) >= 1.24);
+      };
+      const x = candidates.find((value) => clearOfRoad(value) && sideSlotsFor(place(value).x).length >= sideIds.length)
+        ?? candidates.find(clearOfRoad)
+        ?? candidates[0];
+      padUp = place(x);
+    }
+
+    // Where you land coming up (on terrace 0: where you start).
+    const landUp = clampToTier(tier, next, prev?.padUp ? prev.padUp.x : -dir * 0.34 * a, landRow);
+    if (prev?.padUp) prev.landDown = clampToTier(prev.tier, tier, prev.padUp.x, prev.padUp.z + 1.9);
+
+    // The ones closest to the start side first, so the row grows from the arrival.
+    const sideSpots: Spot[] = [];
+    if (sideIds.length) {
+      const startX = -dir * 0.3 * a;
+      const slotsX = sideSlotsFor(padUp ? padUp.x : null).sort((p, q) => Math.abs(p - startX) - Math.abs(q - startX));
+      const chosen = slotsX.slice(0, sideIds.length).sort((p, q) => dir * (p - q));
+      chosen.forEach((x, j) => sideSpots.push(clampToTier(tier, next, x, front - SIDE_ROW + (j % 2 === 0 ? 0.15 : -0.15))));
+    }
+
+    const stones = [...roadStones, ...sideSpots];
+    const steps = [...roadIds, ...sideIds];
+    steps.forEach((step, j) => { stepSpot[step] = stones[j]; });
+
+    // Front row: the platform down near the arrival, the chest at the far end, both clear of everything else.
+    const placed: Spec[] = [
+      ...stones.map((spot) => ({ spot, r: 0.62 })),
+      ...(padUp ? [{ spot: padUp, r: 0.95 }] : []),
+      { spot: landUp, r: 0.3 }
+    ];
+    const frontSpot = (x: number, r: number, others: Spec[]): Spot | null => {
+      for (const dz of [0, 0.3, -0.3, 0.6]) {
+        const spot = clampToTier(tier, next, x, landRow + dz);
+        if (apart(spot, r, others, 0.5)) return spot;
+      }
+      return null;
+    };
     let padDown: Spot | null = null;
     if (prev?.padUp) {
-      landUp = clampToTier(tier, next, prev.padUp.x, tier.front - 1.3);
       const side = landUp.x < 0 ? -1 : 1;
-      const candidates = [2.8, 2.4, 2, -2.8, -2.4].map((offset) => clampToTier(tier, next, landUp.x + side * offset, tier.front - 1.5));
-      const crowd: Circle[] = [...stones.map((spot) => ({ ...spot, r: 0.75 })), { ...landUp, r: 0.85 }];
-      padDown = candidates.find((spot) => crowd.every((other) => Math.hypot(other.x - spot.x, other.z - spot.z) >= other.r + 1.1)) ?? candidates[0];
-      prev.landDown = clampToTier(prev.tier, tier, prev.padUp.x, prev.padUp.z + 1.9);
-    } else {
-      landUp = clampToTier(tier, next, stones[0]?.x ?? 0, tier.front - 1.3);
+      for (let offset = 2.4; offset <= 8.4 && !padDown; offset += 0.3) {
+        padDown = frontSpot(landUp.x + side * offset, 0.95, placed) ?? frontSpot(landUp.x - side * offset, 0.95, placed);
+      }
+      padDown ??= clampToTier(tier, next, landUp.x + side * 2.8, landRow);
+      placed.push({ spot: padDown, r: 0.95 });
     }
-    const chest = clampToTier(tier, next, dir * 0.75 * tier.a, tier.front - 1.5);
-    const layout: TierLayout = { tier, dir, steps, stones, padUp, padDown, landUp, landDown: null, chest, path: [] };
-    tiers.push(layout);
-    steps.forEach((step, j) => { stepTier[step] = index; stepSpot[step] = stones[j]; });
+    // The chest at the far end, as far from the arrival as there is room.
+    let chest: Spot | null = null;
+    for (let f = 0.8; f >= 0.1 && !chest; f -= 0.04) chest = frontSpot(dir * f * a, 0.6, placed);
+    chest ??= clampToTier(tier, next, dir * 0.78 * a, landRow);
+
+    tiers.push({ tier, dir, steps, stones, road: m, padUp, padDown, landUp, landDown: null, chest, path: [] });
   }
   const summit = tiers[count];
   const gate = { x: summit.tier.cx, z: summit.tier.cz - summit.tier.b + 1.6, y: summit.tier.y };
   const gateStand = { x: gate.x, z: gate.z + 2.8 };
   for (const l of tiers) {
-    l.path = l.tier.summit ? [l.landUp, gateStand] : [l.landUp, ...l.stones, ...(l.padUp ? [l.padUp] : [])];
+    l.path = l.tier.summit ? [l.landUp, gateStand] : [l.landUp, ...l.stones.slice(0, l.road), ...(l.padUp ? [l.padUp] : [])];
   }
   return { tiers, count, stepTier, stepSpot, gate, gateStand };
 }
@@ -315,19 +407,9 @@ export function freeSpot(layout: TrailLayout, tier: number, rng: () => number, o
 export type Pos = { tier: number; x: number; z: number };
 export type Leg = { kind: "walk"; tier: number; x: number; z: number; step?: number } | { kind: "launch"; from: number; to: number };
 
-/** Per terrace: are all its steps done (a platform goes up only from such a terrace). */
-export function tierDoneFlags(steps: TrailStep[], layout: TrailLayout): boolean[] {
-  return layout.tiers.map((l) => l.steps.every((step) => steps[step]?.state === "done"));
-}
-
-/** The highest terrace you can stand on: the one of the current step, or the summit when everything is done. */
-export function trailMaxTier(steps: TrailStep[], layout: TrailLayout): number {
-  const current = steps.findIndex((step) => step.state === "current");
-  return current >= 0 ? layout.stepTier[current] : layout.tiers.length - 1;
-}
-
-export function canGoUp(layout: TrailLayout, done: boolean[], tier: number): boolean {
-  return Boolean(layout.tiers[tier]?.padUp) && Boolean(done[tier]);
+/** The terraces whose platform up works: the Core has grown to the level above (the summit has none). */
+export function canGoUp(layout: TrailLayout, ready: boolean[], tier: number): boolean {
+  return Boolean(layout.tiers[tier]?.padUp) && Boolean(ready[tier]);
 }
 
 export function launchLanding(layout: TrailLayout, from: number, to: number): Spot {
@@ -337,9 +419,9 @@ export function launchLanding(layout: TrailLayout, from: number, to: number): Sp
 
 /**
  * The legs of a trip: walk to a platform, launch, walk to the next platform... and finally walk to the goal. A trip
- * upwards stops at the platform of a terrace that is not done yet (`blockedAt`), because that platform is asleep.
+ * upwards stops at the platform of a terrace whose platform is still asleep (`blockedAt`).
  */
-export function planRoute(layout: TrailLayout, done: boolean[], start: Pos, goal: Pos): { legs: Leg[]; blockedAt: number | null } {
+export function planRoute(layout: TrailLayout, ready: boolean[], start: Pos, goal: Pos): { legs: Leg[]; blockedAt: number | null } {
   const legs: Leg[] = [];
   let tier = start.tier;
   const target = Math.max(0, Math.min(layout.tiers.length - 1, goal.tier));
@@ -347,7 +429,7 @@ export function planRoute(layout: TrailLayout, done: boolean[], start: Pos, goal
     const l = layout.tiers[tier];
     if (!l.padUp) break;
     legs.push({ kind: "walk", tier, x: l.padUp.x, z: l.padUp.z });
-    if (!canGoUp(layout, done, tier)) return { legs, blockedAt: tier };
+    if (!canGoUp(layout, ready, tier)) return { legs, blockedAt: tier };
     legs.push({ kind: "launch", from: tier, to: tier + 1 });
     tier += 1;
   }
@@ -362,17 +444,21 @@ export function planRoute(layout: TrailLayout, done: boolean[], start: Pos, goal
   return { legs, blockedAt: null };
 }
 
-/** The trip that shows the steps done since the last visit: a walk over each stone in turn. */
-export function planIntro(layout: TrailLayout, done: boolean[], fromStep: number, toStep: number): Leg[] {
+export type TourStop = Pos & { step?: number };
+
+/**
+ * A trip through several places in turn (the stones done since the last visit, then the place the hero ends at): the
+ * legs of each stretch, and the last walk of a stop remembers its stone so the stone lights up when the hero arrives.
+ */
+export function planTour(layout: TrailLayout, ready: boolean[], from: Pos, stops: TourStop[]): Leg[] {
   const legs: Leg[] = [];
-  let pos: Pos = { tier: layout.stepTier[fromStep], x: layout.stepSpot[fromStep].x, z: layout.stepSpot[fromStep].z };
-  for (let step = fromStep + 1; step <= toStep; step += 1) {
-    const goal: Pos = { tier: layout.stepTier[step], x: layout.stepSpot[step].x, z: layout.stepSpot[step].z };
-    const { legs: part } = planRoute(layout, done, pos, goal);
+  let pos: Pos = from;
+  for (const stop of stops) {
+    const { legs: part } = planRoute(layout, ready, pos, stop);
     const last = part[part.length - 1];
-    if (last.kind === "walk") last.step = step;
+    if (last?.kind === "walk" && stop.step !== undefined) last.step = stop.step;
     legs.push(...part);
-    pos = goal;
+    pos = stop;
   }
   return legs;
 }
@@ -410,16 +496,22 @@ export type GateState = {
   open: boolean;
 };
 
-/** What the gate says: the next level, the Core it takes and how far the Core has come. */
-export function gateState(input: { level: number; balance: number }): GateState {
+/** What the gate on the summit says: the level behind it, the Core it takes and how far the Core has come. */
+export function gateAt(input: { target: number; level: number; balance: number }): GateState {
+  const target = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(input.target) ? input.target : 1)));
   const level = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(input.level) ? input.level : 0)));
-  const target = Math.min(MAX_LEVEL, level + 1);
   const need = coreForLevel(target);
-  const from = coreForLevel(level);
+  const from = coreForLevel(target - 1);
   const have = Math.max(0, Number.isFinite(input.balance) ? input.balance : 0);
-  const open = level >= MAX_LEVEL || have >= need;
+  const open = level >= target || (level >= MAX_LEVEL) || have >= need;
   const progress = open ? 1 : Math.max(0, Math.min(1, (have - from) / Math.max(1e-9, need - from)));
   return { level: target, need, have, progress, open };
+}
+
+/** The gate for the next Core level of someone at `level`. */
+export function gateState(input: { level: number; balance: number }): GateState {
+  const level = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(input.level) ? input.level : 0)));
+  return gateAt({ target: Math.min(MAX_LEVEL, level + 1), level, balance: input.balance });
 }
 
 /** A short money label for signs: $7.5, $16, $1.2K. */
@@ -474,44 +566,60 @@ export function trailColor(index: number, count: number): string {
   return `#${a.map((value, channel) => Math.round(value + (b[channel] - value) * k).toString(16).padStart(2, "0")).join("")}`;
 }
 
-export const TRAIL_SEEN_KEY = "oa.trail.seen";
+export const TRAIL_SEEN_KEY = "oa.trail.seen2";
 export const TRAIL_HINT_KEY = "oa.trail.hint";
 
 const TEXT = {
   ru: {
     title: "Тропа роста",
-    stepOf: "Шаг {n} из {m}",
-    tierOf: "Терраса {n} из {m}",
+    levelOf: "Уровень {n}",
     summit: "Вершина",
-    allDone: "Путь пройден",
-    hint: "Тапни по земле, и герой пойдёт. Светящаяся платформа поднимает на следующую террасу.",
-    done: "Шаг {n} · пройден",
-    current: "Шаг {n} · сейчас",
-    ahead: "Шаг {n} · впереди",
-    aheadNote: "Откроется, когда пройдёшь шаг {n}.",
+    coreNext: "Ядро {have} из {need}",
+    coreMax: "Ядро {have} · высший уровень",
+    chapter: "Уровни {a}–{b}",
+    hint: "Тапни по земле, и герой пойдёт. Камни — задания, их можно взять тут же. Платформа поднимает выше, когда ядро дорастёт до уровня.",
+    stepDone: "Шаг {n} · пройден",
+    stepCurrent: "Шаг {n} · сейчас",
+    stepOpen: "Шаг {n} · можно взять",
+    stepTaken: "Шаг {n} · взят",
+    stepAhead: "Шаг {n} · впереди",
+    taskDone: "Задание · пройдено",
+    taskCurrent: "Задание · сейчас",
+    taskOpen: "Задание · можно взять",
+    taskTaken: "Задание · взято",
+    taskAhead: "Задание · впереди",
+    lockLevel: "Откроется на уровне {n}: нужно ядро {need}, сейчас {have}.",
+    lockStep: "Откроется, когда начнёшь шаг {n}.",
+    lockTasks: "Откроется, когда выполнишь ещё заданий: {n}.",
+    lockOther: "Пока закрыто. Условия написаны в самом задании.",
     reward: "+{amount} в ядро",
     walletReward: "+{amount} в кошелёк",
+    take: "Взять задание",
+    taking: "Беру…",
+    taken: "Задание взято. Теперь оно в твоём списке.",
+    takeFailed: "Не получилось взять задание. Открой его: там видно, что мешает.",
     open: "Открыть задание",
-    goHere: "Идти сюда",
+    allTasks: "Все задания",
+    allTasksMore: "Все задания · ещё {n}",
     gate: "Врата · уровень {n}",
-    gateNote: "Пройдено {done} из {total} шагов. Каждый шаг растит ядро и приближает следующий уровень.",
-    gateDone: "Все шаги пройдены. Дальше новые задания на «Тропах».",
     gateSign: "Уровень {n}",
     gateSignNeed: "{have} из {need}",
     gateSignOpen: "Врата открыты",
     gateNeed: "Проход откроется, когда ядро дорастёт до {need}. Сейчас {have}. Ядро растёт от заданий, пополнений и дохода по дням.",
     gateOpenNote: "Ядро доросло до {need}, уровень {n} открыт. Новые задания ждут в списке.",
+    gateEnter: "Ты уже на уровне {level}. За вратами следующая глава горы: уровни {a}–{b}.",
+    enterChapter: "Войти в следующую главу",
+    chapterBack: "К прошлой главе",
+    chapterNow: "К текущей главе",
     openCore: "Открыть ядро",
     toCurrent: "К текущему шагу",
     close: "Закрыть",
     noGl: "Этот телефон не показывает 3D. Тропа есть на карте «Пути».",
     open3d: "Тропа роста",
-    padLockedTitle: "Платформа спит",
-    padLockedNote: "Осталось шагов на этой террасе: {n}. Пройди их, и платформа включится.",
-    padReadyTitle: "Платформа готова",
-    padReadyNote: "Постой на ней секунду, и она поднимет тебя выше.",
-    padDownTitle: "Спуск вниз",
-    padDownNote: "Постой на платформе, и вернёшься на террасу ниже.",
+    padSleepTitle: "Платформа спит",
+    padSleepNote: "Она поднимает на уровень {n} и просыпается, когда ядро дорастёт до {need}. Сейчас {have}. Ядро растёт от заданий, пополнений и дохода по дням.",
+    padTagLevel: "Ур. {n}",
+    padTagReady: "открыта",
     chestTitle: "Сундук дня",
     chestNote: "Награда дня уже ждёт.",
     chestOpen: "Открыть сундук",
@@ -522,38 +630,54 @@ const TEXT = {
   },
   en: {
     title: "Growth trail",
-    stepOf: "Step {n} of {m}",
-    tierOf: "Terrace {n} of {m}",
+    levelOf: "Level {n}",
     summit: "The summit",
-    allDone: "Path complete",
-    hint: "Tap the ground and the hero walks. A glowing platform lifts you to the next terrace.",
-    done: "Step {n} · done",
-    current: "Step {n} · now",
-    ahead: "Step {n} · ahead",
-    aheadNote: "Opens after step {n}.",
+    coreNext: "Core {have} of {need}",
+    coreMax: "Core {have} · top level",
+    chapter: "Levels {a}–{b}",
+    hint: "Tap the ground and the hero walks. Stones are tasks and you can take them right here. A platform lifts you higher once your Core reaches its level.",
+    stepDone: "Step {n} · done",
+    stepCurrent: "Step {n} · now",
+    stepOpen: "Step {n} · can be taken",
+    stepTaken: "Step {n} · taken",
+    stepAhead: "Step {n} · ahead",
+    taskDone: "Task · done",
+    taskCurrent: "Task · now",
+    taskOpen: "Task · can be taken",
+    taskTaken: "Task · taken",
+    taskAhead: "Task · ahead",
+    lockLevel: "Opens at level {n}: needs a Core of {need}, now {have}.",
+    lockStep: "Opens once you start step {n}.",
+    lockTasks: "Opens after {n} more finished tasks.",
+    lockOther: "Closed for now. The conditions are in the task itself.",
     reward: "+{amount} to Core",
     walletReward: "+{amount} to Wallet",
+    take: "Take the task",
+    taking: "Taking…",
+    taken: "Task taken. It is in your list now.",
+    takeFailed: "Could not take the task. Open it to see what is in the way.",
     open: "Open the task",
-    goHere: "Walk here",
+    allTasks: "All tasks",
+    allTasksMore: "All tasks · {n} more",
     gate: "Gate · level {n}",
-    gateNote: "{done} of {total} steps done. Every step grows your Core and brings the next level closer.",
-    gateDone: "All steps done. New tasks wait on «Trails».",
     gateSign: "Level {n}",
     gateSignNeed: "{have} of {need}",
     gateSignOpen: "The gate is open",
     gateNeed: "The passage opens when your Core grows to {need}. Now {have}. Core grows from tasks, top-ups and daily income.",
     gateOpenNote: "Your Core reached {need}: level {n} is open. New tasks wait in the list.",
+    gateEnter: "You are already on level {level}. Behind the gate is the next chapter of the mountain: levels {a}–{b}.",
+    enterChapter: "Enter the next chapter",
+    chapterBack: "To the previous chapter",
+    chapterNow: "To the current chapter",
     openCore: "Open the Core",
     toCurrent: "To the current step",
     close: "Close",
     noGl: "This phone can't show 3D. The trail is on the Path map.",
     open3d: "Growth trail",
-    padLockedTitle: "The platform sleeps",
-    padLockedNote: "Steps left on this terrace: {n}. Finish them and the platform wakes up.",
-    padReadyTitle: "The platform is ready",
-    padReadyNote: "Stand on it for a second and it lifts you higher.",
-    padDownTitle: "Way down",
-    padDownNote: "Stand on the platform to return to the terrace below.",
+    padSleepTitle: "The platform sleeps",
+    padSleepNote: "It lifts you to level {n} and wakes when your Core grows to {need}. Now {have}. Core grows from tasks, top-ups and daily income.",
+    padTagLevel: "Lv. {n}",
+    padTagReady: "open",
     chestTitle: "Chest of the day",
     chestNote: "Today's reward is waiting.",
     chestOpen: "Open the chest",

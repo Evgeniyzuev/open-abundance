@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { fbm, trailColor, type Spot, type TrailStep, type TrailStepState } from "@/lib/trailScene";
+import { fbm, trailColor, type Spot, type TrailStep } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
 import { matrixAt, merge, part, type Kit } from "./trailWorld";
 
@@ -148,7 +148,7 @@ export function buildMarker(kit: Kit): Marker {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Stones: one glowing stone per quest step
+// Stones: one glowing stone per quest. Path steps are numbered slabs, other tasks are crystals on a small pedestal.
 
 function numberTexture(n: number): THREE.CanvasTexture {
   return textures.canvasTexture(128, 128, (c, w, h) => {
@@ -169,14 +169,21 @@ export type StoneActors = {
   /** Light a done stone up (the hero has just stepped on it). */
   light: (step: number) => void;
   isLit: (step: number) => boolean;
+  /** The colour of a stone, for the sparks that rise from it. */
+  colorOf: (step: number) => string;
+  /** The task of an open stone has just been taken: its ring and gem show it. */
+  markTaken: (step: number) => void;
 };
+
+const GEM_COLORS = { open: "#37c6e8", taken: "#5b8cff", current: "#ffb23d", done: "#ffd25a", ahead: "#9aa4c8" } as const;
 
 export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[], pickables: THREE.Object3D[]): StoneActors {
   const { scene, layout } = kit;
-  const count = steps.length;
+  const pathTotal = Math.max(12, ...steps.map((step) => step.pathNo ?? 0));
   const glow = textures.glowTexture();
   const starTexture = textures.starTexture();
   const beam = textures.beamTexture();
+  const lock = lockTexture();
   const slabGeometry = merge([
     part(new THREE.CylinderGeometry(0.66, 0.74, 0.24, 36), "#d3d8e8", matrixAt(0, 0.07, 0), 0.14, 201),
     part(new THREE.CylinderGeometry(0.8, 0.82, 0.07, 36), "#b4bcd3", matrixAt(0, -0.005, 0), 0.14, 202)
@@ -186,13 +193,25 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
     part(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 32), "#ffffff", matrixAt(0, 0.2, 0)),
     part(new THREE.TorusGeometry(0.57, 0.034, 8, 44), "#ffffff", matrixAt(0, 0.205, 0, 1, 1, 1, 0, Math.PI / 2))
   ]);
+  const pedestalGeometry = merge([
+    part(new THREE.CylinderGeometry(0.5, 0.58, 0.2, 6), "#d9dcea", matrixAt(0, 0.1, 0), 0.12, 211),
+    part(new THREE.CylinderGeometry(0.62, 0.66, 0.06, 6), "#b4bcd3", matrixAt(0, 0.0, 0), 0.12, 212),
+    part(new THREE.CylinderGeometry(0.2, 0.3, 0.18, 6), "#c7cde0", matrixAt(0, 0.28, 0), 0.12, 213)
+  ]);
+  const gemGeometry = new THREE.OctahedronGeometry(0.32, 0);
+  gemGeometry.scale(0.8, 1.35, 0.8);
   const haloGeometry = new THREE.CircleGeometry(1.25, 36);
   const numberGeometry = new THREE.PlaneGeometry(0.62, 0.62);
   const hitGeometry = new THREE.CylinderGeometry(1.0, 1.0, 0.5, 12);
+  const ringGeometry = new THREE.RingGeometry(0.8, 0.9, 44);
 
-  type Stone = { step: number; state: TrailStepState; inlay: THREE.MeshLambertMaterial; halo: THREE.MeshBasicMaterial; number: THREE.MeshBasicMaterial; star: THREE.Sprite | null; lit: number; target: number };
+  type Stone = {
+    step: number; state: TrailStep["state"]; gem: THREE.Mesh | null; inlay: THREE.MeshLambertMaterial; halo: THREE.MeshBasicMaterial;
+    number: THREE.MeshBasicMaterial | null; star: THREE.Sprite | null; lit: number; target: number; color: string; open: boolean; y: number; path: boolean;
+  };
   const stones: Stone[] = [];
-  let current: { arrow: THREE.Mesh; column: THREE.Mesh; ring: THREE.Mesh; y: number } | null = null;
+  let currentMarker: { arrow: THREE.Mesh; column: THREE.Mesh; ring: THREE.Mesh; y: number; spot: { x: number; z: number } } | null = null;
+  const rings: Array<{ step: number; material: THREE.MeshBasicMaterial; phase: number; taken: boolean }> = [];
 
   layout.tiers.forEach((l) => {
     l.steps.forEach((step, j) => {
@@ -200,31 +219,55 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
       const spot = l.stones[j];
       if (!info || !spot) return;
       const y = l.tier.y;
-      const color = new THREE.Color(trailColor(step, count));
+      const path = info.kind === "path";
       const ahead = info.state === "ahead";
+      const colorHex = path
+        ? trailColor((info.pathNo ?? step + 1) - 1, pathTotal)
+        : info.state === "done" ? GEM_COLORS.done : info.state === "current" ? GEM_COLORS.current : info.state === "ahead" ? GEM_COLORS.ahead : info.taken ? GEM_COLORS.taken : GEM_COLORS.open;
+      const color = new THREE.Color(colorHex);
       const group = new THREE.Group();
       group.position.set(spot.x, y, spot.z);
       group.rotation.y = (step * 1.7) % TAU;
 
-      const slab = new THREE.Mesh(slabGeometry, slabMaterial);
-      slab.castShadow = true;
-      slab.receiveShadow = true;
-      const inlayMaterial = new THREE.MeshLambertMaterial({
-        color: ahead ? color.clone().lerp(new THREE.Color("#ffffff"), 0.55) : color,
-        emissive: color,
-        emissiveIntensity: ahead ? 0.12 : 0.5,
-        transparent: ahead,
-        opacity: ahead ? 0.8 : 1
-      });
-      const inlay = new THREE.Mesh(inlayGeometry, inlayMaterial);
-      group.add(slab, inlay);
-
-      const numberMaterial = new THREE.MeshBasicMaterial({ map: numberTexture(step + 1), transparent: true, opacity: ahead ? 0.55 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      const number = new THREE.Mesh(numberGeometry, numberMaterial);
-      number.rotation.x = -Math.PI / 2;
-      number.rotation.z = -group.rotation.y;
-      number.position.y = 0.228;
-      group.add(number);
+      let inlayMaterial: THREE.MeshLambertMaterial;
+      let numberMaterial: THREE.MeshBasicMaterial | null = null;
+      let gem: THREE.Mesh | null = null;
+      if (path) {
+        const slab = new THREE.Mesh(slabGeometry, slabMaterial);
+        slab.castShadow = true;
+        slab.receiveShadow = true;
+        inlayMaterial = new THREE.MeshLambertMaterial({
+          color: ahead ? color.clone().lerp(new THREE.Color("#ffffff"), 0.55) : color,
+          emissive: color,
+          emissiveIntensity: ahead ? 0.12 : 0.5,
+          transparent: ahead,
+          opacity: ahead ? 0.8 : 1
+        });
+        const inlay = new THREE.Mesh(inlayGeometry, inlayMaterial);
+        group.add(slab, inlay);
+        numberMaterial = new THREE.MeshBasicMaterial({ map: numberTexture(info.pathNo ?? step + 1), transparent: true, opacity: ahead ? 0.55 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const number = new THREE.Mesh(numberGeometry, numberMaterial);
+        number.rotation.x = -Math.PI / 2;
+        number.rotation.z = -group.rotation.y;
+        number.position.y = 0.228;
+        group.add(number);
+      } else {
+        const pedestal = new THREE.Mesh(pedestalGeometry, slabMaterial);
+        pedestal.castShadow = true;
+        pedestal.receiveShadow = true;
+        inlayMaterial = new THREE.MeshLambertMaterial({
+          color: ahead ? color.clone().lerp(new THREE.Color("#ffffff"), 0.3) : color,
+          emissive: color,
+          emissiveIntensity: ahead ? 0.1 : 0.55,
+          flatShading: true,
+          transparent: ahead,
+          opacity: ahead ? 0.78 : 1
+        });
+        gem = new THREE.Mesh(gemGeometry, inlayMaterial);
+        gem.position.y = 0.78;
+        gem.castShadow = true;
+        group.add(pedestal, gem);
+      }
 
       const haloMaterial = new THREE.MeshBasicMaterial({ map: glow, color, transparent: true, opacity: ahead ? 0.1 : 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
       const halo = new THREE.Mesh(haloGeometry, haloMaterial);
@@ -235,9 +278,15 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
       let star: THREE.Sprite | null = null;
       if (info.state === "done") {
         star = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTexture, color: "#fffbe8", transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-        star.position.y = 0.62;
+        star.position.y = path ? 0.62 : 1.35;
         star.scale.setScalar(0.4);
         group.add(star);
+      }
+      if (ahead) {
+        const padlock = new THREE.Sprite(new THREE.SpriteMaterial({ map: lock, color: "#8a93c2", transparent: true, opacity: 0.85, depthWrite: false }));
+        padlock.scale.setScalar(0.5);
+        padlock.position.y = path ? 0.78 : 1.45;
+        group.add(padlock);
       }
 
       const hit = hitArea(hitGeometry, { kind: "stone", step });
@@ -258,17 +307,21 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
         ring.position.set(spot.x, y + 0.06, spot.z);
         scene.add(ring);
         arrow.position.set(spot.x, y + 1.8, spot.z);
-        current = { arrow, column, ring, y };
+        currentMarker = { arrow, column, ring, y, spot };
+      } else if (info.state === "open") {
+        // A task that can be started: a soft ring on the ground (white: free to take, coloured: already taken).
+        const ringMaterial = new THREE.MeshBasicMaterial({ color: info.taken ? color : "#ffffff", transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(spot.x, y + 0.055, spot.z);
+        scene.add(ring);
+        rings.push({ step, material: ringMaterial, phase: step * 0.9, taken: info.taken });
       }
       const startLit = info.state === "done" ? Boolean(litAtStart[step]) : true;
-      stones.push({ step, state: info.state, inlay: inlayMaterial, halo: haloMaterial, number: numberMaterial, star, lit: startLit ? 1 : 0.25, target: startLit ? 1 : 0.25 });
+      stones.push({ step, state: info.state, gem, inlay: inlayMaterial, halo: haloMaterial, number: numberMaterial, star, lit: startLit ? 1 : 0.25, target: startLit ? 1 : 0.25, color: colorHex, open: info.state === "open", y, path });
     });
   });
 
-  const currentSpot = (() => {
-    const index = steps.findIndex((step) => step.state === "current");
-    return index >= 0 ? layout.stepSpot[index] : null;
-  })();
   kit.updaters.push((dt, time) => {
     const pulse = 0.5 + 0.5 * Math.sin(time * 3);
     for (const stone of stones) {
@@ -276,9 +329,16 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
       if (stone.state === "current") {
         stone.inlay.emissiveIntensity = 0.5 + pulse * 0.5;
         stone.halo.opacity = 0.4 + pulse * 0.4;
+      } else if (stone.state === "open") {
+        stone.inlay.emissiveIntensity = 0.3 + pulse * 0.25;
+        stone.halo.opacity = 0.26 + pulse * 0.2;
       } else if (stone.state === "done") {
         stone.inlay.emissiveIntensity = 0.08 + 0.55 * stone.lit;
         stone.halo.opacity = 0.06 + 0.5 * stone.lit;
+      }
+      if (stone.gem) {
+        stone.gem.rotation.y = time * 0.9 + stone.step;
+        stone.gem.position.y = 0.78 + Math.sin(time * 1.9 + stone.step) * 0.06;
       }
       if (stone.star) {
         stone.star.material.opacity = 0.95 * stone.lit;
@@ -286,13 +346,14 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
         stone.star.scale.setScalar((0.34 + Math.sin(time * 3 + stone.step) * 0.05) * (0.4 + 0.6 * stone.lit));
       }
     }
-    if (current && currentSpot) {
-      current.arrow.position.y = current.y + 1.75 + Math.sin(time * 3.2) * 0.14;
-      current.arrow.rotation.y = time * 1.4;
-      (current.column.material as THREE.MeshBasicMaterial).opacity = 0.26 + pulse * 0.16;
+    for (const ring of rings) ring.material.opacity = (ring.taken ? 0.45 : 0.3) + 0.2 * Math.sin(time * 2.4 + ring.phase);
+    if (currentMarker) {
+      currentMarker.arrow.position.y = currentMarker.y + 1.75 + Math.sin(time * 3.2) * 0.14;
+      currentMarker.arrow.rotation.y = time * 1.4;
+      (currentMarker.column.material as THREE.MeshBasicMaterial).opacity = 0.26 + pulse * 0.16;
       const k = (time * 0.8) % 1;
-      current.ring.scale.setScalar(0.8 + k * 0.9);
-      (current.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - k);
+      currentMarker.ring.scale.setScalar(0.8 + k * 0.9);
+      (currentMarker.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - k);
     }
   });
 
@@ -304,16 +365,67 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
     isLit(step) {
       const stone = stones.find((item) => item.step === step);
       return !stone || stone.target >= 1;
+    },
+    colorOf(step) {
+      return stones.find((item) => item.step === step)?.color ?? "#ffffff";
+    },
+    markTaken(step) {
+      const stone = stones.find((item) => item.step === step);
+      if (!stone || stone.state !== "open") return;
+      if (!stone.path) {
+        stone.color = GEM_COLORS.taken;
+        stone.inlay.color.set(GEM_COLORS.taken);
+        stone.inlay.emissive.set(GEM_COLORS.taken);
+      }
+      const ring = rings.find((item) => item.step === step);
+      if (ring) {
+        ring.taken = true;
+        ring.material.color.set(stone.color);
+      }
     }
   };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Platforms: asleep until the terrace is done, then they lift you
+// Platforms: asleep until the Core has grown to the level above, then they lift you
 
 export type PadActor = { tier: number; kind: "up" | "down"; spot: Spot; active: boolean; charge: number };
 
-export function buildPads(kit: Kit, done: boolean[], pickables: THREE.Object3D[]): PadActor[] {
+/** What the platform up of a terrace tells: the level it leads to and how far the Core has come toward that level. */
+export type PadTag = {
+  /** The platform works: the Core has grown to that level. */
+  ready: boolean;
+  /** 0..1: the arc that fills around a sleeping platform. */
+  progress: number;
+  /** «Ур. 2» */
+  title: string;
+  /** «$3.2 из $4» */
+  sub: string;
+};
+
+function padTagTexture(tag: PadTag): THREE.CanvasTexture {
+  return textures.canvasTexture(512, 176, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const margin = 10;
+    c.beginPath();
+    c.roundRect(margin, margin, w - margin * 2, h - margin * 2, 40);
+    c.fillStyle = tag.ready ? "rgba(255,248,226,0.97)" : "rgba(238,241,255,0.95)";
+    c.fill();
+    c.lineWidth = 7;
+    c.strokeStyle = tag.ready ? "#f0b52f" : "#8d99d8";
+    c.stroke();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#2c2f66";
+    c.font = "900 66px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    c.fillText(tag.title, w / 2, h * 0.37, w - 80);
+    c.fillStyle = tag.ready ? "#1f8a4c" : "#5a63a8";
+    c.font = "800 46px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    c.fillText(tag.sub, w / 2, h * 0.72, w - 80);
+  });
+}
+
+export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables: THREE.Object3D[]): PadActor[] {
   const rune = textures.runeTexture();
   const arrowUp = textures.arrowTexture(true);
   const arrowDown = textures.arrowTexture(false);
@@ -332,7 +444,7 @@ export function buildPads(kit: Kit, done: boolean[], pickables: THREE.Object3D[]
   type Live = { actor: PadActor; spin: THREE.Object3D; runes: THREE.MeshBasicMaterial; ring: THREE.Mesh; ringMaterial: THREE.MeshBasicMaterial; halo: THREE.SpriteMaterial; column: THREE.Mesh | null; arrows: THREE.Sprite[]; zs: THREE.Sprite[] };
   const live: Live[] = [];
 
-  const make = (tier: number, kind: "up" | "down", spot: Spot, y: number, active: boolean) => {
+  const make = (tier: number, kind: "up" | "down", spot: Spot, y: number, active: boolean, tag: PadTag | null) => {
     const actor: PadActor = { tier, kind, spot, active, charge: 0 };
     pads.push(actor);
     const color = new THREE.Color(kind === "down" ? "#79c8ff" : active ? "#ffd66b" : "#a9b6ff");
@@ -381,6 +493,27 @@ export function buildPads(kit: Kit, done: boolean[], pickables: THREE.Object3D[]
         zs.push(z);
       }
     }
+    if (tag && kind === "up") {
+      // A sleeping platform shows how much of the way the Core has come: an arc around it, filling clockwise from the back.
+      if (!active) {
+        const track = new THREE.Mesh(new THREE.RingGeometry(1.24, 1.34, 64), new THREE.MeshBasicMaterial({ color: "#8d99d8", transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+        track.rotation.x = -Math.PI / 2;
+        track.position.y = 0.18;
+        group.add(track);
+        const length = Math.min(TAU, Math.max(0, tag.progress) * TAU);
+        if (length > 0.05) {
+          const arc = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.38, Math.max(8, Math.ceil(64 * tag.progress)), 1, Math.PI / 2 - length, length), new THREE.MeshBasicMaterial({ color: "#ffd66b", transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+          arc.rotation.x = -Math.PI / 2;
+          arc.position.y = 0.19;
+          group.add(arc);
+        }
+      }
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: padTagTexture(tag), transparent: true, depthWrite: false }));
+      label.scale.set(2.15, 0.74, 1);
+      label.position.y = active ? 3.35 : 2.35;
+      label.renderOrder = 6;
+      group.add(label);
+    }
     const hit = hitArea(hitGeometry, { kind: "pad", tier, pad: kind });
     hit.position.y = 0.2;
     group.add(hit);
@@ -390,8 +523,8 @@ export function buildPads(kit: Kit, done: boolean[], pickables: THREE.Object3D[]
   };
 
   kit.layout.tiers.forEach((l, index) => {
-    if (l.padUp) make(index, "up", l.padUp, l.tier.y, Boolean(done[index]));
-    if (l.padDown) make(index, "down", l.padDown, l.tier.y, true);
+    if (l.padUp) make(index, "up", l.padUp, l.tier.y, Boolean(ready[index]), tags[index] ?? null);
+    if (l.padDown) make(index, "down", l.padDown, l.tier.y, true, null);
   });
 
   kit.updaters.push((dt, time) => {

@@ -3,26 +3,40 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { coreSceneQuality } from "@/lib/coreScene";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
-  HERO_R, TRAIL_SEEN_KEY, clampWalk, launchLanding, padAt, planIntro, planRoute, tierDoneFlags, trailColor, trailHeroIndex, trailHeroStart, trailLayout, trailMaxTier,
-  type Leg, type TrailStep
+  HERO_R, TRAIL_SEEN_KEY, clampWalk, launchLanding, padAt, planRoute, planTour, trailLayout,
+  type Leg, type TourStop, type TrailStep
 } from "@/lib/trailScene";
 import { playUiSound } from "@/lib/ui/sound";
 import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type Look } from "./trailActors";
-import { buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, pickOf, type GateOptions, type PickInfo } from "./trailProps";
+import { buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
 import * as textures from "./trailTextures";
 import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, trailQuality, type FrameInfo } from "./trailWorld";
 
 export type TrailSelection =
   | { kind: "stone"; index: number }
   | { kind: "gate" }
-  | { kind: "pad"; tier: number; left: number }
+  | { kind: "pad"; tier: number }
   | { kind: "chest" }
   | { kind: "decor" }
   | null;
 
 export type TrailEngineOptions = {
   host: HTMLElement;
+  /** The stones, sorted by terrace (lib/trailLadder.ts). */
   steps: TrailStep[];
+  /** Per terrace, the summit last: the platform up works because the Core has grown to the level above. */
+  ready: boolean[];
+  /** What the platform up of each terrace says: the level above it and how far the Core has come. */
+  pads: PadTag[];
+  /** The terrace of the person's Core level (TIER_COUNT: the gate is open and the hero stands at it). */
+  homeTier: number;
+  /** The stone the hero stands by at the start (the current task on the home terrace), or -1. */
+  focus: number;
+  /** The current task wherever it stands, or -1. */
+  current: number;
+  /** Core level of terrace 0, and the person's level: what the last visit has seen is compared with them. */
+  base: number;
+  level: number;
   look: Look;
   userId: string | null;
   /** The daily chest is ready to open: the chest of the hero's terrace glows and opens the real thing. */
@@ -37,7 +51,7 @@ export type TrailEngineOptions = {
   onFatal: () => void;
 };
 
-export type TrailEngine = { dispose: () => void; goToCurrent: () => void; setOverview: (on: boolean) => void };
+export type TrailEngine = { dispose: () => void; goToCurrent: () => void; setOverview: (on: boolean) => void; markTaken: (index: number) => void };
 
 const SPEED = 3.4;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -51,7 +65,7 @@ type After = { step?: number; chest?: number; gate?: boolean; blocked?: number |
  * terraces), the camera and the taps. The scene never pays anything: it only shows real progress.
  */
 export function startTrailEngine(options: TrailEngineOptions): TrailEngine | null {
-  const { host, steps, look, userId, chestOpenable, gate } = options;
+  const { host, steps, look, userId, chestOpenable, gate, ready, homeTier, focus, current: currentIndex } = options;
   const count = steps.length;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const nav = navigator as unknown as { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -76,7 +90,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const layout = trailLayout(count);
+  const layout = trailLayout(steps.map((step) => ({ tier: step.tier, kind: step.kind })));
   const kit = createKit(scene, quality, layout);
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), quality.tier === "high" ? 8 : 4);
 
@@ -91,33 +105,45 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   buildLights(kit);
 
   // The stage: stones, platforms, gate, chests.
-  const done = tierDoneFlags(steps, layout);
-  const heroIndex = trailHeroIndex(steps);
-  const currentIndex = steps.findIndex((step) => step.state === "current");
-  const allDone = currentIndex < 0;
-  const doneCount = steps.filter((step) => step.state === "done").length;
   const summitTier = layout.tiers.length - 1;
+  const doneCount = steps.filter((step) => step.state === "done").length;
+  const gateOpen = homeTier >= summitTier || ready[summitTier - 1] === true;
   const pickables: THREE.Object3D[] = [];
   const bursts = buildBursts(kit);
   const marker = buildMarker(kit);
 
+  // What the last visit saw: the stones that were done and the Core level. Whatever is new is walked over in front of the
+  // person: the stones light up one by one and the platforms that woke up carry the hero higher.
+  type Seen = { done: string[]; level: number };
   const seenKey = `${TRAIL_SEEN_KEY}:${userId ?? "guest"}`;
-  let seen: number | null = null;
+  let seen: Seen | null = null;
   try {
-    const raw = window.localStorage.getItem(seenKey);
-    seen = raw === null ? null : Number(raw);
-  } catch { /* storage off */ }
-  const standing = trailHeroStart(seen, heroIndex);
-  let seenMax = seen !== null && Number.isFinite(seen) ? Math.max(seen, standing) : standing;
-  const writeSeen = () => { try { window.localStorage.setItem(seenKey, String(seenMax)); } catch { /* storage off */ } };
-  if (seen === null || standing > seen) writeSeen();
-  const saveSeen = (step: number) => { if (step > seenMax) { seenMax = step; writeSeen(); } };
+    const parsed = JSON.parse(window.localStorage.getItem(seenKey) ?? "null") as Partial<Seen> | null;
+    if (parsed && Array.isArray(parsed.done) && Number.isFinite(parsed.level)) seen = { done: parsed.done.map(String), level: Number(parsed.level) };
+  } catch { /* storage off or broken */ }
+  const seenDone = new Set(seen?.done ?? []);
+  const writeSeen = (level: number) => { try { window.localStorage.setItem(seenKey, JSON.stringify({ done: [...seenDone], level })); } catch { /* storage off */ } };
+  const fresh = seen ? steps.map((step, index) => ({ step, index })).filter(({ step }) => step.state === "done" && !seenDone.has(step.id)).map(({ index }) => index) : [];
+  if (!seen) {
+    steps.forEach((step) => { if (step.state === "done") seenDone.add(step.id); });
+    writeSeen(options.level);
+  }
+  const seenTier = seen ? Math.max(0, Math.min(summitTier, seen.level - options.base)) : homeTier;
+  const startTier = Math.min(homeTier, seenTier, fresh.length ? layout.stepTier[fresh[0]] : homeTier);
+  const touring = seen !== null && (fresh.length > 0 || seenTier < homeTier);
+  let tourOn = touring;
+  const homeSpot = (): { x: number; z: number } => (focus >= 0 ? layout.stepSpot[focus] : homeTier >= summitTier ? layout.gateStand : layout.tiers[homeTier].landUp);
+  const saveSeen = (step: number) => {
+    const info = steps[step];
+    if (!info || info.state !== "done" || seenDone.has(info.id)) return;
+    seenDone.add(info.id);
+    writeSeen(tourOn ? seen?.level ?? options.level : options.level);
+  };
 
-  const stones = buildStones(kit, steps, steps.map((_, index) => index <= standing), pickables);
-  const pads = buildPads(kit, done, pickables);
+  const stones = buildStones(kit, steps, steps.map((_, index) => !fresh.includes(index)), pickables);
+  const pads = buildPads(kit, ready, options.pads, pickables);
   buildGate(kit, gate, pickables);
-  const maxTier = trailMaxTier(steps, layout);
-  const chests = buildChests(kit, chestOpenable ? Math.min(maxTier, layout.count - 1) : null, pickables, bursts);
+  const chests = buildChests(kit, chestOpenable ? Math.min(homeTier, layout.count - 1) : null, pickables, bursts);
 
   // The living things.
   const blob = quality.shadowMap === 0 ? textures.blobTexture() : null;
@@ -130,15 +156,10 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   buildButterflies(kit);
   buildAmbient(kit);
 
-  // Where the hero is.
-  let tier = layout.stepTier[standing] ?? 0;
-  let x = layout.stepSpot[standing]?.x ?? 0;
-  let z = layout.stepSpot[standing]?.z ?? 0;
-  if (allDone && standing >= count - 1) {
-    tier = summitTier;
-    x = layout.gateStand.x;
-    z = layout.gateStand.z;
-  }
+  // Where the hero is: at the start of the tour over what is new, or already where it belongs.
+  let tier = touring ? startTier : homeTier;
+  let x = touring ? layout.tiers[startTier].landUp.x : homeSpot().x;
+  let z = touring ? layout.tiers[startTier].landUp.z : homeSpot().z;
   const groundY = (t: number, px: number, pz: number): number => {
     const l = layout.tiers[t];
     let bump = 0;
@@ -166,9 +187,14 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   controls.minAzimuthAngle = -1.25;
   controls.maxAzimuthAngle = 1.25;
   const heroFocus = new THREE.Vector3();
-  const focusOf = () => heroFocus.set(x, y + 1.1, z - 3);
+  // The camera leans a little toward the platform of the terrace, so its sign (the level above and the Core it wants) is in view.
+  const focusOf = () => {
+    const pad = layout.tiers[tier].padUp;
+    const lean = pad ? Math.max(-2.2, Math.min(2.2, (pad.x - x) * 0.32)) : 0;
+    return heroFocus.set(x + lean, y + 1.1, z - 3);
+  };
   controls.target.copy(focusOf());
-  camera.position.set(x + 1.3, y + (aspectOf() < 0.9 ? 8.8 : 7), z + (aspectOf() < 0.9 ? 13.2 : 11));
+  camera.position.set(controls.target.x + 1.3, y + (aspectOf() < 0.9 ? 8.8 : 7), z + (aspectOf() < 0.9 ? 13.2 : 11));
   controls.update();
   const previousTarget = controls.target.clone();
   const frameInfo: FrameInfo = { camera, hero: new THREE.Vector3(x, y, z), heroTier: tier };
@@ -200,6 +226,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       scene,
       quality,
       layout,
+      steps,
       camera,
       controls,
       state: () => ({ tier, x, y, z, mode, legs: legs.length }),
@@ -241,19 +268,21 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     const first = !stones.isLit(step);
     stones.light(step);
     const spot = layout.stepSpot[step];
-    bursts.emit(new THREE.Vector3(spot.x, layout.tiers[layout.stepTier[step]].tier.y + 0.2, spot.z), trailColor(step, count), first ? 30 : 10, first ? 1 : 0.5);
+    bursts.emit(new THREE.Vector3(spot.x, layout.tiers[layout.stepTier[step]].tier.y + 0.2, spot.z), stones.colorOf(step), first ? 30 : 10, first ? 1 : 0.5);
     playUiSound("action");
     saveSeen(step);
   };
 
-  const askPad = (tierIndex: number) => {
-    const left = layout.tiers[tierIndex].steps.filter((step) => steps[step]?.state !== "done").length;
-    options.onSelect({ kind: "pad", tier: tierIndex, left });
-  };
+  const askPad = (tierIndex: number) => options.onSelect({ kind: "pad", tier: tierIndex });
 
   function onIdle() {
     const arrival = after;
     after = null;
+    if (tourOn) {
+      // The tour over what is new is over: the visit has seen everything up to the person's level now.
+      tourOn = false;
+      writeSeen(options.level);
+    }
     if (arrival?.step !== undefined) {
       touchStone(arrival.step);
       options.onSelect({ kind: "stone", index: arrival.step });
@@ -281,7 +310,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     const l = layout.tiers[tier];
     const kind = padAt(l, x, z);
     if (kind === "up") {
-      if (done[tier]) {
+      if (ready[tier]) {
         legs.push({ kind: "launch", from: tier, to: tier + 1 });
         startNext();
       } else askPad(tier);
@@ -316,7 +345,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const goTo = (goalTier: number, gx: number, gz: number, next: After) => {
     if (mode === "charge" || mode === "jump") return;
     if (!moved) { moved = true; options.onFirstMove(); }
-    const route = planRoute(layout, done, here(), { tier: goalTier, x: gx, z: gz });
+    const route = planRoute(layout, ready, here(), { tier: goalTier, x: gx, z: gz });
     legs = route.legs;
     if (next?.step !== undefined) {
       const last = legs[legs.length - 1];
@@ -343,12 +372,13 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   const goToCurrent = () => {
     if (currentIndex >= 0) tapStone(currentIndex);
+    else if (focus >= 0) tapStone(focus);
     else tapGate();
   };
 
   function tapGate() {
     options.onSelect({ kind: "gate" });
-    if (allDone) goTo(summitTier, layout.gateStand.x, layout.gateStand.z, { gate: true });
+    if (gateOpen) goTo(summitTier, layout.gateStand.x, layout.gateStand.z, { gate: true });
   }
 
   const tapPad = (padTier: number, kind: "up" | "down") => {
@@ -432,25 +462,21 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
 
-  // The first trip: over the steps done since the last visit, or on to the gate when everything is done.
+  // The first trip: over the stones done since the last visit and up the platforms that woke up, to where the hero belongs.
+  const arrivalAfter = (): After => (focus >= 0 ? { step: focus } : homeTier >= summitTier ? { gate: true } : null);
   const startTimer = window.setTimeout(() => {
-    if (standing < heroIndex) {
-      legs = planIntro(layout, done, standing, heroIndex);
-      after = { step: heroIndex };
-      if (allDone) {
-        const last = layout.stepSpot[count - 1];
-        legs.push(...planRoute(layout, done, { tier: layout.stepTier[count - 1], x: last.x, z: last.z }, { tier: summitTier, x: layout.gateStand.x, z: layout.gateStand.z }).legs);
-        after = { gate: true };
-      }
+    if (touring) {
+      const stops: TourStop[] = fresh.map((index) => ({ tier: layout.stepTier[index], x: layout.stepSpot[index].x, z: layout.stepSpot[index].z, step: index }));
+      const home = homeSpot();
+      stops.push({ tier: homeTier, x: home.x, z: home.z, ...(focus >= 0 ? { step: focus } : {}) });
+      legs = planTour(layout, ready, { tier, x, z }, stops);
+      after = arrivalAfter();
       startNext();
-    } else if (allDone) {
-      after = { gate: true };
-      onIdle();
     } else {
-      after = { step: heroIndex };
+      after = arrivalAfter();
       onIdle();
     }
-  }, standing < heroIndex ? 900 : 450);
+  }, touring ? 900 : 450);
 
   // Overview: the whole mountain at once.
   let overview = false;
@@ -480,7 +506,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const onLost = (event: Event) => { event.preventDefault(); running = false; options.onFatal(); };
   renderer.domElement.addEventListener("webglcontextlost", onLost);
 
-  trackProductEvent("trail_scene_opened", { done: doneCount, total: count, tiers: layout.count, quality: quality.tier });
+  trackProductEvent("trail_scene_opened", { done: doneCount, total: count, tiers: layout.count, level: options.level, quality: quality.tier });
 
   // The loop.
   let frameId = 0;
@@ -632,6 +658,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   return {
     goToCurrent,
     setOverview,
+    markTaken: (index) => stones.markTaken(index),
     dispose() {
       running = false;
       cancelAnimationFrame(frameId);

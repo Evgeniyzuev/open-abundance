@@ -977,6 +977,10 @@
 .trail-scene-top strong { display: block; font-size: 1.6rem; font-weight: 900; line-height: 1.15; }
 .trail-scene-top span { display: block; margin-top: 2px; font-size: 0.82rem; font-weight: 800; opacity: 0.92; }
 .trail-scene-tools { display: grid; gap: 10px; justify-items: end; }
+.trail-scene-top > div:first-child { min-width: 0; max-width: calc(100% - 62px); }
+.trail-scene-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; pointer-events: none; text-shadow: none; }
+.trail-scene-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(48, 58, 130, 0.5); color: #fff; font: inherit; font-size: 0.8rem; font-weight: 800; backdrop-filter: blur(6px); }
+.trail-scene-pill.is-hot { background: rgba(255,255,255,0.82); color: #3b3f9e; }
 .trail-scene-close { pointer-events: auto; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,0.3); color: #fff; backdrop-filter: blur(6px); }
 .trail-scene-close.is-on { background: rgba(255,255,255,0.78); color: #3b3f9e; }
 .trail-scene-bottom { position: absolute; left: 16px; right: 16px; bottom: max(18px, var(--safe-bottom, 0px)); display: grid; justify-items: center; pointer-events: none; }
@@ -994,6 +998,7 @@
 .trail-scene-chips em { font-style: normal; font-size: 0.78rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #fff1cc; color: #8a5a00; }
 .trail-scene-chips em.wallet { background: #dff6e8; color: #1b7a46; }
 .trail-scene-card button, .trail-scene-nogl button { justify-self: start; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #ffb347, #ff8a3d); color: #fff; font: inherit; font-weight: 900; }
+.trail-scene-card button:disabled { opacity: 0.6; }
 .trail-scene-card button.trail-scene-card-link { min-height: 30px; padding: 0 4px; background: none; color: #6b5fa8; font-size: 0.84rem; text-decoration: underline; }
 .trail-scene-nogl { position: absolute; top: 40%; left: 24px; right: 24px; display: grid; gap: 12px; justify-items: center; text-align: center; font-weight: 700; }
 .path-trail-open { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: linear-gradient(135deg, rgba(91,92,255,0.12), rgba(255,179,71,0.18)); color: var(--text); font: inherit; font-size: 0.84rem; font-weight: 800; }

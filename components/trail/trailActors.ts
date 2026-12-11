@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { biomeFor, isFreeAt, mulberry32, type Spot } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
 import { hitArea, type Bursts } from "./trailProps";
-import { matrixAt, merge, nearTiers, part, place, type Kit } from "./trailWorld";
+import type { Held } from "./trailItems";
+import { disposeScene, matrixAt, merge, nearTiers, part, place, type Kit } from "./trailWorld";
 
 const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -29,7 +30,16 @@ export function blobShadow(texture: THREE.Texture, radius: number): THREE.Mesh {
 
 export type Look = "man" | "woman" | "other";
 export type HeroPose = { walk: number; jump: number; crouch: number; wave: number; lift: number };
-export type HeroRig = { group: THREE.Group; hit: THREE.Mesh; animate: (dt: number, time: number, pose: HeroPose) => void };
+/** What the hero holds and wears (built by components/trail/trailItems.ts). */
+export type HeroLoadout = {
+  hand: Held | null;
+  hat: { object: THREE.Object3D; coversHair: boolean } | null;
+  top: { color: string; details: THREE.Object3D | null } | null;
+};
+export type HeroRig = { group: THREE.Group; hit: THREE.Mesh; animate: (dt: number, time: number, pose: HeroPose) => void; equip: (next: HeroLoadout) => void };
+
+/** How far the arm with something in the hand is raised to the front. */
+const CARRY_RAISE = 0.5;
 
 /** A friendly little traveller: limbs on pivots so it can walk, crouch, jump and wave. Faces +z. */
 export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
@@ -58,6 +68,8 @@ export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
   const head = new THREE.Group();
   head.position.y = 1.0;
   body.add(head);
+  // What a hat on the head hides.
+  const hairParts: THREE.Object3D[] = [];
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 18), skinMaterial);
   add(skull, head);
   const eyeMaterial = new THREE.MeshBasicMaterial({ color: "#1d1a2a" });
@@ -82,18 +94,22 @@ export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
     cap.position.y = 0.0;
     cap.rotation.x = -0.18;
     add(cap, head);
+    hairParts.push(cap);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 26), lambert("#e39a1d"));
     rim.rotation.x = Math.PI / 2 - 0.18;
     rim.position.set(0, 0.075, -0.012);
     add(rim, head);
+    hairParts.push(rim);
     const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), lambert("#fff2c8"));
     pom.position.set(0, 0.215, -0.03);
     add(pom, head);
+    hairParts.push(pom);
   } else {
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 14, 0, TAU, 0, Math.PI * 0.56), hairMaterial);
     hair.rotation.x = -0.5;
     hair.position.y = 0.012;
     add(hair, head);
+    hairParts.push(hair);
     if (look === "woman") {
       const tail = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), hairMaterial);
       tail.position.set(0, -0.04, -0.2);
@@ -107,6 +123,7 @@ export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
       fringe.position.set(0.05, 0.145, 0.1);
       fringe.scale.set(1.2, 0.7, 1);
       add(fringe, head);
+      hairParts.push(fringe);
     }
   }
 
@@ -137,6 +154,25 @@ export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
   for (const leg of [legL, legR]) (leg.children[1] as THREE.Mesh).scale.set(1, 0.7, 1.5);
   for (const leg of [legL, legR]) (leg.children[1] as THREE.Mesh).position.z = 0.03;
 
+  // Where things are held and worn. The item in the hand lives on the arm, so it swings with it.
+  const handAnchor = new THREE.Group();
+  handAnchor.position.set(0, -0.2476, 0);
+  armL.add(handAnchor);
+  const hatAnchor = new THREE.Group();
+  head.add(hatAnchor);
+  const topAnchor = new THREE.Group();
+  body.add(topAnchor);
+  let heldObject: THREE.Object3D | null = null;
+  let hatObject: THREE.Object3D | null = null;
+  let detailsObject: THREE.Object3D | null = null;
+  let carrying = false;
+  let carry = 0;
+  const drop = (object: THREE.Object3D | null) => {
+    if (!object) return;
+    object.parent?.remove(object);
+    disposeScene(object);
+  };
+
   const hit = hitArea(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 10), { kind: "hero" });
   hit.position.y = 0.65;
   group.add(hit);
@@ -151,14 +187,42 @@ export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
   return {
     group,
     hit,
+    equip(next) {
+      drop(heldObject);
+      heldObject = null;
+      if (next.hand) {
+        const { object, hold } = next.hand;
+        handAnchor.position.set(hold.x ?? 0, -0.2476 + (hold.y ?? 0), hold.z ?? 0);
+        handAnchor.rotation.set((hold.handTilt ?? hold.tilt) + CARRY_RAISE, 0, hold.roll ?? 0);
+        object.rotation.y = hold.spin ?? 0;
+        add(object, handAnchor);
+        heldObject = object;
+      }
+      carrying = next.hand !== null;
+      drop(hatObject);
+      hatObject = null;
+      if (next.hat) {
+        add(next.hat.object, hatAnchor);
+        hatObject = next.hat.object;
+      }
+      for (const part of hairParts) part.visible = !(next.hat?.coversHair);
+      drop(detailsObject);
+      detailsObject = null;
+      shirtMaterial.color.set(next.top?.color ?? shirt);
+      if (next.top?.details) {
+        add(next.top.details, topAnchor);
+        detailsObject = next.top.details;
+      }
+    },
     animate(dt, time, pose) {
       const w = pose.walk;
       phase += dt * 12 * w;
+      carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 8);
       const swing = Math.sin(phase) * 0.78 * w;
       const idleSway = Math.sin(time * 1.7) * 0.04 * (1 - w);
       let legLx = swing;
       let legRx = -swing;
-      let armLx = -swing * 0.95 + idleSway;
+      let armLx = -swing * 0.95 + idleSway - CARRY_RAISE * carry;
       let armRx = swing * 0.95 - idleSway;
       let armRz = 0;
       const jump = pose.jump;

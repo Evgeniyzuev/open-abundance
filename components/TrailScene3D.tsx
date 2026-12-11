@@ -1,11 +1,14 @@
 "use client";
 
-import { ListChecks, Mountain, X } from "lucide-react";
+import { Backpack, ListChecks, Mountain, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import TrailPack from "@/components/TrailPack";
 import type { Look } from "@/components/trail/trailActors";
 import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/components/trail/trailEngine";
+import { renderItemIcons } from "@/components/trail/trailItems";
 import { useEdgeSwipeBack } from "@/lib/historyLayer";
 import { trackProductEvent } from "@/lib/productAnalytics";
+import { collectFind, emptyPack, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailPack as PackState } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
 import { TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
 import { farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
@@ -20,7 +23,8 @@ import { coreForLevel } from "@/lib/wishPrice";
  * day opens the real one). After a level-up the scene first shows the mountain of the old level: the hero walks to its
  * gate, the gate opens, the hero goes in, and only then the mountain of the new level is built. Going on from the scene (to
  * Nova, a task, the Core page) does not close it: `onLeave` lets the host hide it and keep it alive (`shown` false), and
- * the system Back brings it back (lib/trailReturn.ts).
+ * the system Back brings it back (lib/trailReturn.ts). The backpack (lib/trailPack.ts) is the cosmetic side of the scene:
+ * things lie on the steps and wait in the little chests, the hero picks them up and puts them on or takes them in his hand.
  */
 export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
@@ -98,6 +102,25 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   // The level the person has reached: the farewell mountain's gate leads to it.
   const reached = main.level;
 
+  // The backpack: what was found, what the hero holds and wears. It lives on this device; every change is written at once
+  // (a find that lands while the scene closes must not be lost). What lies where on this mountain is decided once per opening.
+  const [pack, setPack] = useState<PackState>(() => {
+    if (typeof window === "undefined") return emptyPack();
+    try { return parseTrailPack(window.localStorage.getItem(trailPackKey(userId))); } catch { return emptyPack(); }
+  });
+  const packRef = useRef(pack);
+  const commitPack = (next: PackState) => {
+    packRef.current = next;
+    setPack(next);
+    try { window.localStorage.setItem(trailPackKey(userId), serializeTrailPack(next)); } catch { /* storage off */ }
+  };
+  const [finds] = useState<TrailFind[]>(() => planFinds({ userId, level: main.level, count: main.count, pack: packRef.current }));
+  const [packOpen, setPackOpen] = useState(false);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+  const [icons, setIcons] = useState<Record<string, string>>({});
+  const [toast, setToast] = useState<string | null>(null);
+  const worn = useRef("");
+
   // The farewell is over (the hero went in, or the person skipped it): a flash of light, then the mountain of the new level.
   const finishFarewell = (skipped: boolean) => {
     if (finished.current) return;
@@ -112,6 +135,19 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   };
   const finish = useRef(finishFarewell);
   finish.current = finishFarewell;
+
+  // The hero picked something up: it goes into the backpack, and into the hand or onto him when that place is free.
+  const onFound = (find: TrailFind) => {
+    const item = trailItem(find.item);
+    if (!item) return;
+    let next = collectFind(packRef.current, find);
+    if (next[item.slot] === null) next = equipItem(next, item.key);
+    commitPack(next);
+    setToast(trailUi("packFound", locale, { name: itemName(item, locale) }));
+    trackProductEvent("trail_item_found", { item: item.key, kind: find.kind, level: main.level });
+  };
+  const foundRef = useRef(onFound);
+  foundRef.current = onFound;
 
   useEffect(() => () => { if (swapTimer.current !== null) window.clearTimeout(swapTimer.current); }, []);
 
@@ -134,6 +170,9 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
       level: shown.level,
       look,
       userId,
+      loadout: loadoutOf(packRef.current),
+      finds: old ? [] : finds,
+      onFound: (find) => foundRef.current(find),
       chestOpenable: old ? false : chestOpenable,
       gate: old
         // The gate of the old mountain starts locked and opens in front of the hero.
@@ -163,6 +202,8 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
       return;
     }
     engine.current = started;
+    const pr = packRef.current;
+    worn.current = `${pr.hand}|${pr.top}|${pr.hat}`;
     return () => {
       alive.current = false;
       started.dispose();
@@ -172,14 +213,73 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  // On screen the page behind does not scroll and Escape closes the scene; waiting hidden, it leaves both alone.
+  // What the backpack says the hero holds and wears (the scene itself starts dressed already).
+  useEffect(() => {
+    const signature = `${pack.hand}|${pack.top}|${pack.hat}`;
+    if (worn.current === signature) return;
+    worn.current = signature;
+    engine.current?.equip(loadoutOf(pack));
+  }, [pack]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  // Pictures of the found things are drawn when the backpack is opened (once per thing).
+  useEffect(() => {
+    if (!packOpen) return;
+    const missing = pack.found.filter((key) => !icons[key]);
+    if (missing.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const made = renderItemIcons(missing);
+      if (Object.keys(made).length > 0) setIcons((current) => ({ ...current, ...made }));
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [packOpen, pack.found, icons]);
+
+  const packOpenRef = useRef(packOpen);
+  packOpenRef.current = packOpen;
+  const openPack = () => {
+    if (packOpenRef.current) return;
+    setSelection(null);
+    setOverview(false);
+    setFresh(new Set(pack.found.filter((key) => !pack.seen.includes(key))));
+    commitPack(markSeen(pack));
+    setPackOpen(true);
+    engine.current?.setDressing(true);
+    trackProductEvent("trail_pack_open", { found: pack.found.length });
+  };
+  const closePack = () => {
+    if (!packOpenRef.current) return;
+    setPackOpen(false);
+    engine.current?.setDressing(false);
+  };
+  const toggleItem = (key: string) => {
+    const item = trailItem(key);
+    if (!item) return;
+    const next = equipItem(packRef.current, key);
+    if (next === packRef.current) return;
+    commitPack(next);
+    playUiSound("action");
+    trackProductEvent("trail_item_equip", { slot: item.slot, on: next[item.slot] === key });
+  };
+
+  // On screen the page behind does not scroll and Escape closes the scene (the backpack first); waiting hidden, it leaves both alone.
   useEffect(() => {
     if (!shown) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !coveredRef.current) onClose(); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || coveredRef.current) return;
+      if (packOpenRef.current) closePack();
+      else onClose();
+    };
     window.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = previous; };
+    // closePack only reads refs and the engine ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose, shown]);
 
   useEffect(() => {
@@ -271,6 +371,12 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
           {!noGl && !farewelling ? (
             <button type="button" className={`trail-scene-close${overview ? " is-on" : ""}`} aria-label={overview ? ui("followHero") : ui("overview")} aria-pressed={overview} onClick={toggleOverview}><Mountain size={21} /></button>
           ) : null}
+          {!noGl && !farewelling && ready ? (
+            <button type="button" className={`trail-scene-close${packOpen ? " is-on" : ""}`} aria-label={ui("pack")} aria-pressed={packOpen} onClick={packOpen ? closePack : openPack}>
+              <Backpack size={21} />
+              {unseenCount(pack) > 0 && !packOpen ? <i className="trail-scene-badge">{unseenCount(pack)}</i> : null}
+            </button>
+          ) : null}
         </div>
       </div>
       {news ? (
@@ -284,7 +390,11 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
           {mountain.current >= 0 ? <button type="button" onClick={() => openTask(steps[mountain.current].id)}>{ui("open")}</button> : null}
         </div>
       ) : null}
-      <div className="trail-scene-bottom">
+      {toast && !farewelling ? <p className="trail-scene-toast" role="status">{toast}</p> : null}
+      {packOpen && !farewelling ? (
+        <TrailPack locale={locale} pack={pack} level={main.level} fresh={fresh} icons={icons} onToggle={toggleItem} onTakeOff={() => commitPack(takeOffAll(packRef.current))} onClose={closePack} />
+      ) : null}
+      <div className="trail-scene-bottom" hidden={packOpen}>
         {farewelling ? (
           <button type="button" className="trail-scene-skip" onClick={() => finishFarewell(true)}>{ui("farewellSkip")}</button>
         ) : null}

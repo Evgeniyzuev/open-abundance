@@ -148,7 +148,8 @@
     "test:nova-characters": "node --experimental-strip-types scripts/verify-nova-characters.mjs",
     "test:dream-feed": "node --experimental-strip-types scripts/verify-dream-feed.mjs",
     "test:core-scene": "node --experimental-strip-types scripts/verify-core-scene.mjs",
-    "test:trail-scene": "node --experimental-strip-types scripts/verify-trail-scene.mjs"
+    "test:trail-scene": "node --experimental-strip-types scripts/verify-trail-scene.mjs",
+    "test:trail-pack": "node --experimental-strip-types scripts/verify-trail-pack.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.80",

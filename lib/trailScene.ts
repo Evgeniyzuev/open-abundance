@@ -756,9 +756,19 @@ const TEXT = {
     chestNote: "Награда дня уже ждёт.",
     chestOpen: "Открыть сундук",
     chestDecorTitle: "Сундучок-украшение",
-    chestDecorNote: "Внутри одни блёстки. Настоящие награды дают задания и сундук дня.",
+    chestDecorNote: "Тут пусто, только блёстки. В других сундучках бывают вещи для рюкзака, а настоящие награды дают задания и сундук дня.",
     overview: "Вся гора",
-    followHero: "К герою"
+    followHero: "К герою",
+    pack: "Рюкзак",
+    packCount: "Найдено {n} из\u00A0{m}",
+    packTabHand: "В руки",
+    packTabWear: "Одежда",
+    packTip: "Нажми на вещь, чтобы взять или надеть. Нажми ещё раз, чтобы убрать.",
+    packEmpty: "Пока пусто. Загляни на ступеньки и в сундучки: там лежат вещи.",
+    packMore: "Новые находки откроются на следующих уровнях.",
+    packOff: "Снять всё",
+    packFound: "Найдено: {name}",
+    packUnknown: "Ещё не найдено"
   },
   en: {
     title: "Growth trail",
@@ -825,9 +835,19 @@ const TEXT = {
     chestNote: "Today's reward is waiting.",
     chestOpen: "Open the chest",
     chestDecorTitle: "A decorative chest",
-    chestDecorNote: "Only sparkles inside. Real rewards come from tasks and the daily chest.",
+    chestDecorNote: "Nothing in this one but sparkles. Other little chests may hold things for the backpack; real rewards come from tasks and the daily chest.",
     overview: "Whole mountain",
-    followHero: "Back to the hero"
+    followHero: "Back to the hero",
+    pack: "Backpack",
+    packCount: "Found {n} of\u00A0{m}",
+    packTabHand: "In hand",
+    packTabWear: "Clothes",
+    packTip: "Tap a thing to take it or put it on. Tap again to put it away.",
+    packEmpty: "Nothing yet. Look around the steps and in the little chests: things lie there.",
+    packMore: "New finds open on the next levels.",
+    packOff: "Take everything off",
+    packFound: "Found: {name}",
+    packUnknown: "Not found yet"
   }
 } as const;
 

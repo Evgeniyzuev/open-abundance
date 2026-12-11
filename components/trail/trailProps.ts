@@ -14,6 +14,7 @@ export type PickInfo =
   | { kind: "gate" }
   | { kind: "chest"; tier: number }
   | { kind: "slime"; id: number }
+  | { kind: "item"; id: string }
   | { kind: "nova" }
   | { kind: "hero" };
 
@@ -965,7 +966,7 @@ function chestLid(): THREE.BufferGeometry {
   ]);
 }
 
-export type ChestActor = { tier: number; real: boolean; spot: Spot; stand: Spot; open: (seconds?: number) => void };
+export type ChestActor = { tier: number; real: boolean; spot: Spot; stand: Spot; open: (seconds?: number) => void; /** A faint glimmer: something lies inside. */ hint: (on: boolean) => void };
 
 export function buildChests(kit: Kit, realTier: number | null, pickables: THREE.Object3D[], bursts: Bursts): ChestActor[] {
   const glow = textures.glowTexture();
@@ -974,7 +975,7 @@ export function buildChests(kit: Kit, realTier: number | null, pickables: THREE.
   const lidGeometry = chestLid();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   const hitGeometry = new THREE.BoxGeometry(1.4, 0.8, 1.1);
-  type Live = { group: THREE.Group; lid: THREE.Group; inner: THREE.Sprite; amount: number; openFor: number; real: boolean; column: THREE.Mesh | null; halo: THREE.Sprite | null };
+  type Live = { group: THREE.Group; lid: THREE.Group; inner: THREE.Sprite; amount: number; openFor: number; real: boolean; column: THREE.Mesh | null; halo: THREE.Sprite | null; hint: boolean };
   const live: Live[] = [];
   const actors: ChestActor[] = [];
   kit.layout.tiers.forEach((l, index) => {
@@ -1011,7 +1012,7 @@ export function buildChests(kit: Kit, realTier: number | null, pickables: THREE.
     group.add(hit);
     pickables.push(hit);
     kit.scene.add(group);
-    const liveItem: Live = { group, lid, inner, amount: 0, openFor: 0, real, column, halo };
+    const liveItem: Live = { group, lid, inner, amount: 0, openFor: 0, real, column, halo, hint: false };
     live.push(liveItem);
     const stand = { x: spot.x - l.dir * 1.2, z: spot.z - 0.25 };
     actors.push({
@@ -1023,6 +1024,9 @@ export function buildChests(kit: Kit, realTier: number | null, pickables: THREE.
         if (liveItem.openFor > 0.5) return;
         liveItem.openFor = seconds;
         bursts.emit(new THREE.Vector3(spot.x, l.tier.y + 0.5, spot.z), real ? "#ffd25a" : "#ffe9a0", 34, 1.2);
+      },
+      hint(on) {
+        liveItem.hint = on;
       }
     });
   });
@@ -1032,7 +1036,7 @@ export function buildChests(kit: Kit, realTier: number | null, pickables: THREE.
       const target = item.openFor > 0 ? 1 : 0;
       item.amount += (target - item.amount) * Math.min(1, dt * 8);
       item.lid.rotation.x = -item.amount * 1.85;
-      item.inner.material.opacity = item.amount * 0.95;
+      item.inner.material.opacity = Math.max(item.amount * 0.95, item.hint ? 0.22 + Math.sin(time * 3.2) * 0.1 : 0);
       if (item.halo) {
         item.halo.material.opacity = 0.45 + Math.sin(time * 2.4) * 0.18;
         item.group.position.y += 0;

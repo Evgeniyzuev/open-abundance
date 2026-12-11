@@ -1012,6 +1012,45 @@
 .path-trail-open { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: linear-gradient(135deg, rgba(91,92,255,0.12), rgba(255,179,71,0.18)); color: var(--text); font: inherit; font-size: 0.84rem; font-weight: 800; }
 .trail-scene-news { position: absolute; top: calc(max(12px, var(--safe-top, 0px)) + 132px); left: 16px; right: 70px; max-width: 360px; padding: 10px 14px; border: 0; border-radius: 16px; background: rgba(255, 246, 214, 0.95); color: #5b3d00; font: inherit; font-size: 0.86rem; font-weight: 800; line-height: 1.3; text-align: left; box-shadow: 0 8px 24px rgba(40, 30, 90, 0.2); animation: trail-news-in 0.5s ease both; }
 @keyframes trail-news-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.trail-scene-close { position: relative; }
+.trail-scene-badge { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff5a6e; color: #fff; font-size: 0.72rem; font-style: normal; font-weight: 900; line-height: 20px; text-align: center; text-shadow: none; box-shadow: 0 2px 8px rgba(255, 90, 110, 0.5); }
+.trail-scene-bottom[hidden] { display: none; }
+.trail-scene-toast { position: absolute; left: 50%; bottom: calc(max(18px, var(--safe-bottom, 0px)) + 70px); z-index: 7; max-width: 86%; margin: 0; padding: 9px 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); color: #3b3f9e; font-size: 0.9rem; font-weight: 900; text-align: center; box-shadow: 0 8px 24px rgba(40, 30, 90, 0.22); pointer-events: none; transform: translateX(-50%); animation: trail-toast-in 0.35s ease both; }
+@keyframes trail-toast-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.trail-pack { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; max-height: 52dvh; padding: 10px 14px max(12px, var(--safe-bottom, 0px)); border-radius: 22px 22px 0 0; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); box-shadow: 0 -10px 34px rgba(40, 30, 90, 0.2); touch-action: pan-y; animation: trail-pack-in 0.3s ease both; }
+@keyframes trail-pack-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.trail-pack-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.trail-pack-head div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.trail-pack-head strong { font-size: 1.05rem; font-weight: 900; }
+.trail-pack-head span { font-size: 0.8rem; font-weight: 800; color: #6b5fa8; }
+.trail-pack-x { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: rgba(77, 70, 104, 0.1); color: #4d4668; }
+.trail-pack-tabs { display: flex; gap: 6px; margin: 8px 0 6px; }
+.trail-pack-tabs button { flex: 1; min-height: 34px; border: 0; border-radius: 999px; background: rgba(107, 95, 168, 0.12); color: #4d4668; font: inherit; font-size: 0.86rem; font-weight: 800; }
+.trail-pack-tabs button.is-on { background: linear-gradient(135deg, #ffb347, #ff8a3d); color: #fff; }
+.trail-pack-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 0; padding: 2px 1px 6px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.trail-pack-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 6px 3px 5px; border: 2px solid transparent; border-radius: 16px; background: #f1edff; color: #2e2760; font: inherit; }
+.trail-pack-tile.is-on { border-color: #ff9a3d; background: #fff2dd; }
+.trail-pack-tile.is-new::after { content: ""; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a6e; }
+.trail-pack-tile.is-unknown { border: 2px dashed #cfc9ec; background: #ece9f7; color: #9a94bd; }
+.trail-pack-tile:disabled { opacity: 1; }
+.trail-pack-pic { display: grid; flex: none; place-items: center; width: 44px; height: 44px; font-size: 1.7rem; font-weight: 900; }
+.trail-pack-img { display: block; width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; background-size: contain; }
+.trail-pack-name { display: block; flex: none; width: 100%; height: 2.3em; overflow: hidden; font-size: 0.7rem; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.trail-pack-mark { position: absolute; top: 4px; left: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #ff9a3d; color: #fff; font-size: 0.7rem; font-style: normal; font-weight: 900; }
+.trail-pack-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 6px; }
+.trail-pack-foot p:empty { display: none; }
+.trail-pack-foot p { margin: 0; font-size: 0.74rem; font-weight: 700; line-height: 1.3; color: #6b5fa8; }
+.trail-pack-foot button { flex: none; margin-left: auto; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(77, 70, 104, 0.12); color: #4d4668; font: inherit; font-size: 0.82rem; font-weight: 800; }
+.trail-pack-foot button:disabled { opacity: 0.45; }
+@media (min-width: 700px) {
+  .trail-pack { left: 50%; right: auto; bottom: 12px; width: min(560px, calc(100% - 24px)); border-radius: 22px; transform: translateX(-50%); animation: none; }
+  .trail-pack-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+/* A phone held sideways has no height for a sheet at the bottom: the backpack becomes a panel at the right edge. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .trail-pack { top: 8px; right: 8px; bottom: 8px; left: auto; width: min(360px, 46vw); max-height: none; padding: 10px 12px 10px; transform: none; }
+  .trail-pack-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .trail-scene--waiting { display: grid; place-items: center; }
 .trail-scene--waiting p { margin: 0; padding: 0 24px; color: #fff; font-weight: 800; text-align: center; text-shadow: 0 1px 8px rgba(30, 40, 90, 0.45); }
 .trail-scene--waiting .trail-scene-close { position: absolute; top: max(12px, var(--safe-top, 0px)); right: 12px; }
@@ -1042,5 +1081,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .trail-entry-cloud--a, .trail-entry-cloud--b, .trail-entry-hero, .trail-entry.has-news::after { animation: none; }
-  .trail-scene-news { animation: none; }
+  .trail-scene-news, .trail-scene-toast, .trail-pack { animation: none; }
 }

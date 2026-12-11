@@ -3,12 +3,14 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { coreSceneQuality } from "@/lib/coreScene";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
-  HERO_R, clampWalk, dropSpots, launchLanding, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
+  HERO_R, clampWalk, dropSpots, freeSpot, launchLanding, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
   type Leg, type TourStop, type TrailSeen, type TrailStep
 } from "@/lib/trailScene";
+import { lootRng, trailItem, type TrailFind, type TrailLoadout } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
-import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type Look } from "./trailActors";
-import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
+import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type HeroLoadout, type Look } from "./trailActors";
+import { buildDisplay, buildHat, buildHeld, buildTop, rarityColor } from "./trailItems";
+import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, hitArea, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
 import * as textures from "./trailTextures";
 import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, trailQuality, type FrameInfo } from "./trailWorld";
 
@@ -55,9 +57,24 @@ export type TrailEngineOptions = {
    * unlocks and opens, the hero goes in, and `onDone` asks for the mountain of the new level. No taps, no record of what is seen.
    */
   farewell?: { onDone: () => void };
+  /** What the hero holds and wears (the backpack). */
+  loadout: TrailLoadout;
+  /** What can be found on this mountain: lying on a step, or in the chest of a step. */
+  finds: TrailFind[];
+  /** The hero picked something up (it flew into the backpack). */
+  onFound: (find: TrailFind) => void;
 };
 
-export type TrailEngine = { dispose: () => void; goToCurrent: () => void; setOverview: (on: boolean) => void; markTaken: (index: number) => void };
+export type TrailEngine = {
+  dispose: () => void;
+  goToCurrent: () => void;
+  setOverview: (on: boolean) => void;
+  markTaken: (index: number) => void;
+  /** Dresses the hero in what the backpack says. */
+  equip: (loadout: TrailLoadout) => void;
+  /** The backpack is open: the camera comes close and the hero shows what he wears. */
+  setDressing: (on: boolean) => void;
+};
 
 const SPEED = 3.4;
 /** How far the camera may go from the hero (the default view is already far: a tall phone screen shows little around the hero). */
@@ -66,7 +83,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 const smooth = (value: number) => value * value * (3 - 2 * value);
 
-type After = { step?: number; chest?: number; gate?: boolean; blocked?: number | null } | null;
+type After = { step?: number; chest?: number; gate?: boolean; item?: string; blocked?: number | null } | null;
 
 /**
  * «Тропа роста» engine: builds the terraced mountain, runs the hero (free walking on a terrace, platforms between
@@ -161,6 +178,15 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const hero = buildHero(look, blob);
   scene.add(hero.group);
   pickables.push(hero.hit);
+  const toLoadout = (next: TrailLoadout): HeroLoadout => {
+    const hat = next.hat ? buildHat(next.hat) : null;
+    return {
+      hand: next.hand ? buildHeld(next.hand) : null,
+      hat: hat ? { object: hat, coversHair: Boolean(trailItem(next.hat)?.coversHair) } : null,
+      top: next.top ? buildTop(next.top) : null
+    };
+  };
+  hero.equip(toLoadout(options.loadout));
   buildNova(kit, pickables, "/nova-fox-robot.webp");
   const slimes = buildSlimes(kit, pickables, bursts, blob);
   buildBirds(kit);
@@ -182,6 +208,82 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   let yaw = 0;
   let yawTarget = 0;
   options.onTier(tier);
+
+  // The backpack on the mountain: something lies on a step (a loose find) or waits in the chest of a step (a chest find; the
+  // chest glimmers). Taking it is cosmetic: the item flies into the backpack, nothing is paid and no task depends on it. The
+  // chest of the day on the hero's step is the real one and has no finds.
+  const realChestTier = chestOpenable ? Math.min(homeTier, layout.count - 1) : null;
+  const findsHere = farewell ? [] : options.finds.filter((find) => find.tier >= 0 && find.tier < layout.count && !(find.kind === "chest" && find.tier === realChestTier));
+  type Pickup = {
+    find: TrailFind;
+    group: THREE.Group;
+    floater: THREE.Group;
+    glow: THREE.Sprite;
+    ring: THREE.Mesh | null;
+    hit: THREE.Mesh | null;
+    x: number;
+    z: number;
+    phase: number;
+    /** idle: lies there; rise: comes out of the chest; fly: on its way to the hero; done: in the backpack. */
+    state: "idle" | "rise" | "fly" | "done";
+    t: number;
+    from: THREE.Vector3;
+  };
+  const pickups: Pickup[] = [];
+  const chestFinds = new Map<number, TrailFind>();
+  const glowMap = findsHere.length > 0 ? textures.glowTexture() : null;
+  const spark = new THREE.Vector3();
+  const itemSpot = (find: TrailFind): { x: number; z: number } => {
+    const spot = freeSpot(layout, find.tier, lootRng(find), { r: 0.6, edge: 1.2, avoid: kit.avoid[find.tier], tries: 160 });
+    if (spot) return spot;
+    const land = layout.tiers[find.tier].landUp;
+    return clampWalk(layout, find.tier, land.x + 1.8, land.z);
+  };
+  const makePickup = (find: TrailFind, spot: { x: number; z: number }, fromChest: boolean): Pickup | null => {
+    const display = buildDisplay(find.item);
+    if (!display || !glowMap) return null;
+    const color = rarityColor(find.item);
+    const group = new THREE.Group();
+    group.position.set(spot.x, layout.tiers[find.tier].tier.y, spot.z);
+    const floater = new THREE.Group();
+    display.object.scale.setScalar(display.display);
+    display.object.rotation.x = display.tilt * 0.6;
+    floater.add(display.object);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(2.1);
+    floater.add(glow);
+    floater.position.y = fromChest ? 0.5 : 0.95;
+    group.add(floater);
+    let ring: THREE.Mesh | null = null;
+    let hit: THREE.Mesh | null = null;
+    if (!fromChest) {
+      ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.4, 0.52, 28),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.04;
+      group.add(ring);
+      hit = hitArea(new THREE.SphereGeometry(0.8, 8, 6), { kind: "item", id: find.id });
+      hit.position.y = 0.9;
+      group.add(hit);
+      pickables.push(hit);
+    }
+    kit.scene.add(group);
+    const pickup: Pickup = { find, group, floater, glow, ring, hit, x: spot.x, z: spot.z, phase: lootRng(find)() * Math.PI * 2, state: fromChest ? "rise" : "idle", t: 0, from: new THREE.Vector3() };
+    pickups.push(pickup);
+    return pickup;
+  };
+  for (const find of findsHere) {
+    if (find.kind === "loose") {
+      const spot = itemSpot(find);
+      makePickup(find, spot, false);
+      kit.avoid[find.tier].push({ x: spot.x, z: spot.z, r: 0.6 });
+    } else if (chests.some((chest) => chest.tier === find.tier)) {
+      chestFinds.set(find.tier, find);
+      chests.find((chest) => chest.tier === find.tier)?.hint(true);
+    }
+  }
 
   // Camera.
   const aspectOf = () => host.clientWidth / Math.max(1, host.clientHeight);
@@ -251,6 +353,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       controls,
       state: () => ({ tier, x, y, z, mode, legs: legs.length, finale: finale?.stage ?? null }),
       slimePos: (id: number) => slimes.position(id),
+      pickups: () => pickups.map((pickup) => ({ id: pickup.find.id, item: pickup.find.item, tier: pickup.find.tier, kind: pickup.find.kind, state: pickup.state, x: pickup.x, z: pickup.z })),
+      chestFindTiers: () => [...chestFinds.keys()],
       pickPos: (kind: string, onTier?: number) => {
         const found = pickables.find((object) => {
           const pick = object.userData?.pick as { kind?: string; tier?: number } | undefined;
@@ -271,18 +375,127 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const waveNow = () => { waveT = 1.6; idleTime = 0; };
   const here = () => ({ tier, x, z });
 
+  // Finds: from lying on a step (or coming out of a chest) to the hero's chest and into the backpack.
+  const flyTarget = new THREE.Vector3();
+  const beginFlight = (pickup: Pickup) => {
+    if (pickup.state === "fly" || pickup.state === "done") return;
+    pickup.state = "fly";
+    pickup.t = 0;
+    pickup.floater.getWorldPosition(pickup.from);
+    pickup.group.position.copy(pickup.from);
+    pickup.floater.position.set(0, 0, 0);
+    pickup.floater.scale.setScalar(1);
+    if (pickup.ring) pickup.ring.visible = false;
+    if (pickup.hit) {
+      const at = pickables.indexOf(pickup.hit);
+      if (at >= 0) pickables.splice(at, 1);
+      pickup.hit = null;
+    }
+    playUiSound("action");
+  };
+  const arrive = (pickup: Pickup) => {
+    pickup.state = "done";
+    pickup.group.visible = false;
+    bursts.emit(spark.set(x, y + 1.0, z), rarityColor(pickup.find.item), 26, 0.9);
+    playUiSound("reward");
+    waveNow();
+    options.onFound(pickup.find);
+  };
+  const updatePickups = (dt: number, elapsed: number) => {
+    for (const pickup of pickups) {
+      if (pickup.state === "done") continue;
+      if (pickup.state === "idle") {
+        pickup.floater.position.y = 0.95 + Math.sin(elapsed * 2 + pickup.phase) * 0.12;
+        pickup.floater.rotation.y = elapsed * 1.1 + pickup.phase;
+        pickup.glow.material.opacity = 0.55 + Math.sin(elapsed * 3 + pickup.phase) * 0.2;
+        pickup.ring?.scale.setScalar(1 + Math.sin(elapsed * 2.4 + pickup.phase) * 0.07);
+        continue;
+      }
+      pickup.t += dt;
+      if (pickup.state === "rise") {
+        // Out of the open chest: up and growing, then on to the hero.
+        const k = smooth(clamp01(pickup.t / 0.9));
+        pickup.floater.position.y = lerp(0.5, 1.75, k);
+        pickup.floater.scale.setScalar(lerp(0.35, 1, k));
+        pickup.floater.rotation.y = elapsed * 2.2;
+        if (pickup.t >= 1.0) beginFlight(pickup);
+      } else {
+        const k = smooth(clamp01(pickup.t / 0.55));
+        flyTarget.set(x, y + 1.0, z);
+        pickup.group.position.lerpVectors(pickup.from, flyTarget, k);
+        pickup.floater.scale.setScalar(lerp(1, 0.35, k));
+        pickup.floater.rotation.y = elapsed * 6;
+        if (pickup.t >= 0.55) arrive(pickup);
+      }
+    }
+  };
+  /** The hero walks over something lying on his step: it jumps into the backpack. */
+  const checkPickups = () => {
+    if (mode === "jump" || mode === "charge" || mode === "enter") return;
+    for (const pickup of pickups) {
+      if (pickup.state === "idle" && pickup.hit && pickup.find.tier === tier && Math.hypot(pickup.x - x, pickup.z - z) < 0.85) beginFlight(pickup);
+    }
+  };
+  /** The hero opened the chest of this step: what waits inside comes out. */
+  const openChestFind = (chestTier: number): boolean => {
+    const find = chestFinds.get(chestTier);
+    const chest = chests.find((item) => item.tier === chestTier);
+    if (!find || !chest) return false;
+    chestFinds.delete(chestTier);
+    chest.hint(false);
+    makePickup(find, chest.spot, true);
+    return true;
+  };
+
+  /** The backpack changed what the hero holds and wears. */
+  const equip = (next: TrailLoadout) => {
+    hero.equip(toLoadout(next));
+    bursts.emit(spark.set(x, y + 1.0, z), "#ffffff", 16, 0.7);
+  };
+
+  // The backpack is open: the camera comes close to the hero and puts him above the sheet, and a tap on the scene only makes
+  // him wave. Closing it takes the camera back to where the person had it.
+  let dressing = false;
+  const dressOffset = new THREE.Vector3(1.0, 1.6, 6.2);
+  const savedOffset = new THREE.Vector3();
+  let hasSaved = false;
+  const dressFocus = () => heroFocus.set(x, y - 0.55, z);
+  const setDressing = (on: boolean) => {
+    if (farewell || on === dressing) return;
+    dressing = on;
+    options.onSelect(null);
+    if (on) {
+      setOverview(false);
+      savedOffset.copy(camera.position).sub(controls.target);
+      hasSaved = true;
+      dressOffset.z = aspectOf() < 0.9 ? 6.2 : 7.2;
+      cine.on = true;
+      cine.follow = true;
+      cine.offset.copy(dressOffset);
+      cine.holdUntil = time + 1.4;
+    } else if (hasSaved) {
+      hasSaved = false;
+      cine.offset.copy(savedOffset);
+      cine.holdUntil = time + 1.4;
+    }
+  };
+
   // The farewell finale at the gate: the camera comes close, the gate unlocks and opens, the hero cheers and walks in.
   type Finale = { stage: "approach" | "unlock" | "cheer" | "enter" | "done"; t: number };
   let finale: Finale | null = null;
   let farewellDone = false;
   const gateLight = new THREE.Vector3(layout.gate.x, layout.gate.y + 2.0, layout.gate.z + 0.9);
-  const cine = { on: false, target: new THREE.Vector3(layout.gate.x, layout.gate.y + 2.2, layout.gate.z + 0.5), offset: new THREE.Vector3(0, 2.4, 11.5) };
+  // The camera led by the scene itself: at the gate in the farewell, close to the hero while the backpack is open.
+  // `holdUntil` is how long it keeps the wanted offset; `follow` goes back to following the hero.
+  const cine = { on: false, follow: false, holdUntil: 0, target: new THREE.Vector3(layout.gate.x, layout.gate.y + 2.2, layout.gate.z + 0.5), offset: new THREE.Vector3(0, 2.4, 11.5) };
   const ENTER_SPEED = 1.9;
   /** The marble steps in front of the gate (local z in front of it: the first step is 0.1 high, the top is 0.3). */
   const stairHeight = (localZ: number) => (localZ > 1.85 ? 0.1 : localZ > 1.3 ? 0.2 : 0.3);
   const beginFinale = () => {
     finale = { stage: "approach", t: 0 };
     cine.on = true;
+    cine.follow = false;
+    cine.holdUntil = Infinity;
     yawTarget = Math.PI;
     options.onSelect(null);
   };
@@ -348,6 +561,14 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       options.onSelect({ kind: "stone", index: arrival.step });
       return;
     }
+    if (arrival?.item !== undefined) {
+      const pickup = pickups.find((item) => item.find.id === arrival.item);
+      // Arrived next to it: it jumps into the backpack. A way that was blocked by a sleeping platform says so below.
+      if (pickup && pickup.state === "idle" && pickup.find.tier === tier && Math.hypot(pickup.x - x, pickup.z - z) < 1.4) {
+        beginFlight(pickup);
+        return;
+      }
+    }
     if (arrival?.gate && farewell) {
       beginFinale();
       return;
@@ -363,6 +584,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
         chest.open();
         playUiSound("chestOpen");
         waveNow();
+        // A chest with something in it says nothing about being only an ornament.
+        if (openChestFind(arrival.chest)) return;
         if (!decorNoted) {
           decorNoted = true;
           options.onSelect({ kind: "decor" });
@@ -461,6 +684,12 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     goTo(chestTier, stand.x, stand.z, { chest: chestTier });
   };
 
+  const tapItem = (id: string) => {
+    const pickup = pickups.find((item) => item.find.id === id);
+    if (!pickup || pickup.state !== "idle") return;
+    goTo(pickup.find.tier, pickup.x, pickup.z, { item: id });
+  };
+
   const handlePick = (info: PickInfo) => {
     if (info.kind === "stone") tapStone(info.step);
     else if (info.kind === "pad") tapPad(info.tier);
@@ -472,7 +701,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       const at = slimes.position(info.id);
       if (at && mode === "idle") yawTarget = Math.atan2(at.x - x, at.z - z);
       waveNow();
-    } else if (info.kind === "nova") options.onNova();
+    } else if (info.kind === "item") tapItem(info.id);
+    else if (info.kind === "nova") options.onNova();
     else if (info.kind === "hero") { waveNow(); playUiSound("action"); }
   };
 
@@ -480,6 +710,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const ndc = new THREE.Vector2();
   const handleTap = (clientX: number, clientY: number) => {
     if (farewell) return;
+    if (dressing) { waveNow(); playUiSound("action"); return; }
     const rect = renderer.domElement.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -738,18 +969,21 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     hero.animate(dt, time, { walk: walkBlend, jump: jumpAmount, crouch: crouchAmount, wave: waveAmount, lift: Math.max(0, y - groundY(tier, x, z)) });
     frameInfo.hero.set(x, y, z);
     frameInfo.heroTier = tier;
+    checkPickups();
+    updatePickups(dt, time);
 
     // The camera keeps the angle the person gave it and follows the hero (or shows the whole mountain).
-    cameraTarget.copy(cine.on ? cine.target : overview ? mountain : focusOf());
+    cameraTarget.copy(cine.on ? (cine.follow ? (dressing ? dressFocus() : focusOf()) : cine.target) : overview ? mountain : focusOf());
     controls.target.lerp(cameraTarget, 1 - Math.exp(-dt * (cine.on ? 2.2 : overview ? 2.4 : 3.2)));
     camera.position.add(tmp.copy(controls.target).sub(previousTarget));
     previousTarget.copy(controls.target);
-    if (cine.on) {
-      // The farewell: the camera goes to the front of the gate and looks at the doorway from a little above.
+    if (cine.on && time < cine.holdUntil) {
+      // The farewell: the camera goes to the front of the gate and looks at the doorway from a little above. The backpack:
+      // it comes close to the hero (and, when the backpack closes, goes back to where it was).
       const offset = tmp.copy(camera.position).sub(controls.target);
       offset.lerp(cine.offset, 1 - Math.exp(-dt * 1.8));
       camera.position.copy(controls.target).add(offset);
-    }
+    } else if (cine.on && cine.follow && !dressing) cine.on = false;
     if (overview || returning) {
       const wanted = overview ? overviewDistance : storedDistance;
       const offset = tmp.copy(camera.position).sub(controls.target);
@@ -798,7 +1032,16 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     goToCurrent,
     setOverview,
     markTaken: (index) => stones.markTaken(index),
+    equip,
+    setDressing,
     dispose() {
+      // Something on its way to the backpack when the scene closes is still found.
+      for (const pickup of pickups) {
+        if (pickup.state === "rise" || pickup.state === "fly") {
+          pickup.state = "done";
+          options.onFound(pickup.find);
+        }
+      }
       stopped = true;
       running = false;
       cancelAnimationFrame(frameId);

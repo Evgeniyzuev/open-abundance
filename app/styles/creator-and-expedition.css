@@ -961,6 +961,8 @@
 .core-scene-hint { margin: 0; font-size: 0.85rem; opacity: 0.6; }
 .core-scene-tap { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 18px; background: rgba(255,255,255,0.1); backdrop-filter: blur(8px); }
 .core-scene-tap button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #ffd27a; color: #2a1a3a; font: inherit; font-weight: 900; }
+.core-scene--embedded { position: relative; inset: auto; z-index: auto; height: 230px; margin: -4px 0 4px; border-radius: 20px; overflow: hidden; touch-action: pan-y; }
+.core-scene-expand { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.16); color: #fff; font: inherit; font-size: 0.78rem; font-weight: 800; backdrop-filter: blur(6px); }
 .core-scene-nogl { position: absolute; top: 45%; left: 24px; right: 24px; text-align: center; opacity: 0.85; }
 .core-reactor-3d { position: absolute; z-index: 3; inset: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .core-reactor-3d-badge { position: absolute; z-index: 3; right: -2px; bottom: 0; padding: 1px 5px; border-radius: 999px; background: #ffd27a; color: #2a1a3a; font-size: 0.6rem; font-weight: 900; pointer-events: none; }

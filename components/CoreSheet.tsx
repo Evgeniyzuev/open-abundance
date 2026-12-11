@@ -1,7 +1,7 @@
 "use client";
 
 import { Calculator, ChevronLeft, ChevronRight, History, PlusCircle, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Sheet from "@/components/ui/Sheet";
 import type { MessageKey } from "@/lib/i18n";
 
@@ -27,6 +27,8 @@ type CoreSheetProps = {
   onReinvest: () => void;
   onCalculator: () => void;
   onHistory: () => void;
+  /** The living 3D Core shown at the top of the sheet. */
+  scene?: ReactNode;
 };
 
 /**
@@ -34,7 +36,7 @@ type CoreSheetProps = {
  * view tells what Core is as four short pages. Nothing here changes data: each action only moves
  * the person to the existing control that does.
  */
-export default function CoreSheet({ open, initialView, t, levelText, balanceText, dailyText, canTopup, onClose, onTopup, onReinvest, onCalculator, onHistory }: CoreSheetProps) {
+export default function CoreSheet({ open, initialView, t, levelText, balanceText, dailyText, canTopup, onClose, onTopup, onReinvest, onCalculator, onHistory, scene }: CoreSheetProps) {
   const [view, setView] = useState<"menu" | "story">(initialView);
   const [page, setPage] = useState(0);
 
@@ -55,6 +57,7 @@ export default function CoreSheet({ open, initialView, t, levelText, balanceText
 
   return (
     <Sheet bare className="core-sheet" titleId="core-sheet-title" onClose={onClose}>
+        {scene}
         <header className="core-sheet-head">
           <div>
             <span>{levelText}</span>

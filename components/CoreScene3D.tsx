@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -9,8 +9,8 @@ import { computeCoreTicker } from "@/lib/coreTicker";
 import { trackProductEvent } from "@/lib/productAnalytics";
 
 const TEXT = {
-  ru: { title: "Твоё ядро", level: "уровень", perSecond: "в секунду", today: "сегодня", hint: "Крути пальцем, приближай двумя. Тапни по ядру.", tap: "Ядро растёт от действий. Задание дня ждёт.", go: "К заданиям", close: "Закрыть", noGl: "Этот телефон не показывает 3D. Ядро живёт на экране Core." },
-  en: { title: "Your Core", level: "level", perSecond: "per second", today: "today", hint: "Drag to turn, pinch to zoom. Tap the Core.", tap: "Core grows from actions. Today's task is waiting.", go: "To tasks", close: "Close", noGl: "This phone can't show 3D. Your Core lives on the Core screen." }
+  ru: { title: "Твоё ядро", level: "уровень", perSecond: "в секунду", today: "сегодня", hint: "Крути пальцем, приближай двумя. Тапни по ядру.", expand: "Ядро в 3D", tap: "Ядро растёт от действий. Задание дня ждёт.", go: "К заданиям", close: "Закрыть", noGl: "Этот телефон не показывает 3D. Ядро живёт на экране Core." },
+  en: { title: "Your Core", level: "level", perSecond: "per second", today: "today", hint: "Drag to turn, pinch to zoom. Tap the Core.", expand: "Core in 3D", tap: "Core grows from actions. Today's task is waiting.", go: "To tasks", close: "Close", noGl: "This phone can't show 3D. Your Core lives on the Core screen." }
 };
 
 const NOISE = `
@@ -86,7 +86,11 @@ function playPulse(audio: { context: AudioContext | null }) {
  * level; the energy stream follows the real Core income; a tap makes it pulse. Everything is drawn by code
  * (shaders and particles), loaded only when opened; weak phones get a lighter scene.
  */
-export default function CoreScene3D({ balance, level, reinvestPercent, locale, onClose }: { balance: number; level: number; reinvestPercent: number; locale: string; onClose: () => void }) {
+/**
+ * Full screen (default) or embedded at the top of the Core sheet (`embedded`): the embedded scene has no HUD,
+ * no zoom and no scroll lock, only the orb you can turn and tap, plus a button that opens the full scene.
+ */
+export default function CoreScene3D({ balance, level, reinvestPercent, locale, onClose, embedded = false, onExpand }: { balance: number; level: number; reinvestPercent: number; locale: string; onClose: () => void; embedded?: boolean; onExpand?: () => void }) {
   const mount = useRef<HTMLDivElement | null>(null);
   const [noGl, setNoGl] = useState(false);
   const [tapped, setTapped] = useState(false);
@@ -94,14 +98,15 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
   const text = TEXT[locale === "ru" ? "ru" : "en"];
 
   useEffect(() => {
+    if (embedded) return;
     const timer = window.setInterval(() => setNow(new Date()), 100);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [embedded]);
 
   useEffect(() => {
     const host = mount.current;
     if (!host) return;
-    trackProductEvent("core_scene_opened", { level });
+    trackProductEvent("core_scene_opened", { level, embedded });
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const quality: CoreSceneQuality = coreSceneQuality({
       cores: navigator.hardwareConcurrency ?? 4,
@@ -125,7 +130,7 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, host.clientWidth / host.clientHeight, 0.1, 200);
-    const home = new THREE.Vector3(0, 0.6, 6.2);
+    const home = embedded ? new THREE.Vector3(0, 0.4, 4.6) : new THREE.Vector3(0, 0.6, 6.2);
     camera.position.copy(home);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -135,6 +140,7 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
     controls.maxDistance = 11;
     controls.autoRotate = !reduced;
     controls.autoRotateSpeed = 0.6;
+    controls.enableZoom = !embedded;
 
     const sprite = glowTexture();
     const coolColor = new THREE.Color(look.color);
@@ -307,7 +313,7 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
       emit(Math.min(max / 3, 60), 2.2);
       playPulse(audio);
       try { navigator.vibrate?.(15); } catch { /* none */ }
-      setTapped(true);
+      if (!embedded) setTapped(true);
       trackProductEvent("core_scene_tap", {});
     };
     renderer.domElement.addEventListener("pointerdown", onDown);
@@ -396,18 +402,30 @@ export default function CoreScene3D({ balance, level, reinvestPercent, locale, o
       renderer.domElement.remove();
       void audio.context?.close().catch(() => undefined);
     };
-  }, [balance, level]);
+  }, [balance, level, embedded]);
 
   useEffect(() => {
+    if (embedded) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = previous; };
-  }, [onClose]);
+  }, [onClose, embedded]);
 
   const ticker = computeCoreTicker({ balance, reinvestPercent, now });
   const money = (value: number, decimals: number) => `$${value.toLocaleString(locale === "ru" ? "ru-RU" : "en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+
+  if (embedded) {
+    return (
+      <div className="core-scene core-scene--embedded">
+        <div ref={mount} className="core-scene-canvas" />
+        {noGl ? null : (
+          <button type="button" className="core-scene-expand" onClick={onExpand}><Maximize2 size={14} /> {text.expand}</button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="core-scene" role="dialog" aria-modal="true" aria-label={text.title}>

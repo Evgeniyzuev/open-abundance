@@ -1059,6 +1059,20 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
           onReinvest={() => goToCoreControl(".reinvest-panel")}
           onCalculator={() => goToCoreControl(".calculator-panel", () => setCalculatorOpen(true))}
           onHistory={() => goToCoreControl(".history-section", () => setHistoryOpen(true))}
+          scene={coreSceneOpen ? null : (
+            <CoreScene3D
+              embedded
+              balance={core.balance}
+              level={core.level}
+              reinvestPercent={core.reinvest_percent}
+              locale={locale}
+              onClose={closeCoreSheet}
+              onExpand={() => {
+                closeCoreSheet();
+                setCoreSceneOpen(true);
+              }}
+            />
+          )}
         />
       ) : null}
 

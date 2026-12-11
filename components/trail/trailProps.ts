@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { trailColor, type Spot, type TrailStep, type TrailStepState } from "@/lib/trailScene";
+import { fbm, trailColor, type Spot, type TrailStep, type TrailStepState } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
 import { matrixAt, merge, part, type Kit } from "./trailWorld";
 
@@ -420,94 +420,311 @@ export function buildPads(kit: Kit, done: boolean[], pickables: THREE.Object3D[]
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The gate on the summit
+// The gate on the summit: a stone passage cut into the rock, with a sign for the level behind it
 
-export function buildGate(kit: Kit, progress: number, pickables: THREE.Object3D[]) {
+export type GateOptions = {
+  /** The Core has reached the level behind the gate. */
+  open: boolean;
+  /** 0..1: how far the Core is from the previous level to the one behind the gate. */
+  progress: number;
+  /** The sign: «Уровень 4» and a line under it. */
+  title: string;
+  sub: string;
+};
+
+const GATE_R = 1.12; // half width of the opening
+const GATE_SPRING = 2.45; // where the arch starts
+const GATE_W = 4.2;
+const GATE_H = 4.7;
+const GATE_DEPTH = 1.5;
+
+/** The marble block of the gate with an arched passage through it (z from -depth/2 to +depth/2). */
+function gateFrame(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  const chamfer = 0.45;
+  shape.moveTo(-GATE_W / 2, 0);
+  shape.lineTo(GATE_W / 2, 0);
+  shape.lineTo(GATE_W / 2, GATE_H - chamfer);
+  shape.lineTo(GATE_W / 2 - chamfer, GATE_H);
+  shape.lineTo(-GATE_W / 2 + chamfer, GATE_H);
+  shape.lineTo(-GATE_W / 2, GATE_H - chamfer);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-GATE_R, 0);
+  hole.lineTo(-GATE_R, GATE_SPRING);
+  hole.absarc(0, GATE_SPRING, GATE_R, Math.PI, 0, true);
+  hole.lineTo(GATE_R, 0);
+  hole.closePath();
+  shape.holes.push(hole);
+  const block = new THREE.ExtrudeGeometry(shape, { depth: GATE_DEPTH, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 2, curveSegments: 28 });
+  block.translate(0, 0, -GATE_DEPTH / 2);
+  return block;
+}
+
+/** A craggy rock: a lumpy sphere, darker at its foot and lighter at its top. */
+function rockLump(sx: number, sy: number, sz: number, seed: number, low: string, high: string): THREE.BufferGeometry {
+  const sphere = new THREE.IcosahedronGeometry(1, 2);
+  const position = sphere.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < position.count; i += 1) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const bump = 0.74 + 0.5 * fbm(x * 1.6 + seed, y * 1.6 + seed * 0.7, z * 1.6 - seed, 3);
+    position.setXYZ(i, x * bump * sx, y * bump * sy, z * bump * sz);
+  }
+  const flat = sphere.toNonIndexed();
+  flat.computeVertexNormals();
+  const pos = flat.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  const a = new THREE.Color(low);
+  const b = new THREE.Color(high);
+  const moss = new THREE.Color("#79b567");
+  const tint = new THREE.Color();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const v0 = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 3) {
+    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    const k = Math.max(0, Math.min(1, (y / sy + 1) / 2 + (Math.sin(seed + i) * 0.08)));
+    tint.copy(a).lerp(b, k);
+    // Faces that look up carry a little moss.
+    v0.fromBufferAttribute(pos, i);
+    e1.fromBufferAttribute(pos, i + 1).sub(v0);
+    e2.fromBufferAttribute(pos, i + 2).sub(v0);
+    const up = e1.cross(e2).normalize().y;
+    if (up > 0.45) tint.lerp(moss, Math.min(0.6, (up - 0.45) * 1.3 + Math.sin(seed * 3 + i) * 0.05));
+    for (let j = 0; j < 3; j += 1) colors.set([tint.r, tint.g, tint.b], (i + j) * 3);
+  }
+  flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return flat;
+}
+
+function gateSignTexture(options: GateOptions): THREE.CanvasTexture {
+  return textures.canvasTexture(768, 236, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const radius = 34;
+    const pad = 14;
+    c.beginPath();
+    c.roundRect(pad, pad, w - pad * 2, h - pad * 2, radius);
+    const body = c.createLinearGradient(0, 0, 0, h);
+    body.addColorStop(0, "#fffaf0");
+    body.addColorStop(1, "#ebe2cd");
+    c.fillStyle = body;
+    c.fill();
+    c.lineWidth = 9;
+    c.strokeStyle = options.open ? "#f0b52f" : "#d6a53a";
+    c.stroke();
+    c.beginPath();
+    c.roundRect(pad + 14, pad + 14, w - (pad + 14) * 2, h - (pad + 14) * 2, radius - 14);
+    c.lineWidth = 2;
+    c.strokeStyle = "rgba(160,120,40,0.45)";
+    c.stroke();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#2c2f66";
+    c.font = "900 96px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    c.fillText(options.title, w / 2, h * 0.4, w - 110);
+    c.fillStyle = options.open ? "#1f8a4c" : "#7a6420";
+    c.font = "800 50px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    c.fillText(options.sub, w / 2, h * 0.76, w - 110);
+  });
+}
+
+function lockTexture(): THREE.CanvasTexture {
+  return textures.canvasTexture(128, 128, (c) => {
+    c.clearRect(0, 0, 128, 128);
+    c.lineWidth = 11;
+    c.strokeStyle = "#e6e9ff";
+    c.lineCap = "round";
+    c.beginPath();
+    c.arc(64, 54, 22, Math.PI, 0);
+    c.lineTo(86, 62);
+    c.moveTo(42, 54);
+    c.lineTo(42, 62);
+    c.stroke();
+    c.fillStyle = "#e6e9ff";
+    c.beginPath();
+    c.roundRect(32, 60, 64, 48, 10);
+    c.fill();
+    c.fillStyle = "#4b57c9";
+    c.beginPath();
+    c.arc(64, 82, 7, 0, Math.PI * 2);
+    c.fill();
+    c.fillRect(61, 84, 6, 14);
+  });
+}
+
+export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Object3D[]) {
   const { gate } = kit.layout;
+  const { open, progress } = options;
   const glow = textures.glowTexture();
   const group = new THREE.Group();
   group.position.set(gate.x, gate.y, gate.z);
 
-  const marble = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const dais = merge([
-    part(new THREE.CylinderGeometry(2.0, 2.1, 0.12, 40), "#ece6d8", matrixAt(0, 0.06, 0, 1, 1, 0.8), 0.1, 301),
-    part(new THREE.CylinderGeometry(1.65, 1.75, 0.12, 40), "#f3eee2", matrixAt(0, 0.18, 0, 1, 1, 0.8), 0.1, 302),
-    part(new THREE.CylinderGeometry(1.3, 1.4, 0.12, 40), "#faf6ec", matrixAt(0, 0.3, 0, 1, 1, 0.8), 0.1, 303)
+  // The mountain the gate is cut into, and the steps up to it (the lumps carry their own colours).
+  const lump = (geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) => geometry.applyMatrix4(matrix);
+  const rock = merge([
+    lump(rockLump(3.3, 3.0, 2.3, 3, "#564f47", "#a09481"), matrixAt(0, 2.1, -3.45)),
+    lump(rockLump(1.9, 2.1, 1.7, 7, "#5b534a", "#a69a86"), matrixAt(-3.55, 1.0, -1.1)),
+    lump(rockLump(2.0, 1.9, 1.7, 9, "#5b534a", "#a69a86"), matrixAt(3.6, 0.9, -1.0)),
+    lump(rockLump(2.6, 1.5, 1.5, 13, "#635a50", "#ada18d"), matrixAt(0.1, 4.75, -1.15)),
+    lump(rockLump(1.3, 1.1, 1.1, 17, "#625950", "#aa9e8a"), matrixAt(-2.3, 4.2, -0.9)),
+    lump(rockLump(1.2, 1.0, 1.0, 19, "#625950", "#aa9e8a"), matrixAt(2.4, 4.1, -0.9))
   ]);
-  const daisMesh = new THREE.Mesh(dais, marble);
-  daisMesh.castShadow = true;
-  daisMesh.receiveShadow = true;
-  group.add(daisMesh);
+  const rockMesh = new THREE.Mesh(rock, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  rockMesh.castShadow = true;
+  rockMesh.receiveShadow = true;
+  group.add(rockMesh);
 
-  const goldIntensity = 0.45 + progress * 0.45;
+  const marble = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const stairs = merge([
+    part(new THREE.BoxGeometry(3.7, 0.1, 0.6), "#e7e1d3", matrixAt(0, 0.05, 2.15), 0.08, 511),
+    part(new THREE.BoxGeometry(3.4, 0.2, 0.6), "#ece6d8", matrixAt(0, 0.1, 1.6), 0.08, 512),
+    part(new THREE.BoxGeometry(3.1, 0.3, 0.6), "#f2ecde", matrixAt(0, 0.15, 1.05), 0.08, 513),
+    part(new THREE.BoxGeometry(2.3, 0.3, GATE_DEPTH), "#f2ecde", matrixAt(0, 0.15, 0), 0.06, 514)
+  ]);
+  const stairsMesh = new THREE.Mesh(stairs, marble);
+  stairsMesh.castShadow = true;
+  stairsMesh.receiveShadow = true;
+  group.add(stairsMesh);
+
+  const frame = new THREE.Mesh(part(gateFrame(), "#e3dac7", undefined, 0.1, 520), marble);
+  frame.castShadow = true;
+  frame.receiveShadow = true;
+  group.add(frame);
+
+  // Gold trim along the opening, and the ring that fills with the Core.
+  const goldIntensity = open ? 0.8 : 0.32 + progress * 0.3;
   const gold = new THREE.MeshLambertMaterial({ color: "#ffd25a", emissive: new THREE.Color("#ffae1a"), emissiveIntensity: goldIntensity });
-  const stone = new THREE.MeshLambertMaterial({ color: "#f4eee0" });
-  const top = 0.36;
-  for (const side of [-1, 1]) {
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 2.3, 16), stone);
-    pillar.position.set(side * 0.98, top + 1.15, 0);
-    pillar.castShadow = true;
-    const capital = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.62), gold);
-    capital.position.set(side * 0.98, top + 2.36, 0);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 0.6), gold);
-    foot.position.set(side * 0.98, top + 0.07, 0);
-    group.add(pillar, capital, foot);
+  const trimR = GATE_R + 0.16;
+  const trimPoints: THREE.Vector3[] = [];
+  const frontZ = GATE_DEPTH / 2 + 0.1;
+  for (let i = 0; i <= 8; i += 1) trimPoints.push(new THREE.Vector3(-trimR, 0.3 + (GATE_SPRING - 0.3) * (i / 8), frontZ));
+  for (let i = 1; i < 28; i += 1) {
+    const angle = Math.PI - (Math.PI * i) / 28;
+    trimPoints.push(new THREE.Vector3(trimR * Math.cos(angle), GATE_SPRING + trimR * Math.sin(angle), frontZ));
   }
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.17, 14, 44, Math.PI), gold);
-  arch.position.y = top + 2.43;
-  arch.castShadow = true;
-  group.add(arch);
+  for (let i = 0; i <= 8; i += 1) trimPoints.push(new THREE.Vector3(trimR, GATE_SPRING - (GATE_SPRING - 0.3) * (i / 8), frontZ));
+  const trimCurve = new THREE.CatmullRomCurve3(trimPoints);
+  const trimGeometry = new THREE.TubeGeometry(trimCurve, 140, 0.06, 6, false);
+  const trimDim = new THREE.Mesh(trimGeometry, new THREE.MeshLambertMaterial({ color: "#b9a773", emissive: new THREE.Color("#6b5a22"), emissiveIntensity: 0.25 }));
+  const trimFill = new THREE.Mesh(trimGeometry.clone(), gold);
+  const fillCount = Math.floor(((trimFill.geometry.index?.count ?? 0) * (open ? 1 : Math.max(0.02, progress))) / 3) * 3;
+  trimFill.geometry.setDrawRange(0, fillCount);
+  trimFill.position.z = 0.012;
+  group.add(trimDim, trimFill);
+  // The keystone above the arch.
+  const keystone = new THREE.Mesh(part(new THREE.BoxGeometry(0.5, 0.42, 0.2), "#ffd25a", matrixAt(0, GATE_SPRING + GATE_R + 0.22, frontZ - 0.05), 0.05, 530), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#ffae1a"), emissiveIntensity: goldIntensity * 0.8 }));
+  group.add(keystone);
 
-  const doorMaterial = new THREE.MeshBasicMaterial({ map: textures.doorTexture(), color: "#ffe9b0", transparent: true, opacity: 0.3 + progress * 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.43), doorMaterial);
-  door.position.set(0, top + 1.215, 0);
-  const doorTop = new THREE.Mesh(new THREE.CircleGeometry(0.9, 36, 0, Math.PI), doorMaterial);
-  doorTop.position.set(0, top + 2.43, 0);
-  group.add(door, doorTop);
+  // The doorway: a veil of light at the back of the passage.
+  const doorShape = new THREE.Shape();
+  doorShape.moveTo(-GATE_R + 0.02, 0.3);
+  doorShape.lineTo(-GATE_R + 0.02, GATE_SPRING);
+  doorShape.absarc(0, GATE_SPRING, GATE_R - 0.02, Math.PI, 0, true);
+  doorShape.lineTo(GATE_R - 0.02, 0.3);
+  doorShape.closePath();
+  const portalMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uOpen: { value: open ? 1 : 0 },
+      uEdge: { value: new THREE.Color(open ? "#ffb347" : "#2b3a9c") },
+      uCore: { value: new THREE.Color(open ? "#fff3cf" : "#8ea2ff") }
+    },
+    vertexShader: "varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `
+      uniform float uTime; uniform float uOpen; uniform vec3 uEdge; uniform vec3 uCore;
+      varying vec2 vP;
+      void main(){
+        vec2 q = vec2(vP.x / 1.15, (vP.y - 1.8) / 2.1);
+        float d = length(q);
+        float swirl = sin(vP.y * 2.7 - uTime * (1.0 + uOpen) + sin(vP.x * 3.1 + uTime * 0.7) * 0.9) * 0.5 + 0.5;
+        float swirl2 = sin(vP.y * 5.6 + uTime * 1.7 - vP.x * 2.2) * 0.5 + 0.5;
+        float core = smoothstep(1.15, 0.0, d);
+        vec3 col = mix(uEdge, uCore, core);
+        col += (swirl * 0.16 + swirl2 * 0.09) * (0.45 + 0.55 * uOpen);
+        gl_FragColor = vec4(col, mix(0.86, 0.97, uOpen));
+        #include <colorspace_fragment>
+      }`
+  });
+  const door = new THREE.Mesh(new THREE.ShapeGeometry(doorShape, 24), portalMaterial);
+  door.position.z = -GATE_DEPTH / 2 + 0.1;
+  group.add(door);
 
-  const sunMaterial = new THREE.SpriteMaterial({ map: glow, color: "#fff0c0", transparent: true, opacity: 0.3 + progress * 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
-  const sun = new THREE.Sprite(sunMaterial);
-  sun.scale.setScalar(6.5);
-  sun.position.set(0, top + 2.2, -0.5);
-  const raysMaterial = new THREE.SpriteMaterial({ map: textures.raysTexture(), transparent: true, opacity: 0.2 + progress * 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+  // Light spilling out of the doorway (strong when open), and sparks rising in it.
+  const spill = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: open ? "#fff0c0" : "#a9b7ff", transparent: true, opacity: open ? 0.4 : 0.07, blending: THREE.AdditiveBlending, depthWrite: false }));
+  spill.scale.set(5.2, 6.2, 1);
+  spill.position.set(0, 2.0, GATE_DEPTH / 2 + 0.5);
+  const raysMaterial = new THREE.SpriteMaterial({ map: textures.raysTexture(), transparent: true, opacity: open ? 0.35 : 0.04, blending: THREE.AdditiveBlending, depthWrite: false });
   const rays = new THREE.Sprite(raysMaterial);
-  rays.scale.setScalar(10);
-  rays.position.set(0, top + 2.2, -0.7);
-  group.add(sun, rays);
+  rays.scale.setScalar(open ? 11 : 8);
+  rays.position.set(0, 2.1, GATE_DEPTH / 2 + 0.3);
+  group.add(spill, rays);
 
-  const crestMaterial = new THREE.SpriteMaterial({ map: textures.starTexture(), color: "#ffe9a0", transparent: true, opacity: 0.6 + progress * 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
-  const crest = new THREE.Sprite(crestMaterial);
-  crest.position.set(0, top + 3.75, 0);
-  crest.scale.setScalar(1);
-  group.add(crest);
-
-  // Sparks rising in the doorway.
-  const sparkCount = kit.quality.tier === "low" ? 14 : 28;
+  const sparkCount = kit.quality.tier === "low" ? 12 : 26;
   const sparkPositions = new Float32Array(sparkCount * 3);
   const sparkSeed = Array.from({ length: sparkCount }, (_, i) => ({ x: (Math.sin(i * 12.9898) * 43758.5453) % 1, speed: 0.25 + ((i * 0.37) % 0.5), phase: (i * 0.618) % 1 }));
   const sparkGeometry = new THREE.BufferGeometry();
   sparkGeometry.setAttribute("position", new THREE.BufferAttribute(sparkPositions, 3));
-  const sparks = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({ map: glow, color: "#fff3c4", size: 0.14, transparent: true, opacity: 0.4 + progress * 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const sparks = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({ map: glow, color: open ? "#fff3c4" : "#c8d2ff", size: 0.13, transparent: true, opacity: open ? 0.9 : 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
   sparks.frustumCulled = false;
   group.add(sparks);
 
-  const hit = hitArea(new THREE.BoxGeometry(3.2, 3.4, 2.2), { kind: "gate" });
-  hit.position.set(0, 1.9, 0);
+  // A padlock hangs in a closed doorway.
+  let lock: THREE.Sprite | null = null;
+  if (!open) {
+    lock = new THREE.Sprite(new THREE.SpriteMaterial({ map: lockTexture(), transparent: true, opacity: 0.92, depthWrite: false }));
+    lock.scale.setScalar(0.7);
+    lock.position.set(0, 1.55, GATE_DEPTH / 2 - 0.2);
+    group.add(lock);
+  }
+
+  // The sign with the next level.
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.95), new THREE.MeshBasicMaterial({ map: gateSignTexture(options), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  sign.position.set(0, GATE_SPRING + GATE_R + 0.95, GATE_DEPTH / 2 + 0.12);
+  group.add(sign);
+
+  // Braziers on both sides of the stairs.
+  const flames: { sprite: THREE.Sprite; phase: number }[] = [];
+  const bowl = merge([
+    part(new THREE.CylinderGeometry(0.2, 0.14, 0.5, 10), "#c8bfae", matrixAt(0, 0.25, 0), 0.08, 540),
+    part(new THREE.CylinderGeometry(0.36, 0.2, 0.2, 12), "#9d927f", matrixAt(0, 0.58, 0), 0.08, 541)
+  ]);
+  for (const side of [-1, 1]) {
+    const brazier = new THREE.Mesh(bowl, marble);
+    brazier.position.set(side * 2.55, 0, 1.55);
+    brazier.castShadow = true;
+    const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: open ? "#ffd27a" : "#9fb0ff", transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    flame.scale.set(0.8, 1.1, 1);
+    flame.position.set(side * 2.55, 0.95, 1.55);
+    group.add(brazier, flame);
+    flames.push({ sprite: flame, phase: side });
+  }
+
+  const hit = hitArea(new THREE.BoxGeometry(4.4, 5, 3.4), { kind: "gate" });
+  hit.position.set(0, 2.4, 0.8);
   group.add(hit);
   pickables.push(hit);
   group.lookAt(new THREE.Vector3(gate.x, gate.y, gate.z + 10));
   kit.scene.add(group);
 
   kit.updaters.push((_dt, time) => {
-    raysMaterial.rotation = time * 0.05;
-    crest.position.y = top + 3.75 + Math.sin(time * 1.6) * 0.08;
-    crestMaterial.rotation = time * 0.3;
+    portalMaterial.uniforms.uTime.value = time;
+    raysMaterial.rotation = time * 0.04;
+    if (lock) lock.position.y = 1.55 + Math.sin(time * 1.8) * 0.06;
+    for (const flame of flames) {
+      const flicker = 0.9 + Math.sin(time * 9 + flame.phase) * 0.08 + Math.sin(time * 5.3 + flame.phase * 2) * 0.06;
+      flame.sprite.scale.set(0.8 * flicker, 1.1 * flicker, 1);
+      flame.sprite.material.opacity = 0.75 + Math.sin(time * 7 + flame.phase) * 0.15;
+    }
     for (let i = 0; i < sparkCount; i += 1) {
       const seed = sparkSeed[i];
       const k = (time * seed.speed * 0.3 + seed.phase) % 1;
-      sparkPositions[i * 3] = Math.abs(seed.x) * 1.5 * (i % 2 ? 1 : -1) * (0.6 + 0.4 * Math.sin(time + i));
-      sparkPositions[i * 3 + 1] = top + k * 2.8;
-      sparkPositions[i * 3 + 2] = 0.1;
+      sparkPositions[i * 3] = Math.abs(seed.x) * 1.8 * (i % 2 ? 1 : -1) * (0.6 + 0.4 * Math.sin(time + i)) * (1 - k * 0.3);
+      sparkPositions[i * 3 + 1] = 0.5 + k * 3.1;
+      sparkPositions[i * 3 + 2] = GATE_DEPTH / 2 - 0.3;
     }
     sparkGeometry.attributes.position.needsUpdate = true;
   });

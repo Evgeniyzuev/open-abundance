@@ -5,6 +5,8 @@
  * routing, so scripts/verify-trail-scene.mjs runs it directly.
  */
 
+import { coreForLevel } from "./wishPrice.ts";
+
 export type TrailStepState = "done" | "current" | "ahead";
 export type TrailStep = { id: string; title: string; reward: number | null; wallet: number | null; state: TrailStepState };
 export type TrailQuestInput = { id: string; title: string; status: string | null; pathOrder: number | null; reward: number | null; wallet?: number | null };
@@ -252,6 +254,8 @@ export function tierSpecials(l: TierLayout): Circle[] {
   list.push({ ...l.landUp, r: 0.85 });
   if (l.landDown) list.push({ ...l.landDown, r: 0.85 });
   if (!l.tier.summit) list.push({ ...l.chest, r: 0.95 });
+  // The gatehouse on the summit: stairs and braziers in front of the rock.
+  if (l.tier.summit) list.push({ x: l.tier.cx, z: l.tier.cz - l.tier.b + 2.2, r: 3.3 });
   return list;
 }
 
@@ -390,6 +394,46 @@ export function stoneAt(l: TierLayout, x: number, z: number, radius = STONE_TRIG
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The gate: the next Core level
+
+export const MAX_LEVEL = 40;
+
+export type GateState = {
+  /** The level behind the gate. */
+  level: number;
+  /** Core needed for that level. */
+  need: number;
+  /** Core the person has. */
+  have: number;
+  /** 0..1: how far the Core is from the previous level's size to the one behind the gate. */
+  progress: number;
+  open: boolean;
+};
+
+/** What the gate says: the next level, the Core it takes and how far the Core has come. */
+export function gateState(input: { level: number; balance: number }): GateState {
+  const level = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(input.level) ? input.level : 0)));
+  const target = Math.min(MAX_LEVEL, level + 1);
+  const need = coreForLevel(target);
+  const from = coreForLevel(level);
+  const have = Math.max(0, Number.isFinite(input.balance) ? input.balance : 0);
+  const open = level >= MAX_LEVEL || have >= need;
+  const progress = open ? 1 : Math.max(0, Math.min(1, (have - from) / Math.max(1e-9, need - from)));
+  return { level: target, need, have, progress, open };
+}
+
+/** A short money label for signs: $7.5, $16, $1.2K. */
+export function trailMoney(value: number): string {
+  const v = Math.max(0, Number.isFinite(value) ? value : 0);
+  const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
+  if (v >= 1e9) return "$" + trim(v / 1e9, 1) + "B";
+  if (v >= 1e6) return "$" + trim(v / 1e6, 1) + "M";
+  if (v >= 1e3) return "$" + trim(v / 1e3, 1) + "K";
+  if (v >= 100) return "$" + Math.round(v);
+  return "$" + trim(v, 2);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Looks
 
 export type Biome = {
@@ -452,6 +496,12 @@ const TEXT = {
     gate: "Врата · уровень {n}",
     gateNote: "Пройдено {done} из {total} шагов. Каждый шаг растит ядро и приближает следующий уровень.",
     gateDone: "Все шаги пройдены. Дальше новые задания на «Тропах».",
+    gateSign: "Уровень {n}",
+    gateSignNeed: "{have} из {need}",
+    gateSignOpen: "Врата открыты",
+    gateNeed: "Проход откроется, когда ядро дорастёт до {need}. Сейчас {have}. Ядро растёт от заданий, пополнений и дохода по дням.",
+    gateOpenNote: "Ядро доросло до {need}, уровень {n} открыт. Новые задания ждут в списке.",
+    openCore: "Открыть ядро",
     toCurrent: "К текущему шагу",
     close: "Закрыть",
     noGl: "Этот телефон не показывает 3D. Тропа есть на карте «Пути».",
@@ -488,6 +538,12 @@ const TEXT = {
     gate: "Gate · level {n}",
     gateNote: "{done} of {total} steps done. Every step grows your Core and brings the next level closer.",
     gateDone: "All steps done. New tasks wait on «Trails».",
+    gateSign: "Level {n}",
+    gateSignNeed: "{have} of {need}",
+    gateSignOpen: "The gate is open",
+    gateNeed: "The passage opens when your Core grows to {need}. Now {have}. Core grows from tasks, top-ups and daily income.",
+    gateOpenNote: "Your Core reached {need}: level {n} is open. New tasks wait in the list.",
+    openCore: "Open the Core",
     toCurrent: "To the current step",
     close: "Close",
     noGl: "This phone can't show 3D. The trail is on the Path map.",

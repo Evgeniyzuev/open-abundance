@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Look } from "@/components/trail/trailActors";
 import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/components/trail/trailEngine";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { TRAIL_HINT_KEY, trailTierCount, trailUi, type TrailStep } from "@/lib/trailScene";
+import { TRAIL_HINT_KEY, gateState, trailMoney, trailTierCount, trailUi, type TrailStep } from "@/lib/trailScene";
 
 /**
  * «Тропа роста»: the quest path as terraces of a floating mountain (docs/IMMERSIVE_SCENES_PLAN.md). Every three steps are
@@ -13,15 +13,18 @@ import { TRAIL_HINT_KEY, trailTierCount, trailUi, type TrailStep } from "@/lib/t
  * the terrace are really done. The scene never pays: stones and platforms light up only from real completed quests, and
  * the chests and little slimes around are ornaments (the chest of the day opens the real one).
  */
-export default function TrailScene3D({ steps, level, look, userId, locale, chestOpenable, onOpenChallenge, onOpenChest, onOpenNova, onClose }: {
+export default function TrailScene3D({ steps, level, balance, look, userId, locale, chestOpenable, onOpenChallenge, onOpenChest, onOpenCore, onOpenNova, onClose }: {
   steps: TrailStep[];
   level: number;
+  /** Core balance in dollars: the gate shows how far it has come toward the next level. */
+  balance: number;
   look: Look;
   userId: string | null;
   locale: string;
   chestOpenable: boolean;
   onOpenChallenge: (id: string) => void;
   onOpenChest: () => void;
+  onOpenCore: () => void;
   onOpenNova: () => void;
   onClose: () => void;
 }) {
@@ -40,6 +43,8 @@ export default function TrailScene3D({ steps, level, look, userId, locale, chest
   const tiers = trailTierCount(count);
   const doneCount = steps.filter((step) => step.state === "done").length;
   const currentIndex = steps.findIndex((step) => step.state === "current");
+  const gate = gateState({ level, balance });
+  const gateText = { need: trailMoney(gate.need), have: trailMoney(gate.have), n: gate.level };
 
   useEffect(() => {
     const host = mount.current;
@@ -51,6 +56,12 @@ export default function TrailScene3D({ steps, level, look, userId, locale, chest
       look,
       userId,
       chestOpenable,
+      gate: {
+        open: gate.open,
+        progress: gate.progress,
+        title: ui("gateSign", { n: gate.level }),
+        sub: gate.open ? ui("gateSignOpen") : ui("gateSignNeed", { have: gateText.have, need: gateText.need })
+      },
       onSelect: setSelection,
       onTier: setTier,
       onNova: () => { handlers.current.onClose(); handlers.current.onOpenNova(); },
@@ -146,9 +157,11 @@ export default function TrailScene3D({ steps, level, look, userId, locale, chest
         ) : selection?.kind === "gate" ? (
           <div className="trail-scene-card">
             {dismiss}
-            <small>{ui("gate", { n: level + 1 })}</small>
-            <span>{currentIndex >= 0 ? ui("gateNote", { done: doneCount, total: count }) : ui("gateDone")}</span>
-            {currentIndex >= 0 ? <button type="button" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
+            <small>{ui("gate", { n: gate.level })}</small>
+            <span>{gate.open ? ui("gateOpenNote", gateText) : ui("gateNeed", gateText)}</span>
+            <div className="trail-scene-chips"><em>{ui("gateSignNeed", { have: gateText.have, need: gateText.need })}</em></div>
+            <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onClose(); onOpenCore(); }}>{ui("openCore")}</button>
+            {currentIndex >= 0 ? <button type="button" className="trail-scene-card-link" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
           </div>
         ) : selection?.kind === "pad" ? (
           <div className="trail-scene-card">

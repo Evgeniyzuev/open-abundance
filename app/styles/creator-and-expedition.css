@@ -994,5 +994,6 @@
 .trail-scene-chips em { font-style: normal; font-size: 0.78rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #fff1cc; color: #8a5a00; }
 .trail-scene-chips em.wallet { background: #dff6e8; color: #1b7a46; }
 .trail-scene-card button, .trail-scene-nogl button { justify-self: start; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #ffb347, #ff8a3d); color: #fff; font: inherit; font-weight: 900; }
+.trail-scene-card button.trail-scene-card-link { min-height: 30px; padding: 0 4px; background: none; color: #6b5fa8; font-size: 0.84rem; text-decoration: underline; }
 .trail-scene-nogl { position: absolute; top: 40%; left: 24px; right: 24px; display: grid; gap: 12px; justify-items: center; text-align: center; font-weight: 700; }
 .path-trail-open { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: linear-gradient(135deg, rgba(91,92,255,0.12), rgba(255,179,71,0.18)); color: var(--text); font: inherit; font-size: 0.84rem; font-weight: 800; }

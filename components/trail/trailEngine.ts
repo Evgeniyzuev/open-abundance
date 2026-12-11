@@ -8,7 +8,7 @@ import {
 } from "@/lib/trailScene";
 import { playUiSound } from "@/lib/ui/sound";
 import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type Look } from "./trailActors";
-import { buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, pickOf, type PickInfo } from "./trailProps";
+import { buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, pickOf, type GateOptions, type PickInfo } from "./trailProps";
 import * as textures from "./trailTextures";
 import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, trailQuality, type FrameInfo } from "./trailWorld";
 
@@ -27,6 +27,8 @@ export type TrailEngineOptions = {
   userId: string | null;
   /** The daily chest is ready to open: the chest of the hero's terrace glows and opens the real thing. */
   chestOpenable: boolean;
+  /** The gate on the summit: the next Core level, how close the Core is and what the sign says. */
+  gate: GateOptions;
   onSelect: (selection: TrailSelection) => void;
   onTier: (tier: number) => void;
   onNova: () => void;
@@ -49,7 +51,7 @@ type After = { step?: number; chest?: number; gate?: boolean; blocked?: number |
  * terraces), the camera and the taps. The scene never pays anything: it only shows real progress.
  */
 export function startTrailEngine(options: TrailEngineOptions): TrailEngine | null {
-  const { host, steps, look, userId, chestOpenable } = options;
+  const { host, steps, look, userId, chestOpenable, gate } = options;
   const count = steps.length;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const nav = navigator as unknown as { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -113,7 +115,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   const stones = buildStones(kit, steps, steps.map((_, index) => index <= standing), pickables);
   const pads = buildPads(kit, done, pickables);
-  buildGate(kit, count ? doneCount / count : 0, pickables);
+  buildGate(kit, gate, pickables);
   const maxTier = trailMaxTier(steps, layout);
   const chests = buildChests(kit, chestOpenable ? Math.min(maxTier, layout.count - 1) : null, pickables, bursts);
 

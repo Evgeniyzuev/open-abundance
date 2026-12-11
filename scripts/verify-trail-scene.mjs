@@ -1,8 +1,8 @@
 // pnpm test:trail-scene — «Тропа роста»: steps, terraces, platforms and routes (lib/trailScene.ts).
 import assert from "node:assert/strict";
 import {
-  biomeFor, canGoUp, clampWalk, clampToTier, distToPath, freeSpot, insideTier, launchLanding, mulberry32, padAt, planIntro, planRoute, stoneAt,
-  tierDoneFlags, tierEdgeZ, trailColor, trailHeroIndex, trailHeroStart, trailLayout, trailMaxTier, trailSteps, trailTierCount, trailUi, vnoise
+  MAX_LEVEL, biomeFor, canGoUp, gateState, clampWalk, clampToTier, distToPath, freeSpot, insideTier, launchLanding, mulberry32, padAt, planIntro, planRoute, stoneAt,
+  tierDoneFlags, tierEdgeZ, trailColor, trailHeroIndex, trailHeroStart, trailLayout, trailMaxTier, trailMoney, trailSteps, trailTierCount, trailUi, vnoise
 } from "../lib/trailScene.ts";
 
 const quests = [
@@ -137,6 +137,26 @@ for (let n = 1; n <= 18; n += 1) {
   assert.equal(a(), b(), "seeded");
   const n = vnoise(1.3, 2.1, 0.4);
   assert.ok(n >= 0 && n <= 1);
+}
+
+// The gate says which level is behind it and how far the Core has come.
+{
+  const fresh = gateState({ level: 0, balance: 1 });
+  assert.deepEqual([fresh.level, fresh.need, fresh.open], [1, 2, false], "a new account: level 1 costs $2");
+  assert.equal(fresh.progress, 0.5, "$1 of $2");
+  const mid = gateState({ level: 3, balance: 11 });
+  assert.deepEqual([mid.level, mid.need], [4, 16], "level 3 → the gate leads to level 4 at $16");
+  assert.equal(mid.progress, 0.375, "between $8 and $16, at $11");
+  const reached = gateState({ level: 3, balance: 16 });
+  assert.ok(reached.open && reached.progress === 1, "open at the threshold");
+  assert.ok(!gateState({ level: 3, balance: 15.99 }).open);
+  assert.equal(gateState({ level: 2, balance: 3 }).progress, 0, "never below the level's own threshold");
+  assert.ok(gateState({ level: MAX_LEVEL, balance: 1 }).open, "the last level has nothing behind the gate");
+  assert.equal(gateState({ level: 7, balance: Number.NaN }).progress, 0, "a missing balance is just zero");
+  assert.equal(gateState({ level: -3, balance: 0 }).level, 1);
+  assert.deepEqual([trailMoney(7.5), trailMoney(16), trailMoney(0.5), trailMoney(1234), trailMoney(250), trailMoney(2000000)], ["$7.5", "$16", "$0.5", "$1.2K", "$250", "$2M"]);
+  assert.equal(trailUi("gateSignNeed", "ru", { have: "$11", need: "$16" }), "$11 из $16");
+  assert.equal(trailUi("gateSign", "en", { n: 4 }), "Level 4");
 }
 
 assert.match(trailColor(0, 12), /^#[0-9a-f]{6}$/);

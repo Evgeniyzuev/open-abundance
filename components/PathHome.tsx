@@ -355,12 +355,14 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <TrailScene3D
           steps={trail}
           level={core?.level ?? cachedLevel ?? 0}
+          balance={core?.balance ?? 0}
           look={life?.look ?? "man"}
           userId={userId}
           locale={locale}
           chestOpenable={Boolean(chest?.openable)}
           onOpenChallenge={onOpenChallenge}
           onOpenChest={() => setChestOpen(true)}
+          onOpenCore={onOpenCore}
           onOpenNova={onOpenNova}
           onClose={() => setTrailOpen(false)}
         />

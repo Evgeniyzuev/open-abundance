@@ -227,3 +227,16 @@ export function padTagsFor(ladder: Ladder, locale: string, balance: number): Tra
           : trailUi("padTagStep", locale, { k: step + 2 })
   }));
 }
+
+/**
+ * What the scene shows of a mountain, as one string. A trail kept alive while the person is elsewhere is built again on
+ * coming back when this has changed meanwhile (a task done, a step or a level reached, the chest opened), so the new stone
+ * lights up and a new level is walked through its gate; when it is the same, the scene just goes on.
+ */
+export function ladderSignature(ladder: Ladder, chestOpenable: boolean): string {
+  return [
+    ladder.level, ladder.count, ladder.homeTier, ladder.current, ladder.hidden, ladder.beyond, ladder.top ? 1 : 0, chestOpenable ? 1 : 0,
+    ladder.ready.map((ok) => (ok ? 1 : 0)).join(""),
+    ladder.steps.map((step) => `${step.id}:${step.state}${step.taken ? "t" : ""}${step.canTake ? "c" : ""}`).join(",")
+  ].join("|");
+}

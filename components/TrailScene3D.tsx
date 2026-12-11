@@ -4,6 +4,7 @@ import { ListChecks, Mountain, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Look } from "@/components/trail/trailActors";
 import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/components/trail/trailEngine";
+import { useEdgeSwipeBack } from "@/lib/historyLayer";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
 import { TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
@@ -17,9 +18,11 @@ import { coreForLevel } from "@/lib/wishPrice";
  * The stones are the real tasks of the current step: the ones you can take are taken right here. The scene never pays:
  * stones light up only from real finished tasks, and the chests and little slimes around are ornaments (the chest of the
  * day opens the real one). After a level-up the scene first shows the mountain of the old level: the hero walks to its
- * gate, the gate opens, the hero goes in, and only then the mountain of the new level is built.
+ * gate, the gate opens, the hero goes in, and only then the mountain of the new level is built. Going on from the scene (to
+ * Nova, a task, the Core page) does not close it: `onLeave` lets the host hide it and keep it alive (`shown` false), and
+ * the system Back brings it back (lib/trailReturn.ts).
  */
-export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, onTake, onOpenChallenge, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onClose }: {
+export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
   ladder: Ladder;
   /** The Core balance (dollars), live: the top line and the signs show how far the Core has come. */
@@ -28,21 +31,36 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   userId: string | null;
   locale: string;
   chestOpenable: boolean;
+  /** The scene is on screen. False while it waits hidden (the person is on Nova or the task list): no page lock, no Escape. */
+  shown?: boolean;
+  /** A sheet (the daily chest) is open over the scene: Escape closes that, not the scene. */
+  covered?: boolean;
   /** Takes a task (POST /api/challenges/accept); true when it is taken. */
   onTake: (id: string) => Promise<boolean>;
   onOpenChallenge: (id: string) => void;
   /** The list of all tasks. */
   onOpenTasks: () => void;
+  /** The daily chest: its sheet opens over the scene. */
   onOpenChest: () => void;
   onOpenCore: () => void;
   onOpenNova: () => void;
+  /** The person goes on from the scene to something else (called right before the screen changes): the scene waits. */
+  onLeave: () => void;
+  /** A swipe from the left edge: what the system Back does (an installed iPhone app has no such gesture of its own). */
+  onBack?: () => void;
+  /** The scene is over (the cross, Escape, no graphics). */
   onClose: () => void;
 }) {
   const mount = useRef<HTMLDivElement | null>(null);
   const engine = useRef<TrailEngine | null>(null);
   const alive = useRef(true);
-  const handlers = useRef({ onClose, onOpenNova });
-  handlers.current = { onClose, onOpenNova };
+  const handlers = useRef({ onClose, onOpenNova, onLeave });
+  handlers.current = { onClose, onOpenNova, onLeave };
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const coveredRef = useRef(covered);
+  coveredRef.current = covered;
+  const edgeSwipe = useEdgeSwipeBack(() => onBack?.());
   // The scene is built once per opening, from the mountain of that moment: the indices of the stones stay put.
   const [main] = useState(() => ladder);
   // A level-up since the last visit: the mountain of the old level comes first (nothing to see for reduced motion).
@@ -128,13 +146,14 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
         },
       onSelect: setSelection,
       onTier: setTier,
-      onNova: () => { handlers.current.onClose(); handlers.current.onOpenNova(); },
+      onNova: () => { handlers.current.onLeave(); handlers.current.onOpenNova(); },
       onFirstMove: () => {
         setHint(false);
         try { window.localStorage.setItem(TRAIL_HINT_KEY, "1"); } catch { /* storage off */ }
       },
       onReady: () => { setReady(true); if (!old) setFlash(false); },
-      onFatal: () => { if (old) finish.current(true); else setNoGl(true); },
+      // The graphics were lost: on screen the person gets the plain card, a scene that waits hidden is simply dropped.
+      onFatal: () => { if (old) finish.current(true); else if (!shownRef.current) handlers.current.onClose(); else setNoGl(true); },
       onNews: setNews,
       farewell: old ? { onDone: () => finish.current(false) } : undefined
     });
@@ -153,13 +172,15 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // On screen the page behind does not scroll and Escape closes the scene; waiting hidden, it leaves both alone.
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    if (!shown) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !coveredRef.current) onClose(); };
     window.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = previous; };
-  }, [onClose]);
+  }, [onClose, shown]);
 
   useEffect(() => {
     if (selection?.kind !== "decor") return;
@@ -175,7 +196,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
 
   const openTask = (id: string) => {
     trackProductEvent("trail_open_task", {});
-    onClose();
+    onLeave();
     onOpenChallenge(id);
   };
   const toCurrent = () => engine.current?.goToCurrent();
@@ -187,7 +208,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   };
   const openList = () => {
     trackProductEvent("trail_open_tasks", { hidden: mountain.hidden });
-    onClose();
+    onLeave();
     onOpenTasks();
   };
   const take = async (index: number) => {
@@ -230,7 +251,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   const showToCurrent = mountain.current >= 0 || tier !== mountain.homeTier;
 
   return (
-    <div className="trail-scene" role="dialog" aria-modal="true" aria-label={ui("title")}>
+    <div className="trail-scene" role="dialog" aria-modal="true" aria-label={ui("title")} hidden={!shown} {...(onBack ? edgeSwipe : {})}>
       <div ref={mount} className={`trail-scene-canvas${ready ? " is-ready" : ""}`} />
       <div className="trail-scene-top">
         <div>
@@ -292,7 +313,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
             <span>{mountain.top ? ui("gateTop") : gate.open ? ui("gateOpenNote", gateText) : ui("gateNeed", gateText)}</span>
             {mountain.beyond > 0 ? <span>{ui("gateBeyond", { n: mountain.beyond })}</span> : null}
             {!mountain.top ? <div className="trail-scene-chips"><em>{ui("gateSignNeed", { have, need: gateText.need })}</em></div> : null}
-            <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onClose(); onOpenCore(); }}>{ui("openCore")}</button>
+            <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onLeave(); onOpenCore(); }}>{ui("openCore")}</button>
             {showToCurrent ? <button type="button" className="trail-scene-card-link" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
           </div>
         ) : pad ? (
@@ -301,7 +322,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
             <small>{ui("padSleepTitle")}</small>
             <span>{padNote}</span>
             <div className="trail-scene-chips"><em>{ui("gateSignNeed", { have, need: trailMoney(pad.need, "up") })}</em></div>
-            <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onClose(); onOpenCore(); }}>{ui("openCore")}</button>
+            <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onLeave(); onOpenCore(); }}>{ui("openCore")}</button>
             {showToCurrent ? <button type="button" className="trail-scene-card-link" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
           </div>
         ) : selection?.kind === "chest" ? (
@@ -309,7 +330,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
             {dismiss}
             <small>{ui("chestTitle")}</small>
             <span>{ui("chestNote")}</span>
-            <button type="button" onClick={() => { trackProductEvent("trail_chest_open", {}); onClose(); onOpenChest(); }}>{ui("chestOpen")}</button>
+            <button type="button" onClick={() => { trackProductEvent("trail_chest_open", {}); onOpenChest(); }}>{ui("chestOpen")}</button>
           </div>
         ) : selection?.kind === "decor" ? (
           <div className="trail-scene-card">

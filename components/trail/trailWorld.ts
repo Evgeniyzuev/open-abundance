@@ -518,7 +518,7 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
     }
 
     // Low hedges and rocks along the front lip, so the edge of the terrace reads at a glance.
-    const specials = [l.landUp, l.landDown, l.padDown].filter((spot): spot is Spot => Boolean(spot));
+    const specials = [l.landUp];
     for (let i = 0; i < 44; i += 1) {
       if (kit.thin < 1 && i % Math.ceil(1 / kit.thin) !== 0) continue;
       const theta = (i / 44) * TAU;

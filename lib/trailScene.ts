@@ -120,11 +120,8 @@ export type TierLayout = {
   /** How many of `stones` are on the road. */
   road: number;
   padUp: Spot | null;
-  padDown: Spot | null;
   /** Where you land coming up from the terrace below (on terrace 0: where you start). */
   landUp: Spot;
-  /** Where you land coming down from the terrace above. */
-  landDown: Spot | null;
   /** The spot for the daily chest. */
   chest: Spot;
   /** The way the sand path runs: arrival, stones, platform. */
@@ -275,7 +272,6 @@ export function trailLayout(slots: StepSlot[], tierCount = TIER_COUNT): TrailLay
 
     // Where you land coming up (on terrace 0: where you start).
     const landUp = clampToTier(tier, next, prev?.padUp ? prev.padUp.x : -dir * 0.34 * a, landRow);
-    if (prev?.padUp) prev.landDown = clampToTier(prev.tier, tier, prev.padUp.x, prev.padUp.z + 1.9);
 
     // The ones closest to the start side first, so the row grows from the arrival.
     const sideSpots: Spot[] = [];
@@ -290,7 +286,8 @@ export function trailLayout(slots: StepSlot[], tierCount = TIER_COUNT): TrailLay
     const steps = [...roadIds, ...sideIds];
     steps.forEach((step, j) => { stepSpot[step] = stones[j]; });
 
-    // Front row: the platform down near the arrival, the chest at the far end, both clear of everything else.
+    // Front row: the arrival and the chest at the far end, clear of everything else (there is no platform down: going down
+    // is a jump off any edge, see dropSpots).
     const placed: Spec[] = [
       ...stones.map((spot) => ({ spot, r: 0.62 })),
       ...(padUp ? [{ spot: padUp, r: 0.95 }] : []),
@@ -303,21 +300,12 @@ export function trailLayout(slots: StepSlot[], tierCount = TIER_COUNT): TrailLay
       }
       return null;
     };
-    let padDown: Spot | null = null;
-    if (prev?.padUp) {
-      const side = landUp.x < 0 ? -1 : 1;
-      for (let offset = 2.4; offset <= 8.4 && !padDown; offset += 0.3) {
-        padDown = frontSpot(landUp.x + side * offset, 0.95, placed) ?? frontSpot(landUp.x - side * offset, 0.95, placed);
-      }
-      padDown ??= clampToTier(tier, next, landUp.x + side * 2.8, landRow);
-      placed.push({ spot: padDown, r: 0.95 });
-    }
     // The chest at the far end, as far from the arrival as there is room.
     let chest: Spot | null = null;
     for (let f = 0.8; f >= 0.1 && !chest; f -= 0.04) chest = frontSpot(dir * f * a, 0.6, placed);
     chest ??= clampToTier(tier, next, dir * 0.78 * a, landRow);
 
-    tiers.push({ tier, dir, steps, stones, road: m, padUp, padDown, landUp, landDown: null, chest, path: [] });
+    tiers.push({ tier, dir, steps, stones, road: m, padUp, landUp, chest, path: [] });
   }
   const summit = tiers[count];
   const gate = { x: summit.tier.cx, z: summit.tier.cz - summit.tier.b + 1.6, y: summit.tier.y };
@@ -335,9 +323,7 @@ export function trailLayout(slots: StepSlot[], tierCount = TIER_COUNT): TrailLay
 export function tierSpecials(l: TierLayout): Circle[] {
   const list: Circle[] = l.stones.map((spot) => ({ ...spot, r: 0.75 }));
   if (l.padUp) list.push({ ...l.padUp, r: 1.15 });
-  if (l.padDown) list.push({ ...l.padDown, r: 1.15 });
   list.push({ ...l.landUp, r: 0.85 });
-  if (l.landDown) list.push({ ...l.landDown, r: 0.85 });
   if (!l.tier.summit) list.push({ ...l.chest, r: 0.95 });
   // The gatehouse on the summit: stairs and braziers in front of the rock.
   if (l.tier.summit) list.push({ x: l.tier.cx, z: l.tier.cz - l.tier.b + 2.2, r: 3.3 });
@@ -398,21 +384,49 @@ export function freeSpot(layout: TrailLayout, tier: number, rng: () => number, o
 // Where you can go
 
 export type Pos = { tier: number; x: number; z: number };
-export type Leg = { kind: "walk"; tier: number; x: number; z: number; step?: number } | { kind: "launch"; from: number; to: number };
+export type Leg =
+  | { kind: "walk"; tier: number; x: number; z: number; step?: number }
+  | { kind: "launch"; from: number; to: number }
+  /** A jump off the edge of a terrace onto the one below it, landing at x, z. */
+  | { kind: "drop"; from: number; to: number; x: number; z: number };
 
 /** The terraces whose platform up works: the Core has grown to the level above (the summit has none). */
 export function canGoUp(layout: TrailLayout, ready: boolean[], tier: number): boolean {
   return Boolean(layout.tiers[tier]?.padUp) && Boolean(ready[tier]);
 }
 
-export function launchLanding(layout: TrailLayout, from: number, to: number): Spot {
-  const l = layout.tiers[to];
-  return to > from ? l.landUp : l.landDown ?? l.landUp;
+/** Where a platform puts you down: the arrival spot of the terrace above. */
+export function launchLanding(layout: TrailLayout, to: number): Spot {
+  return layout.tiers[to].landUp;
+}
+
+/** How far in front of the edge of a terrace the hero comes down on the one below. */
+export const DROP_REACH = 1.7;
+const DROP_SIDE = 0.88;
+
+/**
+ * Going down needs no platform: the hero jumps off the front edge of a terrace anywhere, at the place nearest to where he
+ * is going, and lands on the strip of the terrace below. `edge` is the walkable edge point at `x` (kept off the corners of
+ * the outline), `land` the walkable spot below it, a little in front of the wall.
+ */
+export function dropSpots(layout: TrailLayout, from: number, x: number, fromZ?: number): { edge: Spot; land: Spot } {
+  const l = layout.tiers[from];
+  const t = l.tier;
+  const a = t.a - EDGE_MARGIN;
+  const b = t.b - EDGE_MARGIN;
+  const dx = Math.max(-DROP_SIDE * a, Math.min(DROP_SIDE * a, x - t.cx));
+  const u = Math.abs(dx) / a;
+  const edge = clampToTier(t, layout.tiers[from + 1]?.tier ?? null, t.cx + dx, t.cz + b * Math.pow(Math.max(0, 1 - Math.pow(u, SHAPE_N)), 1 / SHAPE_N));
+  // A hero who stopped short of the edge (something in his way) still comes down in front of where he stands.
+  const z = fromZ === undefined ? edge.z : Math.max(edge.z, fromZ);
+  const land = clampToTier(layout.tiers[from - 1].tier, t, edge.x, z + DROP_REACH);
+  return { edge, land };
 }
 
 /**
  * The legs of a trip: walk to a platform, launch, walk to the next platform... and finally walk to the goal. A trip
- * upwards stops at the platform of a terrace whose platform is still asleep (`blockedAt`).
+ * upwards stops at the platform of a terrace whose platform is still asleep (`blockedAt`). A trip downwards walks to the
+ * edge nearest to the goal and drops onto the terrace below, as many times as it takes.
  */
 export function planRoute(layout: TrailLayout, ready: boolean[], start: Pos, goal: Pos): { legs: Leg[]; blockedAt: number | null } {
   const legs: Leg[] = [];
@@ -426,11 +440,11 @@ export function planRoute(layout: TrailLayout, ready: boolean[], start: Pos, goa
     legs.push({ kind: "launch", from: tier, to: tier + 1 });
     tier += 1;
   }
+  // Down is always allowed: off the edge at the place nearest to the goal, onto the terrace below, and so on.
   while (tier > target) {
-    const l = layout.tiers[tier];
-    if (!l.padDown) break;
-    legs.push({ kind: "walk", tier, x: l.padDown.x, z: l.padDown.z });
-    legs.push({ kind: "launch", from: tier, to: tier - 1 });
+    const { edge, land } = dropSpots(layout, tier, goal.x);
+    legs.push({ kind: "walk", tier, x: edge.x, z: edge.z });
+    legs.push({ kind: "drop", from: tier, to: tier - 1, x: land.x, z: land.z });
     tier -= 1;
   }
   legs.push({ kind: "walk", tier, x: goal.x, z: goal.z });
@@ -456,12 +470,10 @@ export function planTour(layout: TrailLayout, ready: boolean[], from: Pos, stops
   return legs;
 }
 
-export type PadKind = "up" | "down";
+export type PadKind = "up";
 
 export function padAt(l: TierLayout, x: number, z: number, radius = PAD_TRIGGER): PadKind | null {
-  if (l.padUp && Math.hypot(l.padUp.x - x, l.padUp.z - z) <= radius) return "up";
-  if (l.padDown && Math.hypot(l.padDown.x - x, l.padDown.z - z) <= radius) return "down";
-  return null;
+  return l.padUp && Math.hypot(l.padUp.x - x, l.padUp.z - z) <= radius ? "up" : null;
 }
 
 /** Step whose stone the point is on, or -1. */

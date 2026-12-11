@@ -1,10 +1,11 @@
 // pnpm test:trail-scene — «Тропа роста»: terraces, platforms, routes (lib/trailScene.ts) and the mountain of the current Core level (lib/trailLadder.ts).
 import assert from "node:assert/strict";
 import {
-  MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
+  DROP_REACH, MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, dropSpots, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
   planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailFarewell, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise
 } from "../lib/trailScene.ts";
-import { buildLadder, farewellLadder, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
+import { buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
+import { TRAIL_MARK_KEY, TRAIL_PARK_LIMIT_MS, decideTrail, newTrailId, readTrailMark, trailMarked } from "../lib/trailReturn.ts";
 import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -25,9 +26,7 @@ const checkLayout = (counts, label, tierCount = TIER_COUNT) => {
     const specials = [
       ...l.stones.map((spot, j) => ({ name: `stone ${l.steps[j]}`, spot, r: 0.62 })),
       ...(l.padUp ? [{ name: "padUp", spot: l.padUp, r: 0.95 }] : []),
-      ...(l.padDown ? [{ name: "padDown", spot: l.padDown, r: 0.95 }] : []),
       { name: "landUp", spot: l.landUp, r: 0.3 },
-      ...(l.landDown ? [{ name: "landDown", spot: l.landDown, r: 0.3 }] : []),
       ...(l.tier.summit ? [] : [{ name: "chest", spot: l.chest, r: 0.6 }])
     ];
     specials.forEach(({ name, spot }) => {
@@ -42,8 +41,7 @@ const checkLayout = (counts, label, tierCount = TIER_COUNT) => {
       }
     }
     assert.equal(l.padUp === null, index === layout.count, "only the summit has no way up");
-    assert.equal(l.padDown === null, index === 0, "only terrace 0 has no way down");
-    assert.equal(l.landDown === null, index === layout.count, "only the summit has no landing from above");
+    assert.ok(!("padDown" in l) && !("landDown" in l), "no platform down: going down is a jump off any edge");
     assert.ok(l.path.length >= 2);
     assert.equal(l.steps.length, l.stones.length);
   });
@@ -105,7 +103,8 @@ for (const count of [1, 2, 3, 7, 10, 12, 20, MAX_LEVEL]) {
   assert.equal(blocked.legs.at(-1).kind, "walk", "the trip ends at that platform");
   assert.deepEqual(blocked.legs.map((leg) => leg.kind), ["walk", "launch", "walk"]);
   const down = planRoute(layout, ready, { tier: 2, x: 0, z: layout.tiers[2].tier.front - 2 }, { tier: 0, x: layout.stepSpot[0].x, z: layout.stepSpot[0].z });
-  assert.deepEqual(down.legs.map((leg) => leg.kind), ["walk", "launch", "walk", "launch", "walk"], "down is always allowed");
+  assert.deepEqual(down.legs.map((leg) => leg.kind), ["walk", "drop", "walk", "drop", "walk"], "down is always allowed: to the edge, off it, and again");
+  assert.deepEqual(down.legs.filter((leg) => leg.kind === "drop").map((leg) => [leg.from, leg.to]), [[2, 1], [1, 0]]);
   assert.deepEqual(planRoute(layout, ready, start, { tier: 0, x: 1, z: 1 }).legs.map((leg) => leg.kind), ["walk"]);
   const tour = planTour(layout, ready, { tier: 0, x: layout.tiers[0].landUp.x, z: layout.tiers[0].landUp.z }, [
     { tier: 0, x: layout.stepSpot[0].x, z: layout.stepSpot[0].z, step: 0 },
@@ -115,12 +114,56 @@ for (const count of [1, 2, 3, 7, 10, 12, 20, MAX_LEVEL]) {
   assert.ok(tour.some((leg) => leg.kind === "launch"), "and rides the platform between them");
   const l0 = layout.tiers[0];
   assert.equal(padAt(l0, l0.padUp.x + 0.2, l0.padUp.z), "up");
-  assert.equal(padAt(layout.tiers[1], layout.tiers[1].padDown.x, layout.tiers[1].padDown.z), "down");
   assert.equal(padAt(l0, 0, l0.tier.front + 5), null);
   assert.equal(stoneAt(l0, l0.stones[0].x + 0.3, l0.stones[0].z), 0);
   assert.equal(stoneAt(l0, 0, l0.tier.front - 0.2), -1);
-  assert.deepEqual(launchLanding(layout, 0, 1), layout.tiers[1].landUp);
-  assert.deepEqual(launchLanding(layout, 1, 0), layout.tiers[0].landDown);
+  assert.deepEqual(launchLanding(layout, 1), layout.tiers[1].landUp);
+}
+
+// Going down: a jump off the front edge of a terrace anywhere, onto the strip of the terrace below it.
+for (const [label, layout] of [["typical", typical], ["tall", checkLayout(Array.from({ length: 12 }, (_, t) => (t === 6 ? { road: 3, side: 4 } : { road: 0, side: 0 })), "drops", 12)]]) {
+  for (let from = 1; from < layout.tiers.length; from += 1) {
+    const upper = layout.tiers[from].tier;
+    const lower = layout.tiers[from - 1];
+    for (let step = -12; step <= 12; step += 1) {
+      const x = upper.cx + (step / 12) * (upper.a + 1);
+      const { edge, land } = dropSpots(layout, from, x);
+      const where = `${label}: terrace ${from}, x ${x.toFixed(1)}`;
+      // Takes off on the walkable part of the upper terrace, at its front edge, near the place asked for.
+      assert.ok(dist(clampWalk(layout, from, edge.x, edge.z), edge) < 0.02, `${where}: takes off from a walkable spot`);
+      assert.ok(tierEdgeZ(upper, edge.x) - edge.z < 1.2, `${where}: takes off at the edge (${(tierEdgeZ(upper, edge.x) - edge.z).toFixed(2)} from it)`);
+      assert.ok(Math.abs(edge.x - x) < 0.14 * upper.a + Math.max(0, Math.abs(x - upper.cx) - upper.a) + 1e-6 || Math.abs(x - upper.cx) > 0.8 * upper.a, `${where}: near the place asked for`);
+      // Lands on the walkable strip of the terrace below, in front of the wall.
+      assert.ok(dist(clampWalk(layout, from - 1, land.x, land.z), land) < 0.02, `${where}: lands on walkable ground`);
+      assert.ok(insideTier(lower.tier, land.x, land.z), `${where}: lands on the lower terrace`);
+      assert.ok(!insideTier(upper, land.x, land.z), `${where}: not under the upper terrace`);
+      assert.ok(land.z > edge.z + 0.8, `${where}: lands in front of the edge (${(land.z - edge.z).toFixed(2)})`);
+      const hop = dist(edge, land);
+      assert.ok(hop >= 1.0 && hop <= DROP_REACH + 2.6, `${where}: the hop is ${hop.toFixed(2)} long`);
+    }
+    // Stopped short of the edge, the hero still comes down in front of where he stands.
+    const edge = dropSpots(layout, from, 0).edge;
+    const short = dropSpots(layout, from, 0, edge.z - 1.0);
+    assert.ok(Math.abs(short.land.z - dropSpots(layout, from, 0).land.z) < 1e-9, "the landing does not depend on where short of the edge he stopped");
+    const past = dropSpots(layout, from, 0, edge.z + 0.4);
+    assert.ok(past.land.z >= edge.z + 0.4 + 0.8, "a hero at the lip comes down in front of him");
+  }
+}
+// A trip down several terraces: edge, drop, walk to the next edge, drop, and the walk to the goal at the end.
+{
+  const layout = typical;
+  const ready = [true, true, true, true, true];
+  const goal = { tier: 0, x: -3, z: layout.tiers[0].tier.front - 1.5 };
+  const trip = planRoute(layout, ready, { tier: 3, x: 5, z: layout.tiers[3].tier.front - 3 }, goal);
+  assert.deepEqual(trip.legs.map((leg) => leg.kind), ["walk", "drop", "walk", "drop", "walk", "drop", "walk"]);
+  assert.equal(trip.blockedAt, null);
+  trip.legs.forEach((leg, i) => {
+    if (leg.kind !== "drop") return;
+    assert.equal(trip.legs[i - 1].kind, "walk", "every drop follows a walk to the edge");
+    assert.equal(trip.legs[i - 1].tier, leg.from, "the walk before a drop is on the terrace he jumps from");
+    assert.ok(trip.legs[i + 1].kind === "walk" && trip.legs[i + 1].tier === leg.to, "and a walk on the terrace he lands on comes after it");
+  });
+  assert.deepEqual(trip.legs.at(-1), { kind: "walk", tier: 0, x: goal.x, z: goal.z });
 }
 
 // Decoration spots stay off the walking spots and the path.
@@ -464,4 +507,43 @@ assert.equal(trailUi("stepOf", "ru", { k: 3, n: 10 }), "Ступенька 3\u00
 assert.equal(trailUi("stepOf", "en", { k: 1, n: 1 }), "Step 1 of\u00A01");
 assert.equal(trailUi("coreNext", "ru", { have: "$2", need: "$4" }), "Ядро $2\u00A0· следующая ступенька с\u00A0$4");
 assert.equal(trailUi("padTagNow", "ru", { have: "$1,030" }), "сейчас $1,030");
+// ---------------------------------------------------------------------------------------------------------------------
+// Coming back to the trail with Back (lib/trailReturn.ts): what it does on each history entry, and when it is rebuilt.
+{
+  const id = newTrailId();
+  assert.notEqual(id, newTrailId(), "every opening has its own id");
+  assert.equal(readTrailMark(null), null);
+  assert.equal(readTrailMark({}), null);
+  assert.equal(readTrailMark({ [TRAIL_MARK_KEY]: "scene" }), null, "only a real mark is read");
+  assert.equal(readTrailMark({ [TRAIL_MARK_KEY]: { id, at: "elsewhere" } }), null);
+  assert.equal(readTrailMark({ [TRAIL_MARK_KEY]: { id: "", at: "scene" } }), null);
+  const mark = trailMarked({ openAbundanceLayers: 2, view: "home" }, id, "scene");
+  assert.deepEqual(readTrailMark(mark), { id, at: "scene" });
+  assert.deepEqual([mark.openAbundanceLayers, mark.view], [2, "home"], "the app's own keys stay in the state");
+  assert.deepEqual(readTrailMark(trailMarked(null, id, "exit")), { id, at: "exit" });
+  assert.deepEqual(readTrailMark(trailMarked(mark, id, "exit")), { id, at: "exit" }, "a mark is replaced, not stacked");
+
+  // home -> trail (scene entry) -> Nova (another screen) -> Back -> Back
+  assert.equal(decideTrail({ id, at: "scene" }, id, true), "show", "its own entry shows it");
+  assert.equal(decideTrail({ id, at: "scene" }, id, false), "show");
+  assert.equal(decideTrail(null, id, false), "park", "on Nova, a tab away, it waits");
+  assert.equal(decideTrail({ id, at: "exit" }, id, true), "park", "on the tasks list of its own screen, it waits");
+  assert.equal(decideTrail({ id, at: "exit" }, id, false), "park");
+  assert.equal(decideTrail(null, id, true), "close", "Back below the trail, or home by the tab bar, closes it");
+  assert.equal(decideTrail({ id: "older-trail", at: "scene" }, id, true), "close", "another opening's entry is not its own");
+  assert.equal(decideTrail({ id: "older-trail", at: "exit" }, id, false), "park");
+  assert.equal(TRAIL_PARK_LIMIT_MS, 12 * 60 * 1000, "a parked trail is kept for twelve minutes");
+
+  // The scene is rebuilt on return only when something it shows has changed.
+  const before = ladderFor(2, 40, 3);
+  const same = ladderFor(2, 40, 3);
+  assert.equal(ladderSignature(before, false), ladderSignature(same, false), "the same state, the same scene");
+  assert.equal(ladderSignature(before, false), ladderSignature(ladderFor(2, 40.9, 3), false), "a Core tick inside the step changes nothing");
+  assert.notEqual(ladderSignature(before, false), ladderSignature(ladderFor(2, 40, 4), false), "a task done is news");
+  assert.notEqual(ladderSignature(before, false), ladderSignature(ladderFor(3, 40, 3), false), "a new level is news");
+  const early = ladderFor(2, 5, 3, { exact: true });
+  assert.notEqual(ladderSignature(early, false), ladderSignature(ladderFor(2, 8, 3, { exact: true }), false), "a platform that starts working is news");
+  assert.notEqual(ladderSignature(before, false), ladderSignature(before, true), "the daily chest becoming openable is news");
+}
+
 console.log("trail scene ok");

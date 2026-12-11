@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { coreSceneQuality } from "@/lib/coreScene";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
-  HERO_R, clampWalk, launchLanding, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
+  HERO_R, clampWalk, dropSpots, launchLanding, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
   type Leg, type TourStop, type TrailSeen, type TrailStep
 } from "@/lib/trailScene";
 import { playUiSound } from "@/lib/ui/sound";
@@ -175,7 +175,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     const l = layout.tiers[t];
     let bump = 0;
     for (const spot of l.stones) bump = Math.max(bump, 0.17 * smooth(clamp01((0.8 - Math.hypot(spot.x - px, spot.z - pz)) / 0.25)));
-    for (const spot of [l.padUp, l.padDown]) if (spot) bump = Math.max(bump, 0.14 * smooth(clamp01((1.0 - Math.hypot(spot.x - px, spot.z - pz)) / 0.25)));
+    if (l.padUp) bump = Math.max(bump, 0.14 * smooth(clamp01((1.0 - Math.hypot(l.padUp.x - px, l.padUp.z - pz)) / 0.25)));
     return l.tier.y + bump;
   };
   let y = groundY(tier, x, z);
@@ -251,6 +251,15 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       controls,
       state: () => ({ tier, x, y, z, mode, legs: legs.length, finale: finale?.stage ?? null }),
       slimePos: (id: number) => slimes.position(id),
+      pickPos: (kind: string, onTier?: number) => {
+        const found = pickables.find((object) => {
+          const pick = object.userData?.pick as { kind?: string; tier?: number } | undefined;
+          return pick?.kind === kind && (onTier === undefined || pick.tier === onTier);
+        });
+        if (!found) return null;
+        const at = found.getWorldPosition(new THREE.Vector3());
+        return { x: at.x, y: at.y, z: at.z };
+      },
       project: (px: number, py: number, pz: number) => {
         point.set(px, py, pz).project(camera);
         const rect = renderer.domElement.getBoundingClientRect();
@@ -290,11 +299,26 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     if (leg.kind === "walk") {
       mode = "walk";
       stall = 0;
+    } else if (leg.kind === "drop") {
+      // Down needs no platform: a hop off the edge onto the terrace below, in front of the wall.
+      const { edge, land } = dropSpots(layout, leg.from, x, z);
+      const toY = layout.tiers[leg.to].tier.y;
+      // A hero who stopped short of the edge (something in his way) jumps a little higher to clear it.
+      const inside = Math.max(0, edge.z - z);
+      jump.from.set(x, y, z);
+      jump.to.set(land.x, toY, land.z);
+      jump.toTier = leg.to;
+      jump.t = 0;
+      jump.dur = (reduced ? 0.5 : 0.66) + Math.abs(toY - y) * 0.05 + inside * 0.2;
+      jump.arc = 1.0 + inside * 0.5;
+      mode = "jump";
+      trackProductEvent("trail_dropped", {});
+      playUiSound("action");
     } else {
-      const { from, to } = leg;
+      const { from } = leg;
       mode = "charge";
       chargeT = 0;
-      chargingPad = pads.find((pad) => pad.tier === from && pad.kind === (to > from ? "up" : "down")) ?? null;
+      chargingPad = pads.find((pad) => pad.tier === from && pad.kind === "up") ?? null;
     }
   };
 
@@ -348,15 +372,11 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     }
     // Standing on a platform: a ready one lifts you, a sleeping one says why.
     const l = layout.tiers[tier];
-    const kind = padAt(l, x, z);
-    if (kind === "up") {
+    if (padAt(l, x, z) === "up") {
       if (ready[tier]) {
         legs.push({ kind: "launch", from: tier, to: tier + 1 });
         startNext();
       } else askPad(tier);
-    } else if (kind === "down") {
-      legs.push({ kind: "launch", from: tier, to: tier - 1 });
-      startNext();
     } else if (arrival?.blocked !== undefined && arrival.blocked !== null) {
       askPad(arrival.blocked);
     }
@@ -423,9 +443,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     if (gateOpen) goTo(summitTier, layout.gateStand.x, layout.gateStand.z, { gate: true });
   }
 
-  const tapPad = (padTier: number, kind: "up" | "down") => {
-    const l = layout.tiers[padTier];
-    const spot = kind === "up" ? l.padUp : l.padDown;
+  const tapPad = (padTier: number) => {
+    const spot = layout.tiers[padTier].padUp;
     if (spot) goTo(padTier, spot.x, spot.z, null);
   };
 
@@ -444,7 +463,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   const handlePick = (info: PickInfo) => {
     if (info.kind === "stone") tapStone(info.step);
-    else if (info.kind === "pad") tapPad(info.tier, info.pad);
+    else if (info.kind === "pad") tapPad(info.tier);
     else if (info.kind === "gate") tapGate();
     else if (info.kind === "chest") tapChest(info.tier);
     else if (info.kind === "slime") {
@@ -546,18 +565,23 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     } else returning = true;
   };
 
+  // A trail that waits (hidden while the person is on Nova or the task list) has no size: it stops drawing until it is shown.
+  const hiddenLayout = () => host.clientWidth === 0 || host.clientHeight === 0;
   const onResize = () => {
-    const aspect = aspectOf();
-    camera.aspect = aspect;
-    camera.fov = aspect < 0.9 ? 58 : 48;
-    camera.updateProjectionMatrix();
-    renderer.setSize(host.clientWidth, host.clientHeight);
+    if (!hiddenLayout()) {
+      const aspect = aspectOf();
+      camera.aspect = aspect;
+      camera.fov = aspect < 0.9 ? 58 : 48;
+      camera.updateProjectionMatrix();
+      renderer.setSize(host.clientWidth, host.clientHeight);
+    }
+    syncRunning();
   };
   const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
   resizeObserver?.observe(host);
   window.addEventListener("resize", onResize);
 
-  const onLost = (event: Event) => { event.preventDefault(); running = false; options.onFatal(); };
+  const onLost = (event: Event) => { event.preventDefault(); stopped = true; running = false; cancelAnimationFrame(frameId); options.onFatal(); };
   renderer.domElement.addEventListener("webglcontextlost", onLost);
 
   trackProductEvent(farewell ? "trail_farewell_started" : "trail_scene_opened", farewell ? { level: options.level, tiers: layout.count } : { done: doneCount, total: count, tiers: layout.count, level: options.level, quality: quality.tier });
@@ -567,6 +591,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   let last = performance.now();
   let time = 0;
   let running = true;
+  // Disposed or the graphics context is lost: nothing brings it back to life.
+  let stopped = false;
   let firstFrame = true;
   const cameraTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
@@ -634,10 +660,10 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       const k = clamp01(chargeT / CHARGE);
       if (chargingPad) chargingPad.charge = k;
       crouchAmount = k;
-      yawTarget = leg.to > leg.from ? Math.PI : 0;
+      yawTarget = Math.PI;
       y = groundY(tier, x, z);
       if (chargeT >= CHARGE) {
-        const target = launchLanding(layout, leg.from, leg.to);
+        const target = launchLanding(layout, leg.to);
         const toY = layout.tiers[leg.to].tier.y;
         jump.from.set(x, y, z);
         jump.to.set(target.x, toY, target.z);
@@ -647,9 +673,9 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
         jump.arc = 1.5 + Math.max(0, toY - y) * 0.35;
         mode = "jump";
         crouchAmount = 0;
-        trackProductEvent("trail_platform_used", { dir: leg.to > leg.from ? "up" : "down" });
+        trackProductEvent("trail_platform_used", { dir: "up" });
         playUiSound("correct");
-        bursts.emit(new THREE.Vector3(x, y, z), leg.to > leg.from ? "#ffd66b" : "#79c8ff", 34, 1.1);
+        bursts.emit(new THREE.Vector3(x, y, z), "#ffd66b", 34, 1.1);
       }
     } else if (mode === "jump") {
       jump.t += dt / jump.dur;
@@ -755,27 +781,29 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   }
   tick();
 
-  const onVisibility = () => {
-    if (document.hidden) {
-      running = false;
-      cancelAnimationFrame(frameId);
-    } else if (!running) {
-      running = true;
+  /** Draws only while the page is in view and the scene has a size: a hidden trail costs nothing. */
+  function syncRunning() {
+    if (stopped) return;
+    const should = !document.hidden && !hiddenLayout();
+    if (should === running) return;
+    running = should;
+    if (should) {
       last = performance.now();
       tick();
-    }
-  };
-  document.addEventListener("visibilitychange", onVisibility);
+    } else cancelAnimationFrame(frameId);
+  }
+  document.addEventListener("visibilitychange", syncRunning);
 
   return {
     goToCurrent,
     setOverview,
     markTaken: (index) => stones.markTaken(index),
     dispose() {
+      stopped = true;
       running = false;
       cancelAnimationFrame(frameId);
       window.clearTimeout(startTimer);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", syncRunning);
       window.removeEventListener("resize", onResize);
       resizeObserver?.disconnect();
       renderer.domElement.removeEventListener("pointerdown", onDown);

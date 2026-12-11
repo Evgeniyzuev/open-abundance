@@ -1037,6 +1037,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
 
       {trailOpen ? (
         <TrailSceneHost
+          viewActive={active}
           onOpenChallenge={(id) => setRevealRequest(id)}
           onOpenTasks={() => { setAvailableOpen(true); window.scrollTo({ top: 0, behavior: "auto" }); }}
           onOpenCore={onOpenCore}

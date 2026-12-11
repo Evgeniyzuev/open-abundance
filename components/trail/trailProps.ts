@@ -10,7 +10,7 @@ const TAU = Math.PI * 2;
 
 export type PickInfo =
   | { kind: "stone"; step: number }
-  | { kind: "pad"; tier: number; pad: "up" | "down" }
+  | { kind: "pad"; tier: number }
   | { kind: "gate" }
   | { kind: "chest"; tier: number }
   | { kind: "slime"; id: number }
@@ -389,7 +389,7 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
 // ---------------------------------------------------------------------------------------------------------------------
 // Platforms: asleep until the Core has grown to the level above, then they lift you
 
-export type PadActor = { tier: number; kind: "up" | "down"; spot: Spot; active: boolean; charge: number };
+export type PadActor = { tier: number; kind: "up"; spot: Spot; active: boolean; charge: number };
 
 /** What the platform up of a terrace tells: the level it leads to and how far the Core has come toward that level. */
 export type PadTag = {
@@ -428,7 +428,6 @@ function padTagTexture(tag: PadTag): THREE.CanvasTexture {
 export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables: THREE.Object3D[]): PadActor[] {
   const rune = textures.runeTexture();
   const arrowUp = textures.arrowTexture(true);
-  const arrowDown = textures.arrowTexture(false);
   const beam = textures.beamTexture();
   const glow = textures.glowTexture();
   const zTexture = textures.zTexture();
@@ -437,24 +436,23 @@ export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables:
   const plateGeometry = new THREE.CircleGeometry(0.9, 48);
   const plateMaterial = new THREE.MeshLambertMaterial({ color: "#2f3478" });
   const plateUp = new THREE.MeshLambertMaterial({ color: "#6d5a18" });
-  const plateDown = new THREE.MeshLambertMaterial({ color: "#14608f" });
   const ringGeometry = new THREE.RingGeometry(0.9, 1.03, 56);
   const hitGeometry = new THREE.CylinderGeometry(1.15, 1.15, 0.5, 14);
   const pads: PadActor[] = [];
   type Live = { actor: PadActor; spin: THREE.Object3D; runes: THREE.MeshBasicMaterial; ring: THREE.Mesh; ringMaterial: THREE.MeshBasicMaterial; halo: THREE.SpriteMaterial; column: THREE.Mesh | null; arrows: THREE.Sprite[]; zs: THREE.Sprite[] };
   const live: Live[] = [];
 
-  const make = (tier: number, kind: "up" | "down", spot: Spot, y: number, active: boolean, tag: PadTag | null) => {
-    const actor: PadActor = { tier, kind, spot, active, charge: 0 };
+  const make = (tier: number, spot: Spot, y: number, active: boolean, tag: PadTag | null) => {
+    const actor: PadActor = { tier, kind: "up", spot, active, charge: 0 };
     pads.push(actor);
-    const color = new THREE.Color(kind === "down" ? "#79c8ff" : active ? "#ffd66b" : "#a9b6ff");
+    const color = new THREE.Color(active ? "#ffd66b" : "#a9b6ff");
     const group = new THREE.Group();
     group.position.set(spot.x, y, spot.z);
     const base = new THREE.Mesh(baseGeometry, baseMaterial);
     base.position.y = 0.05;
     base.castShadow = true;
     base.receiveShadow = true;
-    const plate = new THREE.Mesh(plateGeometry, kind === "down" ? plateDown : active ? plateUp : plateMaterial);
+    const plate = new THREE.Mesh(plateGeometry, active ? plateUp : plateMaterial);
     plate.rotation.x = -Math.PI / 2;
     plate.position.y = 0.163;
     const spin = new THREE.Object3D();
@@ -478,14 +476,14 @@ export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables:
     const arrows: THREE.Sprite[] = [];
     if (active) {
       for (let i = 0; i < 3; i += 1) {
-        const arrow = new THREE.Sprite(new THREE.SpriteMaterial({ map: kind === "up" ? arrowUp : arrowDown, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const arrow = new THREE.Sprite(new THREE.SpriteMaterial({ map: arrowUp, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
         arrow.scale.setScalar(0.62);
         group.add(arrow);
         arrows.push(arrow);
       }
     }
     const zs: THREE.Sprite[] = [];
-    if (!active && kind === "up") {
+    if (!active) {
       for (let i = 0; i < 2; i += 1) {
         const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTexture, color: "#c8d2f5", transparent: true, opacity: 0, depthWrite: false }));
         z.scale.setScalar(0.4 - i * 0.1);
@@ -493,7 +491,7 @@ export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables:
         zs.push(z);
       }
     }
-    if (tag && kind === "up") {
+    if (tag) {
       // A sleeping platform shows how much of the way the Core has come: an arc around it, filling clockwise from the back.
       if (!active) {
         const track = new THREE.Mesh(new THREE.RingGeometry(1.24, 1.34, 64), new THREE.MeshBasicMaterial({ color: "#8d99d8", transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
@@ -514,7 +512,7 @@ export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables:
       label.renderOrder = 6;
       group.add(label);
     }
-    const hit = hitArea(hitGeometry, { kind: "pad", tier, pad: kind });
+    const hit = hitArea(hitGeometry, { kind: "pad", tier });
     hit.position.y = 0.2;
     group.add(hit);
     pickables.push(hit);
@@ -523,8 +521,7 @@ export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables:
   };
 
   kit.layout.tiers.forEach((l, index) => {
-    if (l.padUp) make(index, "up", l.padUp, l.tier.y, Boolean(ready[index]), tags[index] ?? null);
-    if (l.padDown) make(index, "down", l.padDown, l.tier.y, true, null);
+    if (l.padUp) make(index, l.padUp, l.tier.y, Boolean(ready[index]), tags[index] ?? null);
   });
 
   kit.updaters.push((dt, time) => {
@@ -539,7 +536,7 @@ export function buildPads(kit: Kit, ready: boolean[], tags: PadTag[], pickables:
       if (item.column) (item.column.material as THREE.MeshBasicMaterial).opacity = 0.1 + actor.charge * 0.6 + Math.sin(time * 2) * 0.03;
       item.arrows.forEach((arrow, i) => {
         const k = (time * (0.55 + actor.charge * 1.2) + i / 3) % 1;
-        arrow.position.y = actor.kind === "up" ? 0.3 + k * 2.6 : 2.9 - k * 2.6;
+        arrow.position.y = 0.3 + k * 2.6;
         arrow.material.opacity = Math.sin(Math.PI * k) * (0.55 + actor.charge * 0.4);
       });
       item.zs.forEach((z, i) => {

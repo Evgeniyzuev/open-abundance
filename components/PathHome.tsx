@@ -365,6 +365,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
       {trailOpen && rows ? (
         <TrailSceneHost
           quests={rows}
+          viewActive={active}
           onOpenChallenge={onOpenChallenge}
           onOpenTasks={onOpenNextChallenge}
           onOpenCore={onOpenCore}

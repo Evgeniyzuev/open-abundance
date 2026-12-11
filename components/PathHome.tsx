@@ -358,7 +358,10 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
           look={life?.look ?? "man"}
           userId={userId}
           locale={locale}
+          chestOpenable={Boolean(chest?.openable)}
           onOpenChallenge={onOpenChallenge}
+          onOpenChest={() => setChestOpen(true)}
+          onOpenNova={onOpenNova}
           onClose={() => setTrailOpen(false)}
         />
       ) : null}

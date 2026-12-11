@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { coreSceneLook, coreSceneQuality, energyRate, type CoreSceneQuality } from "@/lib/coreScene";
 import { computeCoreTicker } from "@/lib/coreTicker";
 import { trackProductEvent } from "@/lib/productAnalytics";
+import { getSoundsEnabled } from "@/lib/ui/sound";
 
 const TEXT = {
   ru: { title: "Твоё ядро", level: "уровень", perSecond: "в секунду", today: "сегодня", hint: "Крути пальцем, приближай двумя. Тапни по ядру.", expand: "Ядро в 3D", tap: "Ядро растёт от действий. Задание дня ждёт.", go: "К заданиям", close: "Закрыть", noGl: "Этот телефон не показывает 3D. Ядро живёт на экране Core." },
@@ -54,6 +55,7 @@ function glowTexture(): THREE.Texture {
 
 /** A short soft «whoom» made by Web Audio; only after a tap, as browsers require. */
 function playPulse(audio: { context: AudioContext | null }) {
+  if (!getSoundsEnabled()) return;
   try {
     const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Context) return;

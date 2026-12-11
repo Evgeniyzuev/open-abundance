@@ -954,6 +954,7 @@ export default function AppNavigation() {
             onTodayViewed={markTodaySeen}
             onOpenFeedDrafts={openFeedDrafts}
             onOpenCore={openCore}
+            onOpenNova={() => { setVisitedHomeViews((current) => ({ ...current, ideas: true })); setActiveHomeTab("ideas"); setActiveMainTab("home"); }}
             todayUnread={todayUnread}
             onNavigateTesting={navigateFromAppTesting}
             refreshNonce={refreshNonce}

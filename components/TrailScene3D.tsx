@@ -1,27 +1,26 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ListChecks, Mountain, X } from "lucide-react";
+import { ListChecks, Mountain, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Look } from "@/components/trail/trailActors";
 import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/components/trail/trailEngine";
-import type { PadTag } from "@/components/trail/trailProps";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
-import { MAX_LEVEL, TIER_COUNT, TRAIL_HINT_KEY, trailMoney, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
-import type { Ladder } from "@/lib/trailLadder";
-import { coreForLevel } from "@/lib/wishPrice";
+import { TRAIL_HINT_KEY, trailMoney, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
+import { padTagsFor, type Ladder } from "@/lib/trailLadder";
 
 /**
- * «Тропа роста»: the ladder of Core levels as the terraces of a floating mountain (docs/IMMERSIVE_SCENES_PLAN.md). A
- * terrace is a Core level, a platform lifts you to the next one once the Core has grown to its size, and the stones are
- * the real tasks: the ones you can take are taken right here. The scene never pays: stones light up only from real
- * finished tasks, and the chests and little slimes around are ornaments (the chest of the day opens the real one).
+ * «Тропа роста»: the person's current Core level as a floating mountain (docs/IMMERSIVE_SCENES_PLAN.md). The mountain has
+ * as many steps as the level number, every step opens at its own size of the Core, and a platform lifts you to the next
+ * one when the Core has grown to it; the gate at the top names the next level, and reaching it builds the mountain again.
+ * The stones are the real tasks of the current step: the ones you can take are taken right here. The scene never pays:
+ * stones light up only from real finished tasks, and the chests and little slimes around are ornaments (the chest of the
+ * day opens the real one).
  */
-export default function TrailScene3D({ ladder, level, balance, look, userId, locale, chestOpenable, onTake, onOpenChallenge, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onChapter, onClose }: {
+export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, onTake, onOpenChallenge, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
   ladder: Ladder;
-  /** The Core level and balance (dollars), live: the top line and the platform signs show how far the Core has come. */
-  level: number;
+  /** The Core balance (dollars), live: the top line and the signs show how far the Core has come. */
   balance: number;
   look: Look;
   userId: string | null;
@@ -35,8 +34,6 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
   onOpenChest: () => void;
   onOpenCore: () => void;
   onOpenNova: () => void;
-  /** Another chapter of the mountain (four levels each). */
-  onChapter: (chapter: number) => void;
   onClose: () => void;
 }) {
   const mount = useRef<HTMLDivElement | null>(null);
@@ -53,38 +50,29 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
   const [tier, setTier] = useState(mountain.homeTier);
   const [overview, setOverview] = useState(false);
   const [hint, setHint] = useState(true);
+  const [news, setNews] = useState<"level" | "step" | null>(null);
   const [takenIds, setTakenIds] = useState<ReadonlySet<string>>(() => new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
   const ui = (key: TrailTextKey, values?: Record<string, string | number>) => trailUi(key, locale, values);
-  const have = trailMoney(balance);
-  const nextNeed = level >= MAX_LEVEL ? null : trailMoney(coreForLevel(level + 1));
+  const have = trailMoney(balance, "down");
   const { gate } = mountain;
-  const gateText = { need: trailMoney(gate.need), have, n: gate.level };
-  const chapterRange = (chapter: number) => ({ a: chapter * TIER_COUNT, b: Math.min(MAX_LEVEL - 1, chapter * TIER_COUNT + TIER_COUNT - 1) });
+  const gateText = { need: trailMoney(gate.need, "up"), have, n: gate.level };
 
   useEffect(() => {
     const host = mount.current;
     if (!host) return;
     alive.current = true;
     try { if (window.localStorage.getItem(TRAIL_HINT_KEY)) setHint(false); } catch { /* storage off */ }
-    const money = trailMoney(balance);
-    const pads: PadTag[] = mountain.pads.map((pad, index) => ({
-      ready: pad.ready,
-      progress: pad.progress,
-      title: trailUi("padTagLevel", locale, { n: pad.level }),
-      sub: pad.ready ? trailUi("padTagReady", locale) : index === mountain.homeTier ? trailUi("gateSignNeed", locale, { have: money, need: trailMoney(pad.need) }) : trailMoney(pad.need)
-    }));
     const started = startTrailEngine({
       host,
       steps,
       ready: mountain.ready,
-      pads,
+      pads: padTagsFor(mountain, locale, balance),
+      count: mountain.count,
       homeTier: mountain.homeTier,
-      focus: mountain.focus,
       current: mountain.current,
-      base: mountain.base,
-      level,
+      level: mountain.level,
       look,
       userId,
       chestOpenable,
@@ -92,7 +80,7 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
         open: gate.open,
         progress: gate.progress,
         title: trailUi("gateSign", locale, { n: gate.level }),
-        sub: gate.open ? trailUi("gateSignOpen", locale) : trailUi("gateSignNeed", locale, { have: money, need: trailMoney(gate.need) })
+        sub: mountain.top ? "" : gate.open ? trailUi("gateSignOpen", locale) : trailUi("gateSignNeed", locale, { have: trailMoney(balance, "down"), need: trailMoney(gate.need, "up") })
       },
       onSelect: setSelection,
       onTier: setTier,
@@ -102,7 +90,8 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
         try { window.localStorage.setItem(TRAIL_HINT_KEY, "1"); } catch { /* storage off */ }
       },
       onReady: () => setReady(true),
-      onFatal: () => setNoGl(true)
+      onFatal: () => setNoGl(true),
+      onNews: setNews
     });
     if (!started) {
       setNoGl(true);
@@ -132,6 +121,12 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
     return () => window.clearTimeout(timer);
   }, [selection]);
 
+  useEffect(() => {
+    if (!news) return;
+    const timer = window.setTimeout(() => setNews(null), 7000);
+    return () => window.clearTimeout(timer);
+  }, [news]);
+
   const openTask = (id: string) => {
     trackProductEvent("trail_open_task", {});
     onClose();
@@ -148,10 +143,6 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
     trackProductEvent("trail_open_tasks", { hidden: mountain.hidden });
     onClose();
     onOpenTasks();
-  };
-  const goChapter = (chapter: number) => {
-    trackProductEvent("trail_chapter", { to: chapter });
-    onChapter(chapter);
   };
   const take = async (index: number) => {
     const step = steps[index];
@@ -177,43 +168,33 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
   const step: TrailStep | null = selection?.kind === "stone" ? steps[selection.index] ?? null : null;
   const stoneTaken = (item: TrailStep) => item.taken || takenIds.has(item.id);
   const stoneLabel = (item: TrailStep) => {
-    const part = item.state === "done" ? "Done" : item.state === "current" ? "Current" : item.state === "ahead" ? "Ahead" : stoneTaken(item) ? "Taken" : "Open";
+    const part = item.state === "done" ? "Done" : item.state === "current" ? "Current" : stoneTaken(item) ? "Taken" : "Open";
     return ui(`${item.kind === "path" ? "step" : "task"}${part}` as TrailTextKey, { n: item.pathNo ?? 0 });
   };
-  const lockNote = (item: TrailStep) => {
-    if (item.lock === "level") {
-      const needed = item.needLevel ?? item.level;
-      return ui("lockLevel", { n: needed, need: trailMoney(coreForLevel(needed)), have });
-    }
-    if (item.lock === "step") return ui("lockStep", { n: item.needStep ?? 1 });
-    if (item.lock === "tasks") return ui("lockTasks", { n: item.needTasks ?? 1 });
-    return ui("lockOther");
-  };
-  const levelLabel = tier >= TIER_COUNT ? ui("summit") : ui("levelOf", { n: mountain.base + tier });
-  const coreLine = nextNeed === null ? ui("coreMax", { have }) : ui("coreNext", { have, need: nextNeed });
-  const range = chapterRange(mountain.chapter);
-  const nextRange = chapterRange(mountain.chapter + 1);
+  // The top line: the level and the step the hero stands on; under it where the person's Core stands.
+  const homePad = mountain.pads[mountain.homeTier];
+  const coreLine = mountain.top ? ui("coreMax", { have })
+    : mountain.homeTier === mountain.count - 1 ? ui("coreLevel", { have, n: gate.level, need: trailMoney(homePad.need, "up") })
+      : ui("coreNext", { have, need: trailMoney(homePad.need, "up") });
+  const stepLine = tier >= mountain.count ? ui("summit") : ui("stepOf", { k: tier + 1, n: mountain.count });
   const pad = selection?.kind === "pad" ? mountain.pads[selection.tier] ?? null : null;
-  const padNote = pad ? ui("padSleepNote", { n: pad.level, need: trailMoney(pad.need), have }) : "";
+  const padNote = pad && selection?.kind === "pad"
+    ? ui(selection.tier === mountain.count - 1 ? "padSleepGate" : "padSleepNote", { n: gate.level, need: trailMoney(pad.need, "up"), have })
+    : "";
+  const showToCurrent = mountain.current >= 0 || tier !== mountain.homeTier;
 
   return (
     <div className="trail-scene" role="dialog" aria-modal="true" aria-label={ui("title")}>
       <div ref={mount} className={`trail-scene-canvas${ready ? " is-ready" : ""}`} />
       <div className="trail-scene-top">
         <div>
-          <small>{ui("title")} · {ui("chapter", range)}</small>
-          <strong>{levelLabel}</strong>
+          <small>{ui("title")} · {ui("levelOf", { n: mountain.level })}</small>
+          <strong>{stepLine}</strong>
           <span>{coreLine}</span>
           <div className="trail-scene-pills">
-            {mountain.chapter > 0 ? (
-              <button type="button" className="trail-scene-pill" aria-label={ui("chapterBack")} onClick={() => goChapter(mountain.chapter - 1)}><ChevronLeft size={15} />{chapterRange(mountain.chapter - 1).a}–{chapterRange(mountain.chapter - 1).b}</button>
-            ) : null}
             <button type="button" className={`trail-scene-pill${mountain.hidden > 0 ? " is-hot" : ""}`} onClick={openList}>
               <ListChecks size={15} />{mountain.hidden > 0 ? ui("allTasksMore", { n: mountain.hidden }) : ui("allTasks")}
             </button>
-            {mountain.chapter < mountain.maxChapter ? (
-              <button type="button" className="trail-scene-pill" aria-label={ui("chapterNow")} onClick={() => goChapter(mountain.chapter + 1)}>{nextRange.a}–{nextRange.b}<ChevronRight size={15} /></button>
-            ) : null}
           </div>
         </div>
         <div className="trail-scene-tools">
@@ -223,6 +204,11 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
           ) : null}
         </div>
       </div>
+      {news ? (
+        <button type="button" className="trail-scene-news" onClick={() => setNews(null)}>
+          {news === "level" ? ui("newLevel", { n: mountain.level, count: mountain.count }) : ui("newStep")}
+        </button>
+      ) : null}
       {noGl ? (
         <div className="trail-scene-nogl">
           <p>{ui("noGl")}</p>
@@ -236,47 +222,36 @@ export default function TrailScene3D({ ladder, level, balance, look, userId, loc
             {dismiss}
             <small>{stoneLabel(step)}</small>
             <strong>{step.title}</strong>
-            {step.state === "ahead" ? <span>{lockNote(step)}</span> : null}
             {takenIds.has(step.id) ? <span>{ui("taken")}</span> : null}
             {failedId === step.id ? <span>{ui("takeFailed")}</span> : null}
             <div className="trail-scene-chips">
               {step.reward ? <em>{ui("reward", { amount: `$${step.reward}` })}</em> : null}
               {step.wallet ? <em className="wallet">{ui("walletReward", { amount: `$${step.wallet}` })}</em> : null}
             </div>
-            {step.state === "current" || (step.state === "open" && stoneTaken(step)) || (step.state === "ahead" && step.lock === "other") || (step.state === "open" && failedId === step.id) ? (
+            {step.state === "current" || (step.state === "open" && stoneTaken(step)) || (step.state === "open" && failedId === step.id) ? (
               <button type="button" onClick={() => openTask(step.id)}>{ui("open")}</button>
             ) : step.state === "open" && step.canTake ? (
               <button type="button" disabled={busyId === step.id} onClick={() => void take(selection.index)}>{busyId === step.id ? ui("taking") : ui("take")}</button>
             ) : null}
-            {step.state === "ahead" && step.lock !== "other" ? <button type="button" className="trail-scene-card-link" onClick={openList}>{ui("allTasks")}</button> : null}
           </div>
         ) : selection?.kind === "gate" ? (
           <div className="trail-scene-card">
             {dismiss}
-            {gate.open && mountain.canEnter ? (
-              <>
-                <small>{ui("gateSignOpen")}</small>
-                <span>{ui("gateEnter", { level, a: nextRange.a, b: nextRange.b })}</span>
-                <button type="button" onClick={() => goChapter(mountain.chapter + 1)}>{ui("enterChapter")}</button>
-              </>
-            ) : (
-              <>
-                <small>{ui("gate", { n: gate.level })}</small>
-                <span>{gate.open ? ui("gateOpenNote", gateText) : ui("gateNeed", gateText)}</span>
-                <div className="trail-scene-chips"><em>{ui("gateSignNeed", { have, need: gateText.need })}</em></div>
-                <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onClose(); onOpenCore(); }}>{ui("openCore")}</button>
-                {mountain.current >= 0 ? <button type="button" className="trail-scene-card-link" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
-              </>
-            )}
+            <small>{mountain.top ? ui("gateSignOpen") : ui("gate", { n: gate.level })}</small>
+            <span>{mountain.top ? ui("gateTop") : gate.open ? ui("gateOpenNote", gateText) : ui("gateNeed", gateText)}</span>
+            {mountain.beyond > 0 ? <span>{ui("gateBeyond", { n: mountain.beyond })}</span> : null}
+            {!mountain.top ? <div className="trail-scene-chips"><em>{ui("gateSignNeed", { have, need: gateText.need })}</em></div> : null}
+            <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onClose(); onOpenCore(); }}>{ui("openCore")}</button>
+            {showToCurrent ? <button type="button" className="trail-scene-card-link" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
           </div>
         ) : pad ? (
           <div className="trail-scene-card">
             {dismiss}
             <small>{ui("padSleepTitle")}</small>
             <span>{padNote}</span>
-            <div className="trail-scene-chips"><em>{ui("gateSignNeed", { have, need: trailMoney(pad.need) })}</em></div>
+            <div className="trail-scene-chips"><em>{ui("gateSignNeed", { have, need: trailMoney(pad.need, "up") })}</em></div>
             <button type="button" onClick={() => { trackProductEvent("trail_open_core", {}); onClose(); onOpenCore(); }}>{ui("openCore")}</button>
-            {mountain.current >= 0 || mountain.focus >= 0 ? <button type="button" className="trail-scene-card-link" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
+            {showToCurrent ? <button type="button" className="trail-scene-card-link" onClick={toCurrent}>{ui("toCurrent")}</button> : null}
           </div>
         ) : selection?.kind === "chest" ? (
           <div className="trail-scene-card trail-scene-card--chest">

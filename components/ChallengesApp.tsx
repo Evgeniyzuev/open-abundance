@@ -1,6 +1,7 @@
 "use client";
 
 import MomentShare from "@/components/MomentShare";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, Bot, CalendarDays, CheckCircle2, CircleHelp, Clock3, Compass, HandHeart, Hourglass, KeyRound, Megaphone, PenLine, Rocket, Send, ShieldCheck, Smartphone, Store, Target, Trophy, UserRoundCheck, WalletCards, type LucideIcon, Users } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
@@ -20,6 +21,7 @@ import CoreLawGrowthChallenge from "@/components/CoreLawGrowthChallenge";
 import AcquisitionChallengePanel from "@/components/AcquisitionChallengePanel";
 import PeerReviewsPanel from "@/components/PeerReviewsPanel";
 import ChallengesExplainer from "@/components/ChallengesExplainer";
+import TrailEntryCard from "@/components/TrailEntryCard";
 import { LIFE_CHOICES_ANSWERED_EVENT, LifeChoicesResult, OPEN_LIFE_CHOICES_EVENT } from "@/components/LifeChoices";
 import { lifeChoicesEnabled, lifeUi } from "@/lib/lifeChoices";
 import { AbundanceQuiz, AppInstalledQuest, ChooseWishQuest, ContinueQuestion, CorePowerQuest, FirstStepQuest, NovaBubble, PathMap, PathTree, QuestLeaders, novaLine, type PathMapItem } from "@/components/QuestScenes";
@@ -51,6 +53,10 @@ import { CommunityBadge } from "@/components/CommunityPage";
 import { communityById, communityLang } from "@/lib/communities";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { getChallengeAccessReasons, isChallengeAlmostAvailable, type ChallengeAccessReason } from "@/lib/challengeEligibility";
+import { trackProductEvent } from "@/lib/productAnalytics";
+
+// «Тропа роста» in 3D, opened from the card at the top of the tasks (the same trail opens from Home); three.js loads only then.
+const TrailSceneHost = dynamic(() => import("@/components/TrailSceneHost"), { ssr: false });
 
 type LocaleText = Record<string, string> | null;
 type RewardLabel = LocaleText | string | number | null;
@@ -241,13 +247,15 @@ type ChallengesAppProps = {
   onTodayViewed?: () => void;
   onOpenFeedDrafts: () => void;
   onOpenCore: () => void;
+  /** Nova, for the hero of the trail. */
+  onOpenNova?: () => void;
   onNavigateTesting: (target: AppTestingNavigationTarget) => void;
   refreshNonce: number;
   todayUnread?: boolean;
   onRefresh: () => Promise<void>;
 };
 
-export default function ChallengesApp({ active, activeTab, challengesUnread = false, focusNextChallengeNonce = 0, focusChallengeId = null, onFocusedClosed, onChallengesViewed, onTodayViewed, onOpenFeedDrafts, onOpenCore, onNavigateTesting, refreshNonce, todayUnread = false, onRefresh }: ChallengesAppProps) {
+export default function ChallengesApp({ active, activeTab, challengesUnread = false, focusNextChallengeNonce = 0, focusChallengeId = null, onFocusedClosed, onChallengesViewed, onTodayViewed, onOpenFeedDrafts, onOpenCore, onOpenNova, onNavigateTesting, refreshNonce, todayUnread = false, onRefresh }: ChallengesAppProps) {
   const [acceptedChallenges, setAcceptedChallenges] = useState<Challenge[]>([]);
   const [completedChallenges, setCompletedChallenges] = useState<Challenge[]>([]);
   const [availableChallenges, setAvailableChallenges] = useState<Challenge[]>([]);
@@ -276,6 +284,9 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
   const [todayChecking, setTodayChecking] = useState(false);
   const [todayMessage, setTodayMessage] = useState<string | null>(null);
   const [explainerOpen, setExplainerOpen] = useState(false);
+  const [trailOpen, setTrailOpen] = useState(false);
+  // A task picked on the trail: opened in the list as soon as the list has it.
+  const [revealRequest, setRevealRequest] = useState<string | null>(null);
   const { user, profile, core, locale, applyServerData, t } = useUserContext();
   const loadRequestIdRef = useRef(0);
   const projectLoadRequestIdRef = useRef(0);
@@ -533,6 +544,32 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
       row?.querySelector("summary")?.focus();
     });
   }, [active, activeQuest, availableChallenges, acceptedChallenges, almostAvailableChallenges, moreChallenges, permanentChallenges, completedChallenges, focusChallengeId, focusNextChallengeNonce, effectiveUserLevel]);
+
+  // «Open the task» on the trail: the same reveal as a focused task, once the list has it (a task just taken may need a moment).
+  useEffect(() => {
+    if (!revealRequest) return;
+    const found = [...(activeQuest ? [activeQuest] : []), ...acceptedChallenges, ...permanentChallenges, ...availableChallenges, ...almostAvailableChallenges, ...moreChallenges, ...completedChallenges].find((challenge) => challenge.id === revealRequest);
+    if (!found) return;
+    setRevealRequest(null);
+    setAvailableOpen(availableChallenges.some((challenge) => challenge.id === found.id));
+    setAcceptedOpen(acceptedChallenges.some((challenge) => challenge.id === found.id));
+    setAlmostAvailableOpen(almostAvailableChallenges.some((challenge) => challenge.id === found.id));
+    setPermanentOpen(permanentChallenges.some((challenge) => challenge.id === found.id));
+    setCompletedOpen(completedChallenges.some((challenge) => challenge.id === found.id));
+    setMoreOpen(moreChallenges.some((challenge) => challenge.id === found.id));
+    setExpandedChallengeId(found.id);
+    requestAnimationFrame(() => {
+      const row = document.getElementById(`challenge-${found.id}`);
+      row?.scrollIntoView({ block: "start", behavior: "auto" });
+      row?.querySelector("summary")?.focus();
+    });
+  }, [revealRequest, activeQuest, acceptedChallenges, availableChallenges, almostAvailableChallenges, moreChallenges, permanentChallenges, completedChallenges]);
+
+  useEffect(() => {
+    if (!revealRequest) return;
+    const timer = window.setTimeout(() => setRevealRequest(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [revealRequest]);
 
   useEffect(() => {
     if (!active) return;
@@ -823,6 +860,15 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
           {status === "loading" && !hasChallenges ? <ChallengeState title={t("app.common.loading")} description={t("challenges.loading.description")} /> : null}
           {status === "offline" && !hasChallenges ? <ChallengeState title={t("app.common.offline")} description={t("challenges.offline.description")} /> : null}
 
+          {user && core ? (
+            <TrailEntryCard
+              level={core.level ?? serverUserLevel ?? 0}
+              balance={Number(core.balance ?? 0)}
+              userId={user.id}
+              locale={locale}
+              onOpen={() => { trackProductEvent("trail_scene_entry", { from: "tasks" }); setTrailOpen(true); }}
+            />
+          ) : null}
           <DreamStepCard locale={locale} />
           {activeQuest ? (
             <section className="quest-log" aria-label={t("quests.active.label")}>
@@ -988,6 +1034,17 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
       ) : null}
 
       {completionReward ? <ChallengeCompleteModal challenge={completionReward.challenge} reward={completionReward.reward} locale={locale} t={t} onClose={() => setCompletionReward(null)} onOpenFeedDrafts={onOpenFeedDrafts} onOpenCore={onOpenCore} /> : null}
+
+      {trailOpen ? (
+        <TrailSceneHost
+          onOpenChallenge={(id) => setRevealRequest(id)}
+          onOpenTasks={() => { setAvailableOpen(true); window.scrollTo({ top: 0, behavior: "auto" }); }}
+          onOpenCore={onOpenCore}
+          onOpenNova={onOpenNova}
+          onTaken={() => { void loadChallenges(); }}
+          onClose={() => setTrailOpen(false)}
+        />
+      ) : null}
     </section>
   );
 }

@@ -47,9 +47,13 @@ export type Kit = {
   /** The part of `avoid` the hero cannot walk through. */
   blockers: Circle[][];
   rngs: Array<() => number>;
+  /** A tall mountain (a high level has many steps) is dressed more thinly, so the number of things stays about the same. */
+  thin: number;
+  /** The step the person's Core stands on: the living things (birds, butterflies, slimes) gather around it. */
+  focus: number;
 };
 
-export function createKit(scene: THREE.Scene, quality: TrailQuality, layout: TrailLayout): Kit {
+export function createKit(scene: THREE.Scene, quality: TrailQuality, layout: TrailLayout, focus = 0): Kit {
   return {
     scene,
     quality,
@@ -57,8 +61,20 @@ export function createKit(scene: THREE.Scene, quality: TrailQuality, layout: Tra
     updaters: [],
     avoid: layout.tiers.map(() => []),
     blockers: layout.tiers.map(() => []),
-    rngs: layout.tiers.map((_, index) => mulberry32(1000 + index * 77))
+    rngs: layout.tiers.map((_, index) => mulberry32(1000 + index * 77)),
+    thin: Math.min(1, 12 / layout.tiers.length),
+    focus
   };
+}
+
+/** Up to `limit` terraces nearest the person's step (the summit only when asked), nearest first. */
+export function nearTiers(kit: Kit, limit: number, withSummit = false): number[] {
+  return kit.layout.tiers
+    .map((l, index) => ({ index, summit: l.tier.summit }))
+    .filter((item) => withSummit || !item.summit)
+    .sort((a, b) => Math.abs(a.index - kit.focus) - Math.abs(b.index - kit.focus) || a.index - b.index)
+    .slice(0, limit)
+    .map((item) => item.index);
 }
 
 /** A free spot for something of radius r on a terrace, remembered so the next one keeps away. */
@@ -426,7 +442,7 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
     const biome = biomeFor(index, t.summit);
     const recipe = RECIPES[biome.key];
     const rng = kit.rngs[index];
-    const n = (count: number) => Math.round(count * quality.density);
+    const n = (count: number) => Math.round(count * quality.density * kit.thin);
     const y = t.y;
     const tints = CROWN_TINT[biome.key];
 
@@ -462,7 +478,7 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
       const spot = place(kit, index, 0.5, { zone: "sides", block: true, edge: 0.9 });
       if (spot) bag.pillar.push({ x: spot.x, y: y - 0.05, z: spot.z, s: 0.8 + rng() * 0.25, sy: 0.4 + rng() * 0.7, ry: rng() * TAU, tilt: rng() < 0.3 ? (rng() - 0.5) * 0.5 : 0, color: "#ffffff" });
     }
-    const lanternCount = Math.max(1, Math.round(recipe.lanterns * (quality.density > 0.5 ? 1 : 0.5)));
+    const lanternCount = Math.max(1, Math.round(recipe.lanterns * (quality.density > 0.5 ? 1 : 0.5) * kit.thin));
     for (let i = 0; i < lanternCount; i += 1) {
       const spot = place(kit, index, 0.3, { zone: "sides", block: true, edge: 0.9 });
       if (!spot) continue;
@@ -504,6 +520,7 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
     // Low hedges and rocks along the front lip, so the edge of the terrace reads at a glance.
     const specials = [l.landUp, l.landDown, l.padDown].filter((spot): spot is Spot => Boolean(spot));
     for (let i = 0; i < 44; i += 1) {
+      if (kit.thin < 1 && i % Math.ceil(1 / kit.thin) !== 0) continue;
       const theta = (i / 44) * TAU;
       const o = outlinePoint(t, theta);
       if (o.z < 0) continue;
@@ -694,7 +711,7 @@ export function buildBanners(kit: Kit) {
   const colors = ["#e0524a", "#3f7be0", "#ffc93d"];
   kit.layout.tiers.forEach((l, index) => {
     const biome = biomeFor(index, l.tier.summit);
-    const count = Math.round(RECIPES[biome.key].banners * (kit.quality.density > 0.5 ? 1 : 0.5));
+    const count = Math.round(RECIPES[biome.key].banners * (kit.quality.density > 0.5 ? 1 : 0.5) * kit.thin);
     for (let i = 0; i < count; i += 1) {
       const spot = place(kit, index, 0.3, { zone: "sides", block: true, edge: 1 });
       if (!spot) continue;
@@ -729,7 +746,12 @@ export function buildBanners(kit: Kit) {
 export type Sky = { dome: THREE.Mesh; sunDirection: THREE.Vector3 };
 
 export function buildSky(kit: Kit): Sky {
-  const { scene, quality } = kit;
+  const { scene, quality, layout } = kit;
+  // The mountain of a high level is taller and deeper: the clouds, islands and haze mountains stand around its middle and
+  // spread out with it. For the first four steps nothing moves.
+  const grow = Math.max(1, layout.count / 4);
+  const midZ = (layout.tiers[0].tier.cz + layout.tiers[layout.count].tier.cz) / 2 + 13.2;
+  const lift = Math.max(0, layout.tiers[layout.count].tier.y - 11.6);
   const sunDirection = new THREE.Vector3(-0.2, 0.46, -0.86).normalize();
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(260, 32, 20),
@@ -789,9 +811,9 @@ export function buildSky(kit: Kit): Sky {
   for (let i = 0; i < quality.clouds; i += 1) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: i % 4 ? "#ffffff" : "#f1e6ff", transparent: true, opacity: 0.92, depthWrite: false, fog: true }));
     const angle = rng() * TAU;
-    const radius = 22 + rng() * 60;
+    const radius = (22 + rng() * 60) * grow;
     const low = rng() < 0.55;
-    sprite.position.set(Math.cos(angle) * radius, low ? -4 + rng() * 5 : 4 + rng() * 22, -14 + Math.sin(angle) * radius);
+    sprite.position.set(Math.cos(angle) * radius, low ? -4 + rng() * 5 : 4 + rng() * (22 + lift), -14 + midZ + Math.sin(angle) * radius);
     sprite.scale.set(14 + rng() * 22, 7 + rng() * 9, 1);
     sprite.userData.drift = (rng() - 0.5) * 0.35;
     scene.add(sprite);
@@ -802,7 +824,7 @@ export function buildSky(kit: Kit): Sky {
   const mountainMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: true });
   for (let i = 0; i < 9; i += 1) {
     const angle = (i / 9) * TAU + rng() * 0.4;
-    const radius = 150 + rng() * 40;
+    const radius = (150 + rng() * 40) * Math.max(1, grow * 0.6);
     const height = 36 + rng() * 40;
     const cone = new THREE.ConeGeometry(18 + rng() * 22, height, 7, 3);
     const positions = cone.attributes.position as THREE.BufferAttribute;
@@ -812,7 +834,7 @@ export function buildSky(kit: Kit): Sky {
       if (positions.getY(v) < height / 2 - 0.1) positions.setXYZ(v, nx * (1 + (vnoise(nx * 0.2, i, nz * 0.2) - 0.5) * 0.5), positions.getY(v) + (vnoise(nx * 0.3, 2, nz * 0.3) - 0.5) * 5, nz * (1 + (vnoise(nz * 0.2, i, nx * 0.2) - 0.5) * 0.5));
     }
     const mountain = new THREE.Mesh(part(cone, i % 2 ? "#8da0d8" : "#9bb0e3", undefined, 0.3, 90 + i), mountainMaterial);
-    mountain.position.set(Math.cos(angle) * radius, height / 2 - 24, -20 + Math.sin(angle) * radius);
+    mountain.position.set(Math.cos(angle) * radius, height / 2 - 24, -20 + midZ + Math.sin(angle) * radius);
     scene.add(mountain);
   }
 
@@ -821,7 +843,7 @@ export function buildSky(kit: Kit): Sky {
   const islands: Array<{ mesh: THREE.Mesh; base: number; phase: number }> = [];
   for (let i = 0; i < quality.islands; i += 1) {
     const angle = (i / quality.islands) * TAU + rng() * 0.6;
-    const radius = 42 + rng() * 40;
+    const radius = (42 + rng() * 40) * grow;
     const r = 3 + rng() * 3.2;
     const topY = 0.35;
     const parts: THREE.BufferGeometry[] = [
@@ -836,7 +858,7 @@ export function buildSky(kit: Kit): Sky {
       parts.push(part(new THREE.IcosahedronGeometry(0.55 + rng() * 0.25, 1), "#58b04a", matrixAt(tx, topY + 0.85, tz), 0.3, 140 + k));
     }
     const mesh = new THREE.Mesh(merge(parts), islandMaterial);
-    mesh.position.set(Math.cos(angle) * radius, -2 + rng() * 16, -14 + Math.sin(angle) * radius);
+    mesh.position.set(Math.cos(angle) * radius, -2 + rng() * (16 + lift), -14 + midZ + Math.sin(angle) * radius);
     mesh.castShadow = false;
     scene.add(mesh);
     islands.push({ mesh, base: mesh.position.y, phase: rng() * TAU });

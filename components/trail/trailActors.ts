@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { biomeFor, isFreeAt, mulberry32, type Spot } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
 import { hitArea, type Bursts } from "./trailProps";
-import { matrixAt, merge, part, place, type Kit } from "./trailWorld";
+import { matrixAt, merge, nearTiers, part, place, type Kit } from "./trailWorld";
 
 const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -373,7 +373,10 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
   };
 
   let nextId = 0;
+  // A tall mountain keeps its slimes near the person's step: every slime is a handful of meshes.
+  const slimeTiers = new Set(nearTiers(kit, quality.tier === "low" ? 5 : quality.tier === "mid" ? 8 : 10, true));
   layout.tiers.forEach((l, tier) => {
+    if (!slimeTiers.has(tier)) return;
     const biome = biomeFor(tier, l.tier.summit);
     const perTier = biome.key === "meadow" ? 3 : biome.key === "summit" ? 1 : 2;
     const total = quality.tier === "low" ? 1 : Math.max(1, Math.round(perTier * (quality.tier === "mid" ? 0.8 : 1)));
@@ -638,8 +641,7 @@ export function buildBirds(kit: Kit) {
   const perched: Perched[] = [];
   if (quality.tier !== "low") {
     const perTier = quality.tier === "high" ? 2 : 1;
-    const tiers = Math.min(layout.tiers.length, quality.tier === "high" ? 4 : 3);
-    for (let tier = 0; tier < tiers; tier += 1) {
+    for (const tier of nearTiers(kit, quality.tier === "high" ? 4 : 3)) {
       for (let n = 0; n < perTier; n += 1) {
         const spot = place(kit, tier, 0.3, { zone: "any", edge: 1.2 });
         if (!spot) continue;
@@ -765,11 +767,11 @@ export function buildButterflies(kit: Kit) {
   const texture = butterflyTexture();
   const palette = ["#ffb0d6", "#ffe066", "#9fd8ff", "#ffa66b", "#c9a8ff", "#ffffff"];
   const rng = mulberry32(8800);
-  const tiers = Math.min(layout.tiers.length - 1, 4);
+  const flyTiers = nearTiers(kit, 4);
   type Fly = { sprite: THREE.Sprite; tier: number; home: Spot; a: number; b: number; c: number; phase: number; radius: number; height: number; flap: number };
   const flies: Fly[] = [];
   for (let i = 0; i < quality.butterflies; i += 1) {
-    const tier = i % Math.max(1, tiers);
+    const tier = flyTiers[i % Math.max(1, flyTiers.length)] ?? 0;
     const spot = place(kit, tier, 0.2, { zone: "any", edge: 1.0, gap: 0.3 });
     if (!spot) continue;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: palette[i % palette.length], transparent: true, depthWrite: false }));

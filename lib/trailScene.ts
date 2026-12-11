@@ -1,19 +1,19 @@
 /**
- * «Тропа роста» (components/TrailScene3D.tsx, docs/IMMERSIVE_SCENES_PLAN.md scene 1): the ladder of Core levels as the
- * terraces of a floating mountain. A terrace is one Core level and carries the stones of its quests; you walk freely on
- * a terrace, and a platform at its end lifts you to the next level once the Core has grown to that level's size. Pure
- * layout, walking and routing, so scripts/verify-trail-scene.mjs runs it directly. Which quest stands on which terrace
- * is lib/trailLadder.ts.
+ * «Тропа роста» (components/TrailScene3D.tsx, docs/IMMERSIVE_SCENES_PLAN.md scene 1): the person's current Core level as
+ * a floating mountain. The mountain has as many terraces (steps) as the level number (level 1: one, level 10: ten); the
+ * Core grows from the size of the level to the size of the next one, and each step opens at its own size, every one
+ * the same number of times bigger than the one before (`levelPlan`). You walk freely on a terrace, and a platform at its
+ * end lifts you to the next step once the Core has grown to its size; the last platform leads to the gate of the next
+ * level, and when the Core reaches it the whole mountain is built again for the new level. Pure layout, walking and
+ * routing, so scripts/verify-trail-scene.mjs runs it directly. Which quest stands on the terrace is lib/trailLadder.ts.
  */
 
-import { coreForLevel } from "./wishPrice.ts";
+import { coreForLevel, levelForCore } from "./wishPrice.ts";
 
-/** done: lit; current: the quest the person is on now; open: can be taken or is already taken; ahead: locked for now. */
+/** done: lit; current: the quest the person is on now; open: can be taken or is already taken; ahead: locked (the mountain shows none: only what can be done now). */
 export type TrailStepState = "done" | "current" | "open" | "ahead";
 /** path: a numbered step of the guided path; side: any other task. */
 export type TrailStepKind = "path" | "side";
-/** Why a stone is locked: the Core level, an earlier path step, a number of finished tasks, or something else. */
-export type TrailLock = "level" | "step" | "tasks" | "other";
 export type TrailStep = {
   id: string;
   title: string;
@@ -31,13 +31,6 @@ export type TrailStep = {
   taken: boolean;
   /** Not taken yet and the server lets the person take it now. */
   canTake: boolean;
-  lock: TrailLock | null;
-  /** A level lock: the level that opens the task. */
-  needLevel: number | null;
-  /** A step lock: the path step to start first. */
-  needStep: number | null;
-  /** A tasks lock: how many more finished tasks open it. */
-  needTasks: number | null;
 };
 /** What the layout needs to know about a stone: the terrace and the row it goes to. */
 export type StepSlot = Pick<TrailStep, "tier" | "kind">;
@@ -98,7 +91,7 @@ export function fbm(x: number, y: number, z: number, octaves = 4): number {
 // ---------------------------------------------------------------------------------------------------------------------
 // Terraces
 
-/** Terraces with stones in one chapter of the mountain; the summit with the gate stands on top of them. */
+/** The default number of terraces of a layout (the mountain of level 4); the summit with the gate stands on top of them. */
 export const TIER_COUNT = 4;
 /** Height between two terraces. */
 export const RISE = 2.5;
@@ -514,14 +507,120 @@ export function gateState(input: { level: number; balance: number }): GateState 
   return gateAt({ target: Math.min(MAX_LEVEL, level + 1), level, balance: input.balance });
 }
 
-/** A short money label for signs: $7.5, $16, $1.2K. */
-export function trailMoney(value: number): string {
+// ---------------------------------------------------------------------------------------------------------------------
+// The steps of a level
+
+/** The Core level the mountain shows: the server's level, or the balance's own when the balance is already ahead. */
+export function trailLevel(level: number, balance: number): number {
+  const given = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(level) ? level : 0)));
+  return Math.max(given, levelForCore(Math.max(0, Number.isFinite(balance) ? balance : 0)));
+}
+
+export type LevelPlan = {
+  /** The Core level the mountain stands for. */
+  level: number;
+  /** Steps (terraces) on it: as many as the level number, level 0 has one. */
+  count: number;
+  /** The Core where the level begins. */
+  from: number;
+  /** The Core where the next level begins (the last level has nothing above and just doubles). */
+  to: number;
+  /** How many times bigger each step is than the one before: (to / from) ^ (1 / count). */
+  ratio: number;
+  /** The Core that opens each step: the first at the size of the level, every next one `ratio` times bigger. */
+  needs: number[];
+  /** The last level: there is no gate behind it. */
+  top: boolean;
+};
+
+/**
+ * The steps of a Core level. Level N has N steps; the Core grows from the size of the level to the size of the next one
+ * (level 10: $1000 to $2000), and the steps divide that growth into equal multiples: for ten steps 2 ^ (1 / 10) = 1.0718
+ * times each, so $1000, $1072, $1149, $1231, $1320, $1414, $1516, $1625, $1741, $1866 and the next level at $2000.
+ */
+export function levelPlan(levelInput: number): LevelPlan {
+  const level = Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(levelInput) ? levelInput : 0)));
+  const count = Math.max(1, level);
+  const from = coreForLevel(level);
+  const top = level >= MAX_LEVEL;
+  const to = top ? from * 2 : coreForLevel(level + 1);
+  // Level 0 begins at nothing: its only step is open from the start.
+  const ratio = from > 0 ? Math.pow(to / from, 1 / count) : 1;
+  const needs = Array.from({ length: count }, (_, index) => (from > 0 ? from * Math.pow(ratio, index) : 0));
+  return { level, count, from, to, ratio, needs, top };
+}
+
+/** The Core the platform up from a step needs: the next step's size, and for the last step the size of the next level. */
+export function padNeed(plan: LevelPlan, step: number): number {
+  return step + 1 < plan.count ? plan.needs[step + 1] : plan.to;
+}
+
+/** The step the Core stands on: the highest one it has opened (0-based). */
+export function stepFor(plan: LevelPlan, balance: number): number {
+  const have = Math.max(0, Number.isFinite(balance) ? balance : 0);
+  let step = 0;
+  plan.needs.forEach((need, index) => { if (have + 1e-9 >= need) step = index; });
+  return step;
+}
+
+export type TrailProgress = {
+  plan: LevelPlan;
+  /** The person's step, 0-based. */
+  step: number;
+  /** The Core the next platform needs. */
+  nextNeed: number;
+  /** The next platform leads to the gate of the next level (the person is on the last step). */
+  toGate: boolean;
+};
+
+export function trailProgress(input: { level: number; balance: number }): TrailProgress {
+  const plan = levelPlan(trailLevel(input.level, input.balance));
+  const step = stepFor(plan, input.balance);
+  return { plan, step, nextNeed: padNeed(plan, step), toGate: step === plan.count - 1 };
+}
+
+/** What a visit last saw: the tasks done, the level and the step the person stood on. */
+export type TrailSeen = { done: string[]; level: number; step: number | null };
+
+export const trailSeenKey = (userId: string | null | undefined) => `${TRAIL_SEEN_KEY}:${userId ?? "guest"}`;
+
+export function parseTrailSeen(raw: string | null): TrailSeen | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { done?: unknown; level?: unknown; step?: unknown } | null;
+    if (!parsed || !Array.isArray(parsed.done) || !Number.isFinite(Number(parsed.level))) return null;
+    const step = parsed.step === undefined || parsed.step === null ? Number.NaN : Number(parsed.step);
+    return { done: parsed.done.map(String), level: Number(parsed.level), step: Number.isFinite(step) ? Math.max(0, Math.floor(step)) : null };
+  } catch {
+    return null;
+  }
+}
+
+/** What is new since the last visit: a new level (the mountain is built again), or a new step on the same level. */
+export function trailNews(seen: TrailSeen | null, level: number, step: number): "level" | "step" | null {
+  if (!seen) return null;
+  if (seen.level < level) return "level";
+  // A record from before steps were kept has no step: it counts as seen up to where the person is.
+  if (seen.level === level && seen.step !== null && seen.step < step) return "step";
+  return null;
+}
+
+export type TrailRounding = "nearest" | "up" | "down";
+
+/** A short money label for signs: $7.5, $16, $1,072, $125K, $1.2M. Needs round up and balances down, so a sign never promises more. */
+export function trailMoney(value: number, rounding: TrailRounding = "nearest"): string {
   const v = Math.max(0, Number.isFinite(value) ? value : 0);
-  const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
+  const fix = (n: number, digits: number) => {
+    const k = 10 ** digits;
+    const scaled = n * k;
+    return (rounding === "up" ? Math.ceil(scaled - 1e-9) : rounding === "down" ? Math.floor(scaled + 1e-9) : Math.round(scaled)) / k;
+  };
+  const trim = (n: number, digits: number) => String(Number(fix(n, digits).toFixed(digits)));
+  if (v >= 1e12) return "$" + trim(v / 1e12, 1) + "T";
   if (v >= 1e9) return "$" + trim(v / 1e9, 1) + "B";
   if (v >= 1e6) return "$" + trim(v / 1e6, 1) + "M";
-  if (v >= 1e3) return "$" + trim(v / 1e3, 1) + "K";
-  if (v >= 100) return "$" + Math.round(v);
+  if (v >= 1e5) return "$" + trim(v / 1e3, 0) + "K";
+  if (v >= 100) return "$" + fix(v, 0).toLocaleString("en-US");
   return "$" + trim(v, 2);
 }
 
@@ -573,25 +672,20 @@ const TEXT = {
   ru: {
     title: "Тропа роста",
     levelOf: "Уровень {n}",
-    summit: "Вершина",
-    coreNext: "Ядро {have} из {need}",
-    coreMax: "Ядро {have} · высший уровень",
-    chapter: "Уровни {a}–{b}",
-    hint: "Тапни по земле, и герой пойдёт. Камни — задания, их можно взять тут же. Платформа поднимает выше, когда ядро дорастёт до уровня.",
+    stepOf: "Ступенька {k}\u00A0из\u00A0{n}",
+    summit: "Врата",
+    coreNext: "Ядро {have}\u00A0· следующая ступенька с\u00A0{need}",
+    coreLevel: "Ядро {have}\u00A0· уровень {n} с\u00A0{need}",
+    coreMax: "Ядро {have}\u00A0· высший уровень",
+    hint: "Тапни по земле, и герой пойдёт. Камни — задания, их можно взять тут же. Платформа поднимает на следующую ступеньку, когда ядро дорастёт до её порога.",
     stepDone: "Шаг {n} · пройден",
     stepCurrent: "Шаг {n} · сейчас",
     stepOpen: "Шаг {n} · можно взять",
     stepTaken: "Шаг {n} · взят",
-    stepAhead: "Шаг {n} · впереди",
     taskDone: "Задание · пройдено",
     taskCurrent: "Задание · сейчас",
     taskOpen: "Задание · можно взять",
     taskTaken: "Задание · взято",
-    taskAhead: "Задание · впереди",
-    lockLevel: "Откроется на уровне {n}: нужно ядро {need}, сейчас {have}.",
-    lockStep: "Откроется, когда начнёшь шаг {n}.",
-    lockTasks: "Откроется, когда выполнишь ещё заданий: {n}.",
-    lockOther: "Пока закрыто. Условия написаны в самом задании.",
     reward: "+{amount} в ядро",
     walletReward: "+{amount} в кошелёк",
     take: "Взять задание",
@@ -607,19 +701,31 @@ const TEXT = {
     gateSignOpen: "Врата открыты",
     gateNeed: "Проход откроется, когда ядро дорастёт до {need}. Сейчас {have}. Ядро растёт от заданий, пополнений и дохода по дням.",
     gateOpenNote: "Ядро доросло до {need}, уровень {n} открыт. Новые задания ждут в списке.",
-    gateEnter: "Ты уже на уровне {level}. За вратами следующая глава горы: уровни {a}–{b}.",
-    enterChapter: "Войти в следующую главу",
-    chapterBack: "К прошлой главе",
-    chapterNow: "К текущей главе",
+    gateTop: "Это высший уровень. Выше только вершина.",
+    gateBeyond: "За вратами откроется заданий: {n}.",
     openCore: "Открыть ядро",
     toCurrent: "К текущему шагу",
     close: "Закрыть",
     noGl: "Этот телефон не показывает 3D. Тропа есть на карте «Пути».",
     open3d: "Тропа роста",
     padSleepTitle: "Платформа спит",
-    padSleepNote: "Она поднимает на уровень {n} и просыпается, когда ядро дорастёт до {need}. Сейчас {have}. Ядро растёт от заданий, пополнений и дохода по дням.",
-    padTagLevel: "Ур. {n}",
+    padSleepNote: "Она поднимает на следующую ступеньку и просыпается, когда ядро дорастёт до {need}. Сейчас {have}. Ядро растёт от заданий, пополнений и дохода по дням.",
+    padSleepGate: "Она ведёт к вратам уровня {n} и просыпается, когда ядро дорастёт до {need}. Сейчас {have}. Ядро растёт от заданий, пополнений и дохода по дням.",
+    padTagNow: "сейчас {have}",
+    padTagStep: "ступенька {k}",
+    padTagGate: "к вратам",
     padTagReady: "открыта",
+    newLevel: "Новый уровень {n}! Гора обновилась: ступенек на ней теперь {count}.",
+    newStep: "Открылась новая ступенька. Герой поднимается.",
+    entryEyebrow: "Тропа роста · 3D",
+    entryLine: "Уровень {n}\u00A0· ступенька {k}\u00A0из\u00A0{m}",
+    entrySub: "Ядро {have}\u00A0· следующая ступенька с\u00A0{need}",
+    entrySubGate: "Ядро {have}\u00A0· уровень {n} с\u00A0{need}",
+    entryNewStep: "Новая ступенька!",
+    entryNewLevel: "Новый уровень!",
+    entryGo: "Открыть",
+    entryLoading: "Открываю…",
+    entryFailed: "Не получилось открыть тропу. Попробуй ещё раз.",
     chestTitle: "Сундук дня",
     chestNote: "Награда дня уже ждёт.",
     chestOpen: "Открыть сундук",
@@ -631,25 +737,20 @@ const TEXT = {
   en: {
     title: "Growth trail",
     levelOf: "Level {n}",
-    summit: "The summit",
-    coreNext: "Core {have} of {need}",
-    coreMax: "Core {have} · top level",
-    chapter: "Levels {a}–{b}",
-    hint: "Tap the ground and the hero walks. Stones are tasks and you can take them right here. A platform lifts you higher once your Core reaches its level.",
+    stepOf: "Step {k} of\u00A0{n}",
+    summit: "The gate",
+    coreNext: "Core {have}\u00A0· next step at\u00A0{need}",
+    coreLevel: "Core {have}\u00A0· level {n} at\u00A0{need}",
+    coreMax: "Core {have}\u00A0· top level",
+    hint: "Tap the ground and the hero walks. Stones are tasks and you can take them right here. A platform lifts you to the next step once your Core reaches its size.",
     stepDone: "Step {n} · done",
     stepCurrent: "Step {n} · now",
     stepOpen: "Step {n} · can be taken",
     stepTaken: "Step {n} · taken",
-    stepAhead: "Step {n} · ahead",
     taskDone: "Task · done",
     taskCurrent: "Task · now",
     taskOpen: "Task · can be taken",
     taskTaken: "Task · taken",
-    taskAhead: "Task · ahead",
-    lockLevel: "Opens at level {n}: needs a Core of {need}, now {have}.",
-    lockStep: "Opens once you start step {n}.",
-    lockTasks: "Opens after {n} more finished tasks.",
-    lockOther: "Closed for now. The conditions are in the task itself.",
     reward: "+{amount} to Core",
     walletReward: "+{amount} to Wallet",
     take: "Take the task",
@@ -665,19 +766,31 @@ const TEXT = {
     gateSignOpen: "The gate is open",
     gateNeed: "The passage opens when your Core grows to {need}. Now {have}. Core grows from tasks, top-ups and daily income.",
     gateOpenNote: "Your Core reached {need}: level {n} is open. New tasks wait in the list.",
-    gateEnter: "You are already on level {level}. Behind the gate is the next chapter of the mountain: levels {a}–{b}.",
-    enterChapter: "Enter the next chapter",
-    chapterBack: "To the previous chapter",
-    chapterNow: "To the current chapter",
+    gateTop: "This is the top level. Only the summit is above.",
+    gateBeyond: "Tasks that open behind the gate: {n}.",
     openCore: "Open the Core",
     toCurrent: "To the current step",
     close: "Close",
     noGl: "This phone can't show 3D. The trail is on the Path map.",
     open3d: "Growth trail",
     padSleepTitle: "The platform sleeps",
-    padSleepNote: "It lifts you to level {n} and wakes when your Core grows to {need}. Now {have}. Core grows from tasks, top-ups and daily income.",
-    padTagLevel: "Lv. {n}",
+    padSleepNote: "It lifts you to the next step and wakes when your Core grows to {need}. Now {have}. Core grows from tasks, top-ups and daily income.",
+    padSleepGate: "It leads to the gate of level {n} and wakes when your Core grows to {need}. Now {have}. Core grows from tasks, top-ups and daily income.",
+    padTagNow: "now {have}",
+    padTagStep: "step {k}",
+    padTagGate: "to the gate",
     padTagReady: "open",
+    newLevel: "New level {n}! The mountain is rebuilt: it has {count} steps now.",
+    newStep: "A new step opened. The hero climbs up.",
+    entryEyebrow: "Growth trail · 3D",
+    entryLine: "Level {n}\u00A0· step {k} of\u00A0{m}",
+    entrySub: "Core {have}\u00A0· next step at\u00A0{need}",
+    entrySubGate: "Core {have}\u00A0· level {n} at\u00A0{need}",
+    entryNewStep: "A new step!",
+    entryNewLevel: "A new level!",
+    entryGo: "Open",
+    entryLoading: "Opening…",
+    entryFailed: "Could not open the trail. Try again.",
     chestTitle: "Chest of the day",
     chestNote: "Today's reward is waiting.",
     chestOpen: "Open the chest",

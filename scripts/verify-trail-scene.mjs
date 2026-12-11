@@ -1,11 +1,11 @@
-// pnpm test:trail-scene — «Тропа роста»: terraces, platforms, routes (lib/trailScene.ts) and the ladder of Core levels (lib/trailLadder.ts).
+// pnpm test:trail-scene — «Тропа роста»: terraces, platforms, routes (lib/trailScene.ts) and the mountain of the current Core level (lib/trailLadder.ts).
 import assert from "node:assert/strict";
 import {
-  MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, freeSpot, gateAt, gateState, insideTier, launchLanding, mulberry32, padAt, planRoute, planTour, stoneAt,
-  tierEdgeZ, trailCapacity, trailColor, trailLayout, trailMoney, trailUi, vnoise
+  MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
+  planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise
 } from "../lib/trailScene.ts";
-import { buildLadder, chapterOfLevel, ladderSlots, pathNominalLevels } from "../lib/trailLadder.ts";
-import { coreForLevel } from "../lib/wishPrice.ts";
+import { buildLadder, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
+import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const cap = trailCapacity();
@@ -16,10 +16,10 @@ const slotsFor = (counts) => counts.flatMap((c, tier) => [
   ...Array.from({ length: c.road }, () => ({ tier, kind: "path" })),
   ...Array.from({ length: c.side }, () => ({ tier, kind: "side" }))
 ]);
-const checkLayout = (counts, label) => {
-  const layout = trailLayout(slotsFor(counts));
-  assert.equal(layout.tiers.length, TIER_COUNT + 1, "terraces and the summit");
-  assert.equal(layout.count, TIER_COUNT);
+const checkLayout = (counts, label, tierCount = TIER_COUNT) => {
+  const layout = trailLayout(slotsFor(counts), tierCount);
+  assert.equal(layout.tiers.length, tierCount + 1, "terraces and the summit");
+  assert.equal(layout.count, tierCount);
   layout.tiers.forEach((l, index) => {
     const next = layout.tiers[index + 1]?.tier ?? null;
     const specials = [
@@ -71,6 +71,12 @@ const typical = checkLayout([{ road: 1, side: 0 }, { road: 1, side: 1 }, { road:
 assert.equal(typical.tiers[2].road, 5);
 assert.equal(typical.stepSpot.length, 1 + 2 + 7 + 8);
 assert.equal(trailLayout([]).tiers.length, TIER_COUNT + 1, "an empty mountain is still a mountain");
+// A mountain of any height: one step, ten, forty, with the person's tasks on any one terrace.
+for (const count of [1, 2, 3, 7, 10, 12, 20, MAX_LEVEL]) {
+  for (const home of new Set([0, Math.floor(count / 2), count - 1])) {
+    checkLayout(Array.from({ length: count }, (_, t) => (t === home ? { road: 3, side: 4 } : { road: 0, side: 0 })), `${count} steps, tasks on ${home}`, count);
+  }
+}
 
 // Walking is kept on the terrace and out of the next wall.
 {
@@ -156,21 +162,90 @@ assert.equal(trailLayout([]).tiers.length, TIER_COUNT + 1, "an empty mountain is
   assert.ok(gateState({ level: MAX_LEVEL, balance: 1 }).open, "the last level has nothing behind the gate");
   assert.equal(gateState({ level: 7, balance: Number.NaN }).progress, 0, "a missing balance is just zero");
   assert.equal(gateState({ level: -3, balance: 0 }).level, 1);
-  const chapterGate = gateAt({ target: 4, level: 1, balance: 3 });
-  assert.deepEqual([chapterGate.level, chapterGate.need, chapterGate.open], [4, 16, false], "a chapter gate stays at its own level");
-  assert.equal(chapterGate.progress, 0, "$3 is below the size of level 3");
-  assert.deepEqual([trailMoney(7.5), trailMoney(16), trailMoney(0.5), trailMoney(1234), trailMoney(250), trailMoney(2000000)], ["$7.5", "$16", "$0.5", "$1.2K", "$250", "$2M"]);
+  const farGate = gateAt({ target: 4, level: 1, balance: 3 });
+  assert.deepEqual([farGate.level, farGate.need, farGate.open], [4, 16, false], "a gate stays at its own level");
+  assert.equal(farGate.progress, 0, "$3 is below the size of level 3");
+  assert.deepEqual([trailMoney(7.5), trailMoney(16), trailMoney(0.5), trailMoney(1234), trailMoney(250), trailMoney(2000000)], ["$7.5", "$16", "$0.5", "$1,234", "$250", "$2M"]);
+  assert.deepEqual([trailMoney(3.4e9), trailMoney(1e12), trailMoney(1.5e12)], ["$3.4B", "$1T", "$1.5T"], "billions and trillions");
+  assert.deepEqual([trailMoney(1071.77, "up"), trailMoney(1071.77, "down"), trailMoney(1071.77), trailMoney(99.999, "down"), trailMoney(5.651, "up"), trailMoney(123456), trailMoney(2000, "up")], ["$1,072", "$1,071", "$1,072", "$99.99", "$5.66", "$123K", "$2,000"], "needs round up, balances down");
   assert.equal(trailUi("gateSignNeed", "ru", { have: "$11", need: "$16" }), "$11 из $16");
   assert.equal(trailUi("gateSign", "en", { n: 4 }), "Level 4");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The ladder: levels are terraces, the Core opens platforms, quests stand where they belong.
+// The steps of a level: level N has N steps, every one the same number of times bigger than the one before.
+{
+  const ten = levelPlan(10);
+  assert.deepEqual([ten.level, ten.count, ten.from, ten.to, ten.top], [10, 10, 1000, 2000, false], "level 10: ten steps from $1000 to $2000");
+  assert.ok(Math.abs(ten.ratio - 2 ** (1 / 10)) < 1e-12, "each step is 2^(1/10) = 7.18% bigger");
+  assert.equal(ten.needs.length, 10);
+  assert.deepEqual(ten.needs.map((need) => Math.round(need * 10) / 10), [1000, 1071.8, 1148.7, 1231.1, 1319.5, 1414.2, 1515.7, 1624.5, 1741.1, 1866.1], "the thresholds Evgen's formula gives");
+  ten.needs.forEach((need, index) => { if (index > 0) assert.ok(Math.abs(need / ten.needs[index - 1] - ten.ratio) < 1e-9, "geometric"); });
+  assert.ok(Math.abs(ten.needs[9] * ten.ratio - 2000) < 1e-6, "the last step times the ratio is the next level");
+  assert.equal(padNeed(ten, 0), ten.needs[1], "the platform up from a step needs the next step's size");
+  assert.equal(padNeed(ten, 9), 2000, "the platform up from the last step leads to the next level's gate");
+
+  // Every level has as many steps as its number; level 0 has one; the sizes of the levels are the real ones, not exact doublings.
+  for (let level = 0; level <= MAX_LEVEL; level += 1) {
+    const plan = levelPlan(level);
+    assert.equal(plan.count, Math.max(1, level), `level ${level} has ${Math.max(1, level)} steps`);
+    assert.equal(plan.needs[0], coreForLevel(level), "the first step opens with the level");
+    assert.ok(plan.needs.every((need, index) => index === 0 || need > plan.needs[index - 1]) || level <= 1, "steps grow");
+    assert.ok(plan.needs.at(-1) < plan.to, "and all of them are below the next level");
+    assert.equal(plan.top, level === MAX_LEVEL);
+    if (level > 1 && level < MAX_LEVEL) assert.ok(Math.abs(plan.needs.at(-1) * plan.ratio - coreForLevel(level + 1)) < 1e-6 * plan.to, "the ratio takes the last step to the next level");
+  }
+  assert.deepEqual(levelPlan(0).needs, [0], "a new account's only step is open from the start");
+  assert.equal(levelPlan(0).to, 2);
+  assert.deepEqual(levelPlan(1).needs, [2]);
+  assert.deepEqual(levelPlan(2).needs.map((need) => Math.round(need * 100) / 100), [4, 5.66]);
+  assert.equal(levelPlan(8).from, 250, "level 8 begins at $250, not $256: the real thresholds are used");
+  assert.ok(Math.abs(levelPlan(8).ratio - 2 ** (1 / 8)) < 1e-12);
+  assert.ok(Math.abs(levelPlan(7).ratio - (250 / 128) ** (1 / 7)) < 1e-12);
+  assert.equal(levelPlan(MAX_LEVEL).to, coreForLevel(MAX_LEVEL) * 2, "the last level just doubles");
+  assert.deepEqual([levelPlan(Number.NaN).level, levelPlan(-4).level, levelPlan(99).level], [0, 0, MAX_LEVEL]);
+
+  // The step the Core stands on.
+  assert.deepEqual([1000, 1071.7, 1071.8, 1500, 1866.2, 1999.99].map((balance) => stepFor(ten, balance)), [0, 0, 1, 5, 9, 9]);
+  assert.equal(stepFor(levelPlan(0), 1), 0);
+  assert.equal(stepFor(ten, Number.NaN), 0);
+  assert.equal(stepFor(ten, 10), 0, "a balance below the level still stands on the first step");
+
+  // The level shown is the one the Core is at.
+  assert.equal(trailLevel(3, 100), levelForCore(100), "the balance is ahead of the server's level: the balance wins");
+  assert.equal(trailLevel(9, 3), 9, "the server's level is ahead: it stays");
+  assert.equal(trailLevel(Number.NaN, Number.NaN), 0);
+  const progress = trailProgress({ level: 10, balance: 1150 });
+  assert.deepEqual([progress.plan.level, progress.step, progress.toGate], [10, 2, false]);
+  assert.ok(Math.abs(progress.nextNeed - ten.needs[3]) < 1e-9);
+  const last = trailProgress({ level: 10, balance: 1900 });
+  assert.deepEqual([last.step, last.toGate, last.nextNeed], [9, true, 2000]);
+  assert.deepEqual([trailProgress({ level: 0, balance: 1 }).step, trailProgress({ level: 0, balance: 1 }).nextNeed, trailProgress({ level: 0, balance: 1 }).toGate], [0, 2, true], "level 0: one step, then the gate of level 1");
+
+  // What a visit last saw, and what is new since.
+  assert.equal(trailSeenKey("u1"), "oa.trail.seen2:u1");
+  assert.equal(trailSeenKey(null), "oa.trail.seen2:guest");
+  assert.deepEqual(parseTrailSeen('{"done":["a"],"level":3,"step":1}'), { done: ["a"], level: 3, step: 1 });
+  assert.deepEqual(parseTrailSeen('{"done":[],"level":3}'), { done: [], level: 3, step: null }, "an older record has no step");
+  assert.equal(parseTrailSeen("nope"), null);
+  assert.equal(parseTrailSeen(null), null);
+  assert.equal(parseTrailSeen('{"done":"x","level":1}'), null);
+  const seen = (level, step) => ({ done: [], level, step });
+  assert.equal(trailNews(null, 3, 2), null, "the first visit has no news");
+  assert.equal(trailNews(seen(2, 1), 3, 0), "level", "a new level builds the mountain again");
+  assert.equal(trailNews(seen(3, 0), 3, 2), "step", "a new step on the same level");
+  assert.equal(trailNews(seen(3, 2), 3, 2), null);
+  assert.equal(trailNews(seen(3, null), 3, 2), null, "a record from before steps counts as seen");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The mountain: one level, tasks on the current step, platforms by the size of the Core.
 const PATH_REWARDS = [1, 2, 0.9, 2, 0.1, 0.5, 1, 1, 1, 3, 1, 1];
 const row = (id, over = {}) => ({
   id, title: id, status: null, active: false, placement: "hidden", difficulty: 1, pathOrder: null, sortOrder: 100, reward: 1, wallet: null,
   canAccept: true, reasons: [], permanent: false, missing: null, updatedAt: null, ...over
 });
+const hoursAgo = (hours) => new Date(Date.now() - hours * 3600_000).toISOString();
 // Every path step is a level-1 task: before level 1 only the first step (which is level-free) can be taken.
 const pathRows = (done = 0, level = 1, extra = {}) => PATH_REWARDS.map((reward, i) => {
   const can = level >= 1 || i === 0;
@@ -179,6 +254,8 @@ const pathRows = (done = 0, level = 1, extra = {}) => PATH_REWARDS.map((reward, 
     status: i < done ? "completed" : null,
     placement: i < done ? "completed" : i === done ? "active" : i === done + 1 && can ? "path_next" : "hidden",
     canAccept: can, reasons: can ? [] : ["core_level"],
+    // the last step finished is finished lately; the older ones are not
+    updatedAt: i === done - 1 ? hoursAgo(2) : i < done ? hoursAgo(300) : null,
     ...(extra[i] ?? {})
   });
 });
@@ -191,89 +268,81 @@ const sideRows = (level) => [
   row("hid", { placement: "hidden", reasons: [] })
 ];
 const ladderFor = (level, balance, done, over = {}) => buildLadder({ quests: [...pathRows(done, level), ...sideRows(level)], level, balance, ...over });
-const tiersOf = (ladder, kind) => ladder.steps.filter((step) => step.kind === kind).map((step) => step.tier);
+const ids = (ladder) => ladder.steps.map((step) => step.id);
 
 {
-  assert.deepEqual(pathNominalLevels(PATH_REWARDS), [0, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3], "the guided path from $1 climbs one level at a time");
-  assert.equal(coreForLevel(4), 16, "…and ends just below the first gate");
-  assert.equal(chapterOfLevel(0), 0);
-  assert.equal(chapterOfLevel(3), 0);
-  assert.equal(chapterOfLevel(4), 1);
-  assert.equal(chapterOfLevel(MAX_LEVEL), 9, "the last chapter ends at the last level");
-
-  // A new person: Core $1, level 0.
+  // A new person: Core $1, level 0 — one step, the first task, the gate of level 1 at $2.
   const fresh = ladderFor(0, 1, 0);
-  assert.equal(fresh.chapter, 0);
-  assert.deepEqual(fresh.levels, [0, 1, 2, 3]);
-  assert.equal(fresh.homeTier, 0);
-  assert.deepEqual(fresh.ready, [false, false, false, false, false], "no platform works yet");
-  assert.deepEqual([fresh.gate.level, fresh.gate.need, fresh.gate.open], [4, 16, false]);
-  assert.deepEqual(tiersOf(fresh, "path"), [0, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3], "path steps stand where the Core growth takes the person");
-  assert.equal(fresh.steps[0].state, "current", "the first step is the current task");
-  assert.equal(fresh.focus, 0, "and the hero stands by it");
-  assert.equal(fresh.steps[1].state, "ahead", "step 2 waits for level 1");
-  assert.deepEqual([fresh.pads[0].level, fresh.pads[0].need, fresh.pads[0].progress], [1, 2, 0.5], "the first platform wants level 1 ($2); the Core has $1 of it");
-  assert.equal(fresh.pads[1].progress, 0, "platforms above the hero have not started");
-  assert.equal(fresh.canEnter, false);
-  // «N stones on level N»: previews of the levels ahead fill terrace N with up to N side stones.
-  const sideCount = (tier) => fresh.steps.filter((step) => step.kind === "side" && step.tier === tier).length;
-  assert.deepEqual([0, 1, 2, 3].map(sideCount), [0, 1, 2, 3], "terrace of level N shows N side stones while the person looks forward");
-  assert.ok(fresh.steps.filter((step) => step.kind === "side").every((step) => step.state === "ahead" && step.lock === "level" && step.needLevel === step.tier), "and they are locked by the level of the terrace");
+  assert.deepEqual([fresh.level, fresh.count, fresh.homeTier], [0, 1, 0]);
+  assert.deepEqual(fresh.needs, [0]);
+  assert.deepEqual(fresh.ready, [false, false], "no platform works yet");
+  assert.deepEqual([fresh.gate.level, fresh.gate.need, fresh.gate.open], [1, 2, false]);
+  assert.deepEqual([fresh.pads[0].need, fresh.pads[0].progress, fresh.pads[0].ready], [2, 0.5, false], "the only platform leads to the gate at $2; the Core has $1 of it");
+  assert.deepEqual(ids(fresh), ["p1"], "only the first task can be taken");
+  assert.equal(fresh.steps[0].state, "current");
+  assert.equal(fresh.current, 0);
+  assert.equal(fresh.hidden, 0);
+  assert.equal(fresh.beyond, 16, "behind the gate wait the tasks of level 1: the other path steps and the side tasks");
+  assert.equal(fresh.pathTotal, 12);
 
-  // After the first step: Core $2, level 1 — the first platform works, step 2 is on the hero's terrace.
+  // Level 1, $2: one step; the task is on it, the next path step and the side tasks next to it.
   const one = ladderFor(1, 2, 1);
-  assert.equal(one.homeTier, 1);
-  assert.deepEqual(one.ready, [true, false, false, false, false]);
-  assert.equal(one.steps.find((step) => step.id === "p2").tier, 1);
-  assert.equal(one.steps.find((step) => step.id === "p2").state, "current");
-  assert.equal(one.steps.find((step) => step.id === "p1").state, "done");
-  assert.equal(one.steps.find((step) => step.id === "p3").tier, 1, "a step that can be taken now never stands above the hero");
-  assert.equal(one.steps.find((step) => step.id === "p3").state, "open");
-  assert.ok(one.steps.find((step) => step.id === "p3").canTake, "and can be taken from the trail");
-  assert.deepEqual(one.steps.filter((step) => step.kind === "side" && step.state === "open").map((step) => step.tier), [1], "an available side task stands on the terrace of its level, and level 1 has room for one");
-  assert.equal(one.hidden, 2, "the other two tasks that can be taken are in the list of tasks, and the scene says so");
+  assert.deepEqual([one.level, one.count, one.homeTier], [1, 1, 0]);
+  assert.deepEqual([one.gate.level, one.gate.need], [2, 4]);
+  assert.deepEqual(ids(one), ["p1", "p2", "p3", "s1a", "s1b", "s1c"], "the step finished lately, the current one, the next one and the side tasks");
+  assert.equal(one.steps[0].state, "done");
+  assert.equal(one.steps[1].state, "current");
+  assert.ok(one.steps[2].canTake && one.steps[2].state === "open", "the next step can be taken from the trail");
+  assert.equal(one.current, 1);
+  assert.equal(one.hidden, 0);
+  assert.equal(one.beyond, 6, "level 2 tasks wait behind the gate");
+  assert.ok(one.steps.every((step) => step.tier === 0), "everything stands on the one step");
 
-  // Level 2 ($4): terraces 0 and 1 are behind, the hero is on terrace 2 with its steps.
-  const two = ladderFor(2, 4.9, 3);
-  assert.equal(two.homeTier, 2);
-  assert.deepEqual(two.ready, [true, true, false, false, false]);
-  assert.equal(two.steps.find((step) => step.id === "p3").tier, 2);
-  assert.equal(two.pads[2].level, 3);
-  assert.ok(Math.abs(two.pads[2].progress - (4.9 - 4) / (8 - 4)) < 1e-9, "the platform to level 3 charges with the Core between $4 and $8");
-  assert.equal(two.pads[0].progress, 1);
+  // Level 3: three steps from $8 to $16; at $12 the Core stands on step 2, and the tasks stand there.
+  const three = ladderFor(3, 12, 12);
+  assert.deepEqual([three.level, three.count, three.homeTier], [3, 3, 1]);
+  assert.deepEqual(three.needs.map((need) => Math.round(need * 100) / 100), [8, 10.08, 12.7]);
+  assert.deepEqual(three.ready, [true, false, false, false], "the platform from step 1 works (the Core passed $10.08); the others sleep");
+  assert.ok(three.steps.length > 0 && three.steps.every((step) => step.tier === 1), "all tasks stand on the current step");
+  assert.ok(Math.abs(three.pads[1].progress - (12 - three.needs[1]) / (three.needs[2] - three.needs[1])) < 1e-12, "the platform above the hero charges between the two sizes");
+  assert.equal(three.pads[0].progress, 1);
+  assert.equal(three.pads[2].progress, 0);
+  assert.equal(three.pads[2].need, 16, "the last platform leads to the gate of level 4 at $16");
+  assert.deepEqual([three.gate.level, three.gate.need, three.gate.open], [4, 16, false]);
+  assert.ok(Math.abs(three.gate.progress - (12 - 8) / 8) < 1e-12, "the gate arc covers the whole level, $8 to $16");
+  assert.equal(three.steps.filter((step) => step.kind === "side").length, cap.side, "five side tasks fit, the rest is in the list");
+  assert.equal(three.hidden, 9, "9 more tasks can be taken: they are one tap away");
+  assert.equal(three.pathDone, 12);
+  assert.equal(three.current, -1, "no current task: everything on the path is done");
 
-  // Done at level 3 with a full path: the gate is nearly there.
-  const top = ladderFor(3, 15.5, 12);
-  assert.equal(top.homeTier, 3);
-  assert.equal(top.current, -1, "no current task: everything on the path is done");
-  assert.equal(top.pathDone, 12);
-  assert.ok(Math.abs(top.gate.progress - (15.5 - 8) / 8) < 1e-9);
-  assert.equal(top.gate.open, false);
+  // When the next step opens the same tasks move onto it.
+  const moved = ladderFor(3, 12.8, 12);
+  assert.equal(moved.homeTier, 2);
+  assert.deepEqual(ids(moved), ids(three), "the same tasks");
+  assert.ok(moved.steps.every((step) => step.tier === 2), "now on the new step");
+  assert.deepEqual(moved.ready, [true, true, false, false]);
 
-  // The next chapter: the first gate is open at $16, and the mountain moves on.
-  const open = ladderFor(4, 17, 12);
-  assert.equal(open.chapter, 1);
-  assert.deepEqual(open.levels, [4, 5, 6, 7]);
-  assert.equal(open.base, 4);
-  assert.deepEqual([open.gate.level, open.gate.need], [8, 250]);
-  assert.equal(open.homeTier, 0);
-  assert.equal(open.steps.filter((step) => step.kind === "path").length, 0, "the finished path stays in the first chapter");
-  const staying = ladderFor(4, 17, 12, { chapter: 0 });
-  assert.equal(staying.chapter, 0, "a person can stay on the mountain they know until they walk through the gate");
-  assert.equal(staying.gate.open, true);
-  assert.equal(staying.canEnter, true);
-  assert.equal(staying.homeTier, TIER_COUNT, "the hero stands at the open gate");
-  assert.deepEqual(staying.ready, [true, true, true, true, false].map((flag, t) => (t < TIER_COUNT ? flag : false)));
-  assert.equal(staying.focus, -1);
-  assert.equal(ladderFor(1, 2.5, 1, { chapter: 5 }).chapter, 0, "a chapter above the person's level is not shown");
+  // Reaching the next level builds the mountain again: level 4 has four steps.
+  const four = ladderFor(4, 16, 12);
+  assert.deepEqual([four.level, four.count, four.homeTier], [4, 4, 0]);
+  assert.deepEqual([four.gate.level, four.gate.need], [5, 32]);
+  assert.deepEqual(four.ready, [false, false, false, false, false]);
+  assert.equal(four.pads.length, 4);
+  assert.ok(four.steps.every((step) => step.tier === 0), "and the tasks stand on its first step");
+
+  // The balance ahead of the level: the mountain is the one the Core is at.
+  assert.equal(buildLadder({ quests: pathRows(0, 1), level: 3, balance: 100 }).level, levelForCore(100));
+  // The top level: no gate behind it, the last platform works.
+  const top = buildLadder({ quests: [], level: MAX_LEVEL, balance: coreForLevel(MAX_LEVEL) });
+  assert.deepEqual([top.count, top.top, top.gate.open, top.ready[top.count - 1], top.beyond], [MAX_LEVEL, true, true, true, 0]);
 
   // Taken and finished side tasks.
   const busy = buildLadder({
     quests: [
       ...pathRows(12, 3),
       row("taken", { status: "accepted", placement: "accepted", difficulty: 2, sortOrder: 1 }),
-      row("recent", { status: "completed", placement: "completed", difficulty: 2, sortOrder: 2, updatedAt: new Date(Date.now() - 3600_000).toISOString() }),
-      row("old", { status: "completed", placement: "completed", difficulty: 2, sortOrder: 3, updatedAt: new Date(Date.now() - 9 * 24 * 3600_000).toISOString() }),
+      row("recent", { status: "completed", placement: "completed", difficulty: 2, sortOrder: 2, updatedAt: hoursAgo(1) }),
+      row("old", { status: "completed", placement: "completed", difficulty: 2, sortOrder: 3, updatedAt: hoursAgo(9 * 24) }),
       row("easy", { placement: "available", difficulty: 1, sortOrder: 4 })
     ],
     level: 3, balance: 12
@@ -282,40 +351,67 @@ const tiersOf = (ladder, kind) => ladder.steps.filter((step) => step.kind === ki
   assert.equal(byId("taken").state, "open");
   assert.ok(byId("taken").taken && !byId("taken").canTake, "a taken task is opened, not taken again");
   assert.equal(byId("recent").state, "done", "a task finished today still shows, lit");
-  assert.equal(byId("old"), undefined, "an old finished side task is not shown");
-  assert.equal(byId("easy").tier, 1);
-  assert.equal(byId("taken").tier, 2);
+  assert.equal(byId("old"), undefined, "an old finished task is not shown");
+  assert.ok(byId("easy").canTake, "an available task of any level stands on the current step");
+  assert.ok(busy.steps.every((step) => step.tier === busy.homeTier));
+  assert.ok(ids(busy).indexOf("taken") < ids(busy).indexOf("easy"), "the taken task comes before the free ones");
 
-  // Room for N tasks on the terrace of level N, whatever the catalog offers; tasks already taken always stay.
-  const sidesOn = (ladder, tier) => ladder.steps.filter((step) => step.kind === "side" && step.tier === tier);
-  const rich = ladderFor(3, 12, 12);
-  assert.deepEqual([0, 1, 2, 3].map((t) => sidesOn(rich, t).length), [0, 1, 2, 3], "level N shows N tasks when the catalog has plenty");
-  assert.ok(rich.hidden > 0, "and the rest are in the list");
-  const crowded = buildLadder({ quests: [...pathRows(12, 1), row("t1", { status: "accepted", placement: "accepted" }), row("t2", { status: "accepted", placement: "accepted", sortOrder: 2 }), row("t3", { placement: "available", sortOrder: 3 })], level: 1, balance: 2 });
-  assert.equal(sidesOn(crowded, 1).length, 2, "two taken tasks stand on level 1 although it has room for one");
-  assert.ok(sidesOn(crowded, 1).every((step) => step.taken), "and the free task waits in the list");
-  assert.equal(crowded.hidden, 1);
+  // Taken tasks come first, and what does not fit is counted.
+  const crowded = buildLadder({
+    quests: [...pathRows(12, 1), ...Array.from({ length: 7 }, (_, i) => row(`t${i}`, { status: "accepted", placement: "accepted", sortOrder: i })), row("free", { placement: "available", sortOrder: 50 })],
+    level: 1, balance: 2
+  });
+  assert.equal(crowded.steps.filter((step) => step.kind === "side").length, cap.side);
+  assert.ok(crowded.steps.filter((step) => step.kind === "side").every((step) => step.taken), "taken tasks go first");
+  assert.equal(crowded.hidden, 3, "two taken and the free one wait in the list");
 
-  // Locked: a path step far ahead says which step to start; a task behind a prerequisite says so.
-  const gated = buildLadder({ quests: pathRows(2, 2), level: 2, balance: 4 });
-  const locked = gated.steps.find((step) => step.id === "p8");
-  assert.equal(locked.state, "ahead");
-  assert.equal(locked.lock, "step");
-  assert.equal(locked.needStep, 3, "start step 3 first");
-  assert.equal(gated.steps.find((step) => step.id === "p3").state, "current");
+  // The task the server marks active is the current one, wherever it comes from.
+  const side = buildLadder({ quests: [...pathRows(12, 3), row("act", { placement: "active", active: true, status: "accepted", sortOrder: 9 })], level: 3, balance: 9 });
+  assert.equal(side.steps[side.current].id, "act");
+  assert.equal(side.steps[side.current].state, "current");
 
-  // Order and shape: sorted by terrace, path first, every stone in the layout slots.
-  for (const ladder of [fresh, one, two, top, open, staying, busy]) {
+  // The signs over the platforms: money, never a level number.
+  for (const ladder of [fresh, one, three, moved, four]) {
+    for (const locale of ["ru", "en"]) {
+      const tags = padTagsFor(ladder, locale, 12);
+      assert.equal(tags.length, ladder.count);
+      tags.forEach((tag, index) => {
+        assert.ok(!/Ур\.|Lv\.|Level|Уровень/.test(`${tag.title} ${tag.sub}`), `no level on the sign (${tag.title} / ${tag.sub})`);
+        assert.ok(/^\$[\d.,]+[KMB]?$/.test(tag.title), `the title is the Core it needs: ${tag.title}`);
+        assert.equal(tag.ready, ladder.pads[index].ready);
+      });
+    }
+  }
+  const signs = padTagsFor(three, "ru", 12);
+  assert.deepEqual(signs.map((tag) => tag.title), ["$10.08", "$12.7", "$16"].map((value) => trailMoney(Number(value.slice(1)), "up")));
+  assert.deepEqual(signs.map((tag) => tag.sub), ["открыта", "сейчас $12", "к вратам"]);
+  assert.equal(padTagsFor(ladderFor(5, 33, 12), "en", 33)[1].sub, "step 3", "a platform further up says which step it leads to");
+
+  // Order and shape: path stones first, every stone in the layout slots, any level.
+  for (const ladder of [fresh, one, three, moved, four, busy, crowded]) {
     const slots = ladderSlots(ladder);
     slots.forEach((slot, index) => {
       if (index === 0) return;
-      const before = slots[index - 1];
-      assert.ok(before.tier < slot.tier || (before.tier === slot.tier && !(before.kind === "side" && slot.kind === "path")), "sorted by terrace, path stones first");
+      assert.ok(!(slots[index - 1].kind === "side" && slot.kind === "path"), "path stones first");
     });
-    assert.ok(ladder.steps.every((step) => step.tier >= 0 && step.tier < TIER_COUNT));
-    checkLayout(Array.from({ length: TIER_COUNT }, (_, t) => ({ road: slots.filter((s) => s.tier === t && s.kind === "path").length, side: slots.filter((s) => s.tier === t && s.kind === "side").length })), "ladder");
-    trailLayout(slots);
-    assert.ok(new Set(ladder.steps.map((step) => step.id)).size === ladder.steps.length, "no task twice");
+    assert.ok(ladder.steps.every((step) => step.tier === ladder.homeTier && step.tier < ladder.count));
+    checkLayout(Array.from({ length: ladder.count }, (_, t) => ({ road: slots.filter((s) => s.tier === t && s.kind === "path").length, side: slots.filter((s) => s.tier === t && s.kind === "side").length })), "ladder", ladder.count);
+    assert.ok(new Set(ids(ladder)).size === ladder.steps.length, "no task twice");
+    assert.equal(ladder.ready.length, ladder.count + 1);
+    assert.equal(ladder.ready[ladder.count], false, "nobody stands on the summit");
+  }
+  // Every level of the catalog builds a mountain of its own size, with the person on a valid step.
+  for (let level = 0; level <= MAX_LEVEL; level += 1) {
+    const plan = levelPlan(level);
+    for (const balance of [plan.from, (plan.from + plan.to) / 2, plan.to * 0.999]) {
+      const ladder = buildLadder({ quests: [...pathRows(3, Math.max(level, 1)), ...sideRows(level)], level, balance });
+      assert.equal(ladder.level, level);
+      assert.equal(ladder.count, Math.max(1, level));
+      assert.ok(ladder.homeTier >= 0 && ladder.homeTier < ladder.count);
+      assert.equal(ladder.pads.length, ladder.count);
+      assert.ok(ladder.pads.every((pad, step) => pad.ready === (step < ladder.homeTier || (ladder.top && step === ladder.count - 1))), `level ${level}: platforms below the Core's step work`);
+      assert.ok(ladder.steps.length <= cap.road + cap.side);
+    }
   }
   assert.equal(buildLadder({ quests: [], level: 0, balance: 1 }).steps.length, 0);
   assert.equal(buildLadder({ quests: pathRows(0), level: Number.NaN, balance: Number.NaN }).homeTier, 0, "missing numbers are zero");
@@ -328,6 +424,8 @@ assert.equal(biomeFor(4, false).key, "meadow", "biomes repeat on tall mountains"
 assert.equal(biomeFor(3, true).key, "summit");
 assert.equal(trailUi("levelOf", "en", { n: 3 }), "Level 3");
 assert.equal(trailUi("levelOf", "ru", { n: 3 }), "Уровень 3");
-assert.equal(trailUi("coreNext", "ru", { have: "$2", need: "$4" }), "Ядро $2 из $4");
-assert.equal(trailUi("padTagLevel", "en", { n: 2 }), "Lv. 2");
+assert.equal(trailUi("stepOf", "ru", { k: 3, n: 10 }), "Ступенька 3\u00A0из\u00A010");
+assert.equal(trailUi("stepOf", "en", { k: 1, n: 1 }), "Step 1 of\u00A01");
+assert.equal(trailUi("coreNext", "ru", { have: "$2", need: "$4" }), "Ядро $2\u00A0· следующая ступенька с\u00A0$4");
+assert.equal(trailUi("padTagNow", "ru", { have: "$1,030" }), "сейчас $1,030");
 console.log("trail scene ok");

@@ -20,13 +20,13 @@ import { FIND_OPENED_KEY, findState, pickFind } from "@/lib/dailyFind";
 import { buildTrail, nextTrailStep, nextWalletStep, pathUi, type TrailNode } from "@/lib/pathTrail";
 import { buildStarMap, type MapItem, type Star, type StarMap } from "@/lib/starMap";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { buildLadder, questRowsFromApi } from "@/lib/trailLadder";
 import { trailUi } from "@/lib/trailScene";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { calculateWishJourney, PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, type PrimaryWishSummary } from "@/lib/wishJourney";
 
-// «Тропа роста» in 3D (docs/IMMERSIVE_SCENES_PLAN.md): a separate variant opened from the map; three.js loads only then.
-const TrailScene3D = dynamic(() => import("@/components/TrailScene3D"), { ssr: false });
+// «Тропа роста» in 3D (docs/IMMERSIVE_SCENES_PLAN.md): a separate variant opened from the map (and from the tasks page);
+// three.js loads only then.
+const TrailSceneHost = dynamic(() => import("@/components/TrailSceneHost"), { ssr: false });
 
 type PathChallenge = JourneyChallenge & {
   path_order?: number | null; core_reward_amount?: number | null; wallet_reward_amount?: number | null; image_url?: string | null;
@@ -206,27 +206,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, calls, chest?.openable, core?.level, cachedLevel, locale]);
 
-  // «Тропа роста» in 3D: the quests as the ladder of Core levels. The chapter of the mountain the person last stood in is
-  // remembered (the gate to the next one is walked through on purpose).
-  const chapterKey = userId ? `oa.trail.chapter:${userId}` : null;
-  const [chapter, setChapter] = useState<number | null>(null);
-  useEffect(() => {
-    if (!chapterKey) return;
-    try {
-      const raw = window.localStorage.getItem(chapterKey);
-      if (raw !== null && Number.isFinite(Number(raw))) setChapter(Math.max(0, Math.floor(Number(raw))));
-    } catch { /* storage off */ }
-  }, [chapterKey]);
-  const chooseChapter = (next: number) => {
-    setChapter(next);
-    if (chapterKey) try { window.localStorage.setItem(chapterKey, String(next)); } catch { /* storage off */ }
-  };
-  const ladder = useMemo(() => {
-    if (!rows) return null;
-    return buildLadder({ quests: questRowsFromApi(rows, locale), level: core?.level ?? cachedLevel ?? 0, balance: core?.balance ?? 0, chapter });
-  }, [rows, locale, core?.level, core?.balance, cachedLevel, chapter]);
-
-  // A task taken on the mountain: the same accept the task list makes, then the quests are asked again.
+  // A task taken on the mountain: the same accept the task list makes (in the scene), then the quests are asked again.
   const reloadRows = useCallback(async () => {
     const owner = userId;
     const seq = (fetchSeq.current.next += 1);
@@ -238,18 +218,6 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     if (typeof payload.viewerLevel === "number") setCachedLevel(payload.viewerLevel);
     setRows(payload.challenges ?? []);
   }, [userId]);
-  const takeTask = useCallback(async (id: string): Promise<boolean> => {
-    const response = await fetchWithSupabaseAuth("/api/challenges/accept", {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ challengeId: id })
-    }, { authRequired: true });
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-    if (!response.ok || payload.error) return false;
-    void reloadRows().catch(() => undefined);
-    return true;
-  }, [reloadRows]);
 
   const walletAhead = useMemo(() => {
     if (!rows) return null;
@@ -371,7 +339,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
           onSelect={(star) => { trackProductEvent("path_star_tapped", { kind: star.kind }); setSelected(star); }}
         />}
         <p className="path-map-hint">{ui("mapHint")}</p>
-        {ladder && rows && rows.length > 0 ? (
+        {rows && rows.length > 0 ? (
           <button className="path-trail-open" type="button" onClick={() => { trackProductEvent("trail_scene_entry", {}); setTrailOpen(true); }}>
             <Mountain size={16} aria-hidden="true" />{trailUi("open3d", locale)}
           </button>
@@ -394,23 +362,14 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         <span>Core · {money.format(core?.balance ?? 0)}</span>
       </button>
 
-      {trailOpen && ladder ? (
-        <TrailScene3D
-          key={ladder.chapter}
-          ladder={ladder}
-          level={core?.level ?? cachedLevel ?? 0}
-          balance={core?.balance ?? 0}
-          look={life?.look ?? "man"}
-          userId={userId}
-          locale={locale}
-          chestOpenable={Boolean(chest?.openable)}
-          onTake={takeTask}
+      {trailOpen && rows ? (
+        <TrailSceneHost
+          quests={rows}
           onOpenChallenge={onOpenChallenge}
           onOpenTasks={onOpenNextChallenge}
-          onOpenChest={() => setChestOpen(true)}
           onOpenCore={onOpenCore}
           onOpenNova={onOpenNova}
-          onChapter={chooseChapter}
+          onTaken={() => { void reloadRows().catch(() => undefined); }}
           onClose={() => setTrailOpen(false)}
         />
       ) : null}

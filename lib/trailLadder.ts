@@ -15,6 +15,7 @@
  */
 
 import { MAX_LEVEL, gateAt, levelPlan, padNeed, stepFor, trailCapacity, trailLevel, trailMoney, trailUi, type GateState, type StepSlot, type TrailStep, type TrailStepState } from "./trailScene.ts";
+import { coreForLevel } from "./wishPrice.ts";
 
 export type TrailQuestRow = {
   id: string;
@@ -127,10 +128,13 @@ const finishedLately = (row: TrailQuestRow, now: number) => {
   return Number.isFinite(at) && now - at <= RECENT_MS;
 };
 
-/** Builds the mountain of the person's current level and puts their tasks on the current step. */
-export function buildLadder(input: { quests: TrailQuestRow[]; level: number; balance: number; now?: number }): Ladder {
+/**
+ * Builds the mountain of the person's current level and puts their tasks on the current step. `exact` keeps the level as
+ * given even when the balance is already ahead of it (the farewell mountain of a level the person has just outgrown).
+ */
+export function buildLadder(input: { quests: TrailQuestRow[]; level: number; balance: number; now?: number; exact?: boolean }): Ladder {
   const balance = Math.max(0, Number.isFinite(input.balance) ? input.balance : 0);
-  const level = trailLevel(input.level, balance);
+  const level = input.exact ? Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(input.level) ? input.level : 0))) : trailLevel(input.level, balance);
   const plan = levelPlan(level);
   const now = input.now ?? Date.now();
   const cap = trailCapacity();
@@ -193,6 +197,15 @@ export function buildLadder(input: { quests: TrailQuestRow[]; level: number; bal
   const beyond = plan.top ? 0 : rows.filter((row) => !isDone(row) && Math.floor(row.difficulty || 1) === level + 1).length;
 
   return { level, count: plan.count, needs: plan.needs, next: plan.to, top: plan.top, gate, ready, pads, homeTier, steps, current, hidden, beyond, pathTotal: path.length, pathDone };
+}
+
+/**
+ * The mountain the hero leaves through its gate when the Core grows into a new level: the old level with every platform
+ * awake, the hero on its top step and no tasks (they stand on the mountain of the new level).
+ */
+export function farewellLadder(from: number): Ladder {
+  const level = Math.max(0, Math.min(MAX_LEVEL - 1, Math.floor(Number.isFinite(from) ? from : 0)));
+  return buildLadder({ quests: [], level, balance: coreForLevel(level + 1), exact: true });
 }
 
 export function ladderSlots(ladder: Ladder): StepSlot[] {

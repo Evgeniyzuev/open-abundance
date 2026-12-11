@@ -563,7 +563,16 @@ export type GateOptions = {
   /** The sign: «Уровень 4» and a line under it. */
   title: string;
   sub: string;
+  /** What the sign says once a locked gate has been unlocked (the farewell): `sub` when left out. */
+  subOpen?: string;
 };
+
+/** The gate group and its unlocking: the lock pops, the gold ring fills, the doorway lights up. */
+export type GateController = { group: THREE.Group; unlock: () => void };
+/** How long the gate takes to open when it is unlocked. */
+export const GATE_UNLOCK_SECONDS = 1.7;
+const lerpNumber = (a: number, b: number, t: number) => a + (b - a) * t;
+const unit = (value: number) => Math.max(0, Math.min(1, value));
 
 const GATE_R = 1.12; // half width of the opening
 const GATE_SPRING = 2.45; // where the arch starts
@@ -687,7 +696,7 @@ function lockTexture(): THREE.CanvasTexture {
   });
 }
 
-export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Object3D[]) {
+export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Object3D[]): GateController {
   const { gate } = kit.layout;
   const { open, progress } = options;
   const glow = textures.glowTexture();
@@ -747,7 +756,8 @@ export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Objec
   trimFill.position.z = 0.012;
   group.add(trimDim, trimFill);
   // The keystone above the arch.
-  const keystone = new THREE.Mesh(part(new THREE.BoxGeometry(0.5, 0.42, 0.2), "#ffd25a", matrixAt(0, GATE_SPRING + GATE_R + 0.22, frontZ - 0.05), 0.05, 530), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#ffae1a"), emissiveIntensity: goldIntensity * 0.8 }));
+  const keystoneMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#ffae1a"), emissiveIntensity: goldIntensity * 0.8 });
+  const keystone = new THREE.Mesh(part(new THREE.BoxGeometry(0.5, 0.42, 0.2), "#ffd25a", matrixAt(0, GATE_SPRING + GATE_R + 0.22, frontZ - 0.05), 0.05, 530), keystoneMaterial);
   group.add(keystone);
 
   // The doorway: a veil of light at the back of the passage.
@@ -815,7 +825,8 @@ export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Objec
   }
 
   // The sign with the next level.
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.95), new THREE.MeshBasicMaterial({ map: gateSignTexture(options), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const signMaterial = new THREE.MeshBasicMaterial({ map: gateSignTexture(options), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.95), signMaterial);
   sign.position.set(0, GATE_SPRING + GATE_R + 0.95, GATE_DEPTH / 2 + 0.12);
   group.add(sign);
 
@@ -843,14 +854,75 @@ export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Objec
   group.lookAt(new THREE.Vector3(gate.x, gate.y, gate.z + 10));
   kit.scene.add(group);
 
-  kit.updaters.push((_dt, time) => {
+  // Unlocking: everything that differs between a closed and an open gate moves from one to the other.
+  const trimIndex = trimFill.geometry.index?.count ?? 0;
+  const closedGold = 0.32 + progress * 0.3;
+  const closedFill = Math.max(0.02, progress);
+  const colors = {
+    edge: [new THREE.Color("#2b3a9c"), new THREE.Color("#ffb347")], core: [new THREE.Color("#8ea2ff"), new THREE.Color("#fff3cf")],
+    spill: [new THREE.Color("#a9b7ff"), new THREE.Color("#fff0c0")], spark: [new THREE.Color("#c8d2ff"), new THREE.Color("#fff3c4")],
+    flame: [new THREE.Color("#9fb0ff"), new THREE.Color("#ffd27a")]
+  };
+  let openK = open ? 1 : 0;
+  let unlockT = -1;
+  let signSwapped = open;
+  const apply = (k: number) => {
+    gold.emissiveIntensity = lerpNumber(closedGold, 0.8, k);
+    keystoneMaterial.emissiveIntensity = gold.emissiveIntensity * 0.8;
+    trimFill.geometry.setDrawRange(0, Math.floor((trimIndex * lerpNumber(closedFill, 1, k)) / 3) * 3);
+    portalMaterial.uniforms.uOpen.value = k;
+    (portalMaterial.uniforms.uEdge.value as THREE.Color).copy(colors.edge[0]).lerp(colors.edge[1], k);
+    (portalMaterial.uniforms.uCore.value as THREE.Color).copy(colors.core[0]).lerp(colors.core[1], k);
+    spill.material.color.copy(colors.spill[0]).lerp(colors.spill[1], k);
+    spill.material.opacity = lerpNumber(0.07, 0.4, k);
+    raysMaterial.opacity = lerpNumber(0.04, 0.35, k);
+    rays.scale.setScalar(lerpNumber(8, 11, k));
+    sparks.material.color.copy(colors.spark[0]).lerp(colors.spark[1], k);
+    sparks.material.opacity = lerpNumber(0.5, 0.9, k);
+  };
+  const unlock = () => {
+    if (openK < 1 && unlockT < 0) unlockT = 0;
+  };
+
+  kit.updaters.push((dt, time) => {
     portalMaterial.uniforms.uTime.value = time;
     raysMaterial.rotation = time * 0.04;
-    if (lock) lock.position.y = 1.55 + Math.sin(time * 1.8) * 0.06;
+    if (unlockT >= 0) {
+      unlockT += dt;
+      const raw = unit(unlockT / GATE_UNLOCK_SECONDS);
+      openK = raw * raw * (3 - 2 * raw);
+      apply(openK);
+      // A flare while it opens: the light bursts out of the doorway and settles.
+      const flare = Math.sin(Math.PI * raw);
+      spill.material.opacity += flare * 0.45;
+      spill.scale.set(5.2 * (1 + flare * 0.4), 6.2 * (1 + flare * 0.4), 1);
+      if (!signSwapped && raw > 0.4) {
+        signSwapped = true;
+        signMaterial.map?.dispose();
+        signMaterial.map = gateSignTexture({ ...options, open: true, sub: options.subOpen ?? options.sub });
+        signMaterial.needsUpdate = true;
+      }
+      if (raw >= 1) {
+        unlockT = -1;
+        openK = 1;
+        spill.scale.set(5.2, 6.2, 1);
+      }
+    }
+    if (lock) {
+      // The padlock rattles, then pops up and fades.
+      const raw = openK >= 1 ? 1 : unlockT >= 0 ? unit(unlockT / GATE_UNLOCK_SECONDS) : 0;
+      const pop = unit((raw - 0.28) / 0.72);
+      lock.position.y = 1.55 + Math.sin(time * 1.8) * 0.06 + pop * 0.9;
+      lock.material.rotation = raw < 0.28 ? Math.sin(unlockT * 60) * 0.32 * (raw / 0.28) : pop * 0.6;
+      lock.scale.setScalar(0.7 * (1 + pop * 0.9));
+      lock.material.opacity = 0.92 * (1 - pop);
+      lock.visible = pop < 1;
+    }
     for (const flame of flames) {
       const flicker = 0.9 + Math.sin(time * 9 + flame.phase) * 0.08 + Math.sin(time * 5.3 + flame.phase * 2) * 0.06;
       flame.sprite.scale.set(0.8 * flicker, 1.1 * flicker, 1);
       flame.sprite.material.opacity = 0.75 + Math.sin(time * 7 + flame.phase) * 0.15;
+      flame.sprite.material.color.copy(colors.flame[0]).lerp(colors.flame[1], openK);
     }
     for (let i = 0; i < sparkCount; i += 1) {
       const seed = sparkSeed[i];
@@ -861,7 +933,7 @@ export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Objec
     }
     sparkGeometry.attributes.position.needsUpdate = true;
   });
-  return group;
+  return { group, unlock };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

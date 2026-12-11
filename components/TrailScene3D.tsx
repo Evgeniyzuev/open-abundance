@@ -6,8 +6,9 @@ import type { Look } from "@/components/trail/trailActors";
 import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/components/trail/trailEngine";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
-import { TRAIL_HINT_KEY, trailMoney, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
-import { padTagsFor, type Ladder } from "@/lib/trailLadder";
+import { TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
+import { farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
+import { coreForLevel } from "@/lib/wishPrice";
 
 /**
  * «Тропа роста»: the person's current Core level as a floating mountain (docs/IMMERSIVE_SCENES_PLAN.md). The mountain has
@@ -15,7 +16,8 @@ import { padTagsFor, type Ladder } from "@/lib/trailLadder";
  * one when the Core has grown to it; the gate at the top names the next level, and reaching it builds the mountain again.
  * The stones are the real tasks of the current step: the ones you can take are taken right here. The scene never pays:
  * stones light up only from real finished tasks, and the chests and little slimes around are ornaments (the chest of the
- * day opens the real one).
+ * day opens the real one). After a level-up the scene first shows the mountain of the old level: the hero walks to its
+ * gate, the gate opens, the hero goes in, and only then the mountain of the new level is built.
  */
 export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, onTake, onOpenChallenge, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
@@ -42,8 +44,25 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   const handlers = useRef({ onClose, onOpenNova });
   handlers.current = { onClose, onOpenNova };
   // The scene is built once per opening, from the mountain of that moment: the indices of the stones stay put.
-  const [mountain] = useState(() => ladder);
+  const [main] = useState(() => ladder);
+  // A level-up since the last visit: the mountain of the old level comes first (nothing to see for reduced motion).
+  const [farewell] = useState<Ladder | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+      const from = trailFarewell(parseTrailSeen(window.localStorage.getItem(trailSeenKey(userId))), ladder.level);
+      return from === null ? null : farewellLadder(from);
+    } catch {
+      return null;
+    }
+  });
+  const [phase, setPhase] = useState<"farewell" | "main">(farewell ? "farewell" : "main");
+  const [flash, setFlash] = useState(false);
+  const farewelling = phase === "farewell" && farewell !== null;
+  const mountain = farewelling ? farewell : main;
   const { steps } = mountain;
+  const finished = useRef(false);
+  const swapTimer = useRef<number | null>(null);
   const [noGl, setNoGl] = useState(false);
   const [ready, setReady] = useState(false);
   const [selection, setSelection] = useState<TrailSelection>(null);
@@ -58,30 +77,55 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   const have = trailMoney(balance, "down");
   const { gate } = mountain;
   const gateText = { need: trailMoney(gate.need, "up"), have, n: gate.level };
+  // The level the person has reached: the farewell mountain's gate leads to it.
+  const reached = main.level;
+
+  // The farewell is over (the hero went in, or the person skipped it): a flash of light, then the mountain of the new level.
+  const finishFarewell = (skipped: boolean) => {
+    if (finished.current) return;
+    finished.current = true;
+    trackProductEvent("trail_farewell_done", { skipped, level: reached });
+    setFlash(true);
+    swapTimer.current = window.setTimeout(() => {
+      setSelection(null);
+      setReady(false);
+      setPhase("main");
+    }, 360);
+  };
+  const finish = useRef(finishFarewell);
+  finish.current = finishFarewell;
+
+  useEffect(() => () => { if (swapTimer.current !== null) window.clearTimeout(swapTimer.current); }, []);
 
   useEffect(() => {
     const host = mount.current;
     if (!host) return;
     alive.current = true;
     try { if (window.localStorage.getItem(TRAIL_HINT_KEY)) setHint(false); } catch { /* storage off */ }
+    const old = phase === "farewell" ? farewell : null;
+    const shown = old ?? main;
+    const shownGate = shown.gate;
     const started = startTrailEngine({
       host,
-      steps,
-      ready: mountain.ready,
-      pads: padTagsFor(mountain, locale, balance),
-      count: mountain.count,
-      homeTier: mountain.homeTier,
-      current: mountain.current,
-      level: mountain.level,
+      steps: shown.steps,
+      ready: shown.ready,
+      pads: padTagsFor(shown, locale, balance),
+      count: shown.count,
+      homeTier: shown.homeTier,
+      current: shown.current,
+      level: shown.level,
       look,
       userId,
-      chestOpenable,
-      gate: {
-        open: gate.open,
-        progress: gate.progress,
-        title: trailUi("gateSign", locale, { n: gate.level }),
-        sub: mountain.top ? "" : gate.open ? trailUi("gateSignOpen", locale) : trailUi("gateSignNeed", locale, { have: trailMoney(balance, "down"), need: trailMoney(gate.need, "up") })
-      },
+      chestOpenable: old ? false : chestOpenable,
+      gate: old
+        // The gate of the old mountain starts locked and opens in front of the hero.
+        ? { open: false, progress: 1, title: trailUi("gateSign", locale, { n: reached }), sub: trailUi("farewellGateSub", locale, { need: trailMoney(coreForLevel(reached), "up") }), subOpen: trailUi("gateSignOpen", locale) }
+        : {
+          open: shownGate.open,
+          progress: shownGate.progress,
+          title: trailUi("gateSign", locale, { n: shownGate.level }),
+          sub: shown.top ? "" : shownGate.open ? trailUi("gateSignOpen", locale) : trailUi("gateSignNeed", locale, { have: trailMoney(balance, "down"), need: trailMoney(shownGate.need, "up") })
+        },
       onSelect: setSelection,
       onTier: setTier,
       onNova: () => { handlers.current.onClose(); handlers.current.onOpenNova(); },
@@ -89,12 +133,14 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
         setHint(false);
         try { window.localStorage.setItem(TRAIL_HINT_KEY, "1"); } catch { /* storage off */ }
       },
-      onReady: () => setReady(true),
-      onFatal: () => setNoGl(true),
-      onNews: setNews
+      onReady: () => { setReady(true); if (!old) setFlash(false); },
+      onFatal: () => { if (old) finish.current(true); else setNoGl(true); },
+      onNews: setNews,
+      farewell: old ? { onDone: () => finish.current(false) } : undefined
     });
     if (!started) {
-      setNoGl(true);
+      if (old) setPhase("main");
+      else setNoGl(true);
       return;
     }
     engine.current = started;
@@ -103,9 +149,9 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
       started.dispose();
       engine.current = null;
     };
-    // The scene is built once per opening; the mountain does not change while it is open.
+    // The mountain does not change while the scene is open: only the farewell mountain is replaced by the new one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [phase]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -188,18 +234,20 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
       <div ref={mount} className={`trail-scene-canvas${ready ? " is-ready" : ""}`} />
       <div className="trail-scene-top">
         <div>
-          <small>{ui("title")} · {ui("levelOf", { n: mountain.level })}</small>
-          <strong>{stepLine}</strong>
-          <span>{coreLine}</span>
-          <div className="trail-scene-pills">
-            <button type="button" className={`trail-scene-pill${mountain.hidden > 0 ? " is-hot" : ""}`} onClick={openList}>
-              <ListChecks size={15} />{mountain.hidden > 0 ? ui("allTasksMore", { n: mountain.hidden }) : ui("allTasks")}
-            </button>
-          </div>
+          <small>{farewelling ? ui("title") : <>{ui("title")} · {ui("levelOf", { n: mountain.level })}</>}</small>
+          <strong>{farewelling ? ui("farewellTitle", { n: reached }) : stepLine}</strong>
+          <span>{farewelling ? ui("farewellSub") : coreLine}</span>
+          {!farewelling ? (
+            <div className="trail-scene-pills">
+              <button type="button" className={`trail-scene-pill${mountain.hidden > 0 ? " is-hot" : ""}`} onClick={openList}>
+                <ListChecks size={15} />{mountain.hidden > 0 ? ui("allTasksMore", { n: mountain.hidden }) : ui("allTasks")}
+              </button>
+            </div>
+          ) : null}
         </div>
         <div className="trail-scene-tools">
           <button type="button" className="trail-scene-close" aria-label={ui("close")} onClick={onClose}><X size={22} /></button>
-          {!noGl ? (
+          {!noGl && !farewelling ? (
             <button type="button" className={`trail-scene-close${overview ? " is-on" : ""}`} aria-label={overview ? ui("followHero") : ui("overview")} aria-pressed={overview} onClick={toggleOverview}><Mountain size={21} /></button>
           ) : null}
         </div>
@@ -216,7 +264,10 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
         </div>
       ) : null}
       <div className="trail-scene-bottom">
-        {hint && selection ? <p className="trail-scene-hint trail-scene-hint--above">{ui("hint")}</p> : null}
+        {farewelling ? (
+          <button type="button" className="trail-scene-skip" onClick={() => finishFarewell(true)}>{ui("farewellSkip")}</button>
+        ) : null}
+        {hint && selection && !farewelling ? <p className="trail-scene-hint trail-scene-hint--above">{ui("hint")}</p> : null}
         {step && selection?.kind === "stone" ? (
           <div className={`trail-scene-card trail-scene-card--${step.state}`}>
             {dismiss}
@@ -265,8 +316,9 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
             <small>{ui("chestDecorTitle")}</small>
             <span>{ui("chestDecorNote")}</span>
           </div>
-        ) : hint ? <p className="trail-scene-hint">{ui("hint")}</p> : null}
+        ) : hint && !farewelling ? <p className="trail-scene-hint">{ui("hint")}</p> : null}
       </div>
+      <div className={`trail-scene-flash${flash ? " is-on" : ""}`} aria-hidden="true" />
     </div>
   );
 }

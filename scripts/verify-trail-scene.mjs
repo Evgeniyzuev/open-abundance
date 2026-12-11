@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import {
   MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
-  planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise
+  planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailFarewell, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise
 } from "../lib/trailScene.ts";
-import { buildLadder, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
+import { buildLadder, farewellLadder, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
 import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -236,6 +236,20 @@ for (const count of [1, 2, 3, 7, 10, 12, 20, MAX_LEVEL]) {
   assert.equal(trailNews(seen(3, 0), 3, 2), "step", "a new step on the same level");
   assert.equal(trailNews(seen(3, 2), 3, 2), null);
   assert.equal(trailNews(seen(3, null), 3, 2), null, "a record from before steps counts as seen");
+
+  // A level-up since the last visit is walked through the gate of the old mountain first.
+  assert.equal(trailFarewell(null, 3), null, "the first visit has no farewell");
+  assert.equal(trailFarewell(seen(2, 1), 3), 2, "the mountain of the old level");
+  assert.equal(trailFarewell(seen(0, null), 1), 0, "the first level-up: from level 0");
+  assert.equal(trailFarewell(seen(1, 0), 4), 1, "several levels at once: the mountain the visit saw");
+  assert.equal(trailFarewell(seen(3, 0), 3), null, "the same level: only steps are new");
+  assert.equal(trailFarewell(seen(5, 0), 3), null, "a record ahead of the level is not a level-up");
+  assert.equal(trailFarewell(seen(MAX_LEVEL, 0), MAX_LEVEL), null);
+  assert.equal(trailFarewell(seen(Number.NaN, 0), 3), null);
+  for (const text of ["farewellTitle", "farewellSub", "farewellGateSub", "farewellSkip"]) {
+    for (const locale of ["ru", "en"]) assert.ok(trailUi(text, locale, { n: 4, need: "$16" }).length > 3 && !/[{}]/.test(trailUi(text, locale, { n: 4, need: "$16" })), `${text} ${locale}`);
+  }
+  assert.equal(trailUi("farewellTitle", "ru", { n: 4 }), "Уровень 4 открыт!");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -416,6 +430,28 @@ const ids = (ladder) => ladder.steps.map((step) => step.id);
   assert.equal(buildLadder({ quests: [], level: 0, balance: 1 }).steps.length, 0);
   assert.equal(buildLadder({ quests: pathRows(0), level: Number.NaN, balance: Number.NaN }).homeTier, 0, "missing numbers are zero");
 }
+
+// The mountain the hero leaves through its gate: the level just outgrown, every platform awake, nobody's tasks, the hero on top.
+for (let from = 0; from < MAX_LEVEL; from += 1) {
+  const old = farewellLadder(from);
+  assert.equal(old.level, from, `farewell mountain of level ${from} keeps its level although the Core is ahead`);
+  assert.equal(old.count, Math.max(1, from));
+  assert.equal(old.homeTier, old.count - 1, "the hero starts on the top step");
+  assert.equal(old.steps.length, 0, "no tasks on the farewell mountain");
+  assert.equal(old.current, -1);
+  assert.deepEqual(old.ready, [...Array.from({ length: old.count }, () => true), false], "every platform works, the summit has none");
+  assert.deepEqual([old.gate.level, old.gate.need, old.gate.open], [from + 1, coreForLevel(from + 1), true]);
+  assert.equal(old.pads.length, old.count);
+  assert.ok(old.pads.every((pad) => pad.ready && pad.progress === 1));
+  const layout = trailLayout([], old.count);
+  const route = planRoute(layout, old.ready, { tier: old.homeTier, ...layout.tiers[old.homeTier].landUp }, { tier: layout.count, ...layout.gateStand });
+  assert.equal(route.blockedAt, null, `level ${from}: the hero can walk from the top step to the gate`);
+  assert.deepEqual(route.legs.map((leg) => leg.kind), ["walk", "launch", "walk"], "to the platform, up, to the gate");
+}
+assert.equal(farewellLadder(Number.NaN).level, 0);
+assert.equal(farewellLadder(99).level, MAX_LEVEL - 1, "the top level has no gate to leave through");
+assert.equal(buildLadder({ quests: [], level: 2, balance: 100 }).level, levelForCore(100), "without exact the balance still lifts the level");
+assert.equal(buildLadder({ quests: [], level: 2, balance: 100, exact: true }).level, 2, "exact keeps it");
 
 assert.match(trailColor(0, 12), /^#[0-9a-f]{6}$/);
 assert.notEqual(trailColor(0, 12), trailColor(11, 12));

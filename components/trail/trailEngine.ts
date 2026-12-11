@@ -8,7 +8,7 @@ import {
 } from "@/lib/trailScene";
 import { playUiSound } from "@/lib/ui/sound";
 import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type Look } from "./trailActors";
-import { buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
+import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
 import * as textures from "./trailTextures";
 import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, trailQuality, type FrameInfo } from "./trailWorld";
 
@@ -50,11 +50,18 @@ export type TrailEngineOptions = {
   onFatal: () => void;
   /** What is new since the last visit: a new level (the mountain was built again) or a new step on the same level. */
   onNews?: (kind: "level" | "step") => void;
+  /**
+   * The farewell to the mountain of the old level (the Core has grown into a new one): the hero walks to its gate, the gate
+   * unlocks and opens, the hero goes in, and `onDone` asks for the mountain of the new level. No taps, no record of what is seen.
+   */
+  farewell?: { onDone: () => void };
 };
 
 export type TrailEngine = { dispose: () => void; goToCurrent: () => void; setOverview: (on: boolean) => void; markTaken: (index: number) => void };
 
 const SPEED = 3.4;
+/** How far the camera may go from the hero (the default view is already far: a tall phone screen shows little around the hero). */
+const MAX_DISTANCE = 40;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 const smooth = (value: number) => value * value * (3 - 2 * value);
@@ -67,6 +74,7 @@ type After = { step?: number; chest?: number; gate?: boolean; blocked?: number |
  */
 export function startTrailEngine(options: TrailEngineOptions): TrailEngine | null {
   const { host, steps, look, userId, chestOpenable, gate, ready, homeTier, current: currentIndex } = options;
+  const farewell = options.farewell ?? null;
   const count = steps.length;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const nav = navigator as unknown as { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -117,10 +125,12 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   // of the person: the stones light up one by one and the platforms that woke up carry the hero up to the current step.
   const seenKey = trailSeenKey(userId);
   let seen: TrailSeen | null = null;
-  try { seen = parseTrailSeen(window.localStorage.getItem(seenKey)); } catch { /* storage off or broken */ }
+  if (!farewell) { try { seen = parseTrailSeen(window.localStorage.getItem(seenKey)); } catch { /* storage off or broken */ } }
   const seenDone = new Set(seen?.done ?? []);
   // While a tour is on, the record keeps the old level and step: a visit closed halfway repeats the tour.
   const writeSeen = (final: boolean) => {
+    // The farewell to an old mountain leaves the record as it is: the mountain of the new level reads it to tell what is new.
+    if (farewell) return;
     try {
       window.localStorage.setItem(seenKey, JSON.stringify({ done: [...seenDone], level: final ? options.level : seen?.level ?? options.level, step: final ? homeTier : seen?.step ?? homeTier }));
     } catch { /* storage off */ }
@@ -143,7 +153,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   const stones = buildStones(kit, steps, steps.map((_, index) => !fresh.includes(index)), pickables);
   const pads = buildPads(kit, ready, options.pads, pickables);
-  buildGate(kit, gate, pickables);
+  const gateCtl = buildGate(kit, gate, pickables);
   const chests = buildChests(kit, chestOpenable ? Math.min(homeTier, layout.count - 1) : null, pickables, bursts);
 
   // The living things.
@@ -185,7 +195,9 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   controls.enablePan = false;
   controls.rotateSpeed = 0.7;
   controls.minDistance = 4.5;
-  controls.maxDistance = 26;
+  controls.maxDistance = MAX_DISTANCE;
+  // The farewell is a short film: the camera follows the hero and goes to the gate by itself.
+  controls.enabled = !farewell;
   controls.minPolarAngle = 0.35;
   controls.maxPolarAngle = 1.38;
   controls.minAzimuthAngle = -1.25;
@@ -198,14 +210,16 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     // A one-step mountain has its gate right behind the terrace: aim a little further back so the gate sign stays clear of the top bar.
     return heroFocus.set(x + lean, y + 1.1, z - (layout.count <= 1 ? 4.7 : 3));
   };
+  // On opening the view is from above, at an angle and far: a tall phone screen is narrow, and close by it shows only the hero.
+  const portrait = aspectOf() < 0.9;
   controls.target.copy(focusOf());
-  camera.position.set(controls.target.x + 1.3, y + (aspectOf() < 0.9 ? 8.8 : 7), z + (aspectOf() < 0.9 ? 13.2 : 11));
+  camera.position.set(controls.target.x + 1.4, controls.target.y + (portrait ? 17 : 9.5), controls.target.z + (portrait ? 17.5 : 15));
   controls.update();
   const previousTarget = controls.target.clone();
   const frameInfo: FrameInfo = { camera, hero: new THREE.Vector3(x, y, z), heroTier: tier };
 
   // What the hero is doing.
-  type Mode = "idle" | "walk" | "charge" | "jump";
+  type Mode = "idle" | "walk" | "charge" | "jump" | "enter";
   let mode: Mode = "idle";
   let legs: Leg[] = [];
   let leg: Leg | null = null;
@@ -213,7 +227,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   let stall = 0;
   let chargeT = 0;
   let chargingPad: (typeof pads)[number] | null = null;
-  const CHARGE = reduced ? 0.35 : 0.8;
+  const CHARGE = reduced ? 0.35 : farewell ? 0.6 : 0.8;
+  const speed = farewell ? SPEED * 1.2 : SPEED;
   const jump = { t: 0, dur: 1.1, arc: 1.8, from: new THREE.Vector3(), to: new THREE.Vector3(), toTier: 0 };
   let walkBlend = 0;
   let jumpAmount = 0;
@@ -234,7 +249,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       steps,
       camera,
       controls,
-      state: () => ({ tier, x, y, z, mode, legs: legs.length }),
+      state: () => ({ tier, x, y, z, mode, legs: legs.length, finale: finale?.stage ?? null }),
       slimePos: (id: number) => slimes.position(id),
       project: (px: number, py: number, pz: number) => {
         point.set(px, py, pz).project(camera);
@@ -246,6 +261,22 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   const waveNow = () => { waveT = 1.6; idleTime = 0; };
   const here = () => ({ tier, x, z });
+
+  // The farewell finale at the gate: the camera comes close, the gate unlocks and opens, the hero cheers and walks in.
+  type Finale = { stage: "approach" | "unlock" | "cheer" | "enter" | "done"; t: number };
+  let finale: Finale | null = null;
+  let farewellDone = false;
+  const gateLight = new THREE.Vector3(layout.gate.x, layout.gate.y + 2.0, layout.gate.z + 0.9);
+  const cine = { on: false, target: new THREE.Vector3(layout.gate.x, layout.gate.y + 2.2, layout.gate.z + 0.5), offset: new THREE.Vector3(0, 2.4, 11.5) };
+  const ENTER_SPEED = 1.9;
+  /** The marble steps in front of the gate (local z in front of it: the first step is 0.1 high, the top is 0.3). */
+  const stairHeight = (localZ: number) => (localZ > 1.85 ? 0.1 : localZ > 1.3 ? 0.2 : 0.3);
+  const beginFinale = () => {
+    finale = { stage: "approach", t: 0 };
+    cine.on = true;
+    yawTarget = Math.PI;
+    options.onSelect(null);
+  };
 
   const startNext = () => {
     leg = legs.shift() ?? null;
@@ -291,6 +322,10 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     if (arrival?.step !== undefined) {
       touchStone(arrival.step);
       options.onSelect({ kind: "stone", index: arrival.step });
+      return;
+    }
+    if (arrival?.gate && farewell) {
+      beginFinale();
       return;
     }
     if (arrival?.gate) {
@@ -425,6 +460,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const handleTap = (clientX: number, clientY: number) => {
+    if (farewell) return;
     const rect = renderer.domElement.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -471,7 +507,17 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   // The first trip: over the stones done since the last visit and up the platforms that woke up, to where the hero belongs.
   const arrivalAfter = (): After => (currentIndex >= 0 ? { step: currentIndex } : null);
+  const startFarewell = () => {
+    const route = planRoute(layout, ready, here(), { tier: summitTier, x: layout.gateStand.x, z: layout.gateStand.z });
+    legs = route.legs;
+    after = { gate: true };
+    startNext();
+  };
   const startTimer = window.setTimeout(() => {
+    if (farewell) {
+      startFarewell();
+      return;
+    }
     if (news) options.onNews?.(news);
     if (touring) {
       const stops: TourStop[] = fresh.map((index) => ({ tier: layout.stepTier[index], x: layout.stepSpot[index].x, z: layout.stepSpot[index].z, step: index }));
@@ -514,7 +560,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const onLost = (event: Event) => { event.preventDefault(); running = false; options.onFatal(); };
   renderer.domElement.addEventListener("webglcontextlost", onLost);
 
-  trackProductEvent("trail_scene_opened", { done: doneCount, total: count, tiers: layout.count, level: options.level, quality: quality.tier });
+  trackProductEvent(farewell ? "trail_farewell_started" : "trail_scene_opened", farewell ? { level: options.level, tiers: layout.count } : { done: doneCount, total: count, tiers: layout.count, level: options.level, quality: quality.tier });
 
   // The loop.
   let frameId = 0;
@@ -537,13 +583,34 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
     for (const pad of pads) if (pad !== chargingPad) pad.charge = Math.max(0, pad.charge - dt * 2.5);
 
+    if (finale) {
+      finale.t += dt;
+      if (finale.stage === "approach" && finale.t > 0.5) {
+        finale = { stage: "unlock", t: 0 };
+        gateCtl.unlock();
+        playUiSound("reward");
+        bursts.emit(gateLight, "#ffd66b", 52, 1.4);
+      } else if (finale.stage === "unlock" && finale.t > GATE_UNLOCK_SECONDS + 0.2) {
+        finale = { stage: "cheer", t: 0 };
+        waveNow();
+        playUiSound("chestOpen");
+        bursts.emit(gateLight, "#ffffff", 34, 1.1);
+      } else if (finale.stage === "cheer" && finale.t > 1.0) {
+        finale = { stage: "enter", t: 0 };
+        mode = "enter";
+      } else if (finale.stage === "done" && finale.t > 0.5 && !farewellDone) {
+        farewellDone = true;
+        farewell?.onDone();
+      }
+    }
+
     if (mode === "walk" && leg?.kind === "walk") {
       const dx = leg.x - x;
       const dz = leg.z - z;
       const dist = Math.hypot(dx, dz);
       if (dist < 0.08) finishWalk();
       else {
-        const step = Math.min(dist, SPEED * dt);
+        const step = Math.min(dist, speed * dt);
         const next = pushOut(x + (dx / dist) * step, z + (dz / dist) * step);
         const travelled = Math.hypot(next.x - x, next.z - z);
         stall = travelled < step * 0.3 ? stall + dt : 0;
@@ -603,17 +670,40 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
         options.onTier(tier);
         startNext();
       }
+    } else if (mode === "enter") {
+      // Up the marble steps and into the doorway; behind the veil of light the hero is gone.
+      z -= ENTER_SPEED * dt;
+      x += (layout.gate.x - x) * Math.min(1, dt * 6);
+      const local = z - layout.gate.z;
+      y += (layout.gate.y + stairHeight(local) - y) * Math.min(1, dt * 16);
+      yawTarget = Math.PI;
+      hero.group.scale.setScalar(local < 0.2 ? Math.max(0.8, 1 + (local - 0.2) * 0.12) : 1);
+      dustTimer -= dt;
+      if (dustTimer <= 0) {
+        dustTimer = 0.2;
+        bursts.emit(tmp.set(x, y, z), "#fff3cf", 3, 0.3);
+      }
+      if (local < -1.3 && finale?.stage === "enter") {
+        finale = { stage: "done", t: 0 };
+        mode = "idle";
+        hero.group.visible = false;
+        playUiSound("action");
+        bursts.emit(tmp.set(layout.gate.x, layout.gate.y + 1.2, layout.gate.z - 0.4), "#fff3cf", 46, 1.3);
+      }
     } else {
       y = groundY(tier, x, z);
       idleTime += dt;
-      if (idleTime > 8 + (Math.sin(time) + 1) * 2 && waveT <= 0) waveNow();
-      if (waveT <= 0 && !down) yawTarget = Math.atan2(camera.position.x - x, camera.position.z - z);
+      if (finale) yawTarget = finale.stage === "cheer" ? Math.atan2(camera.position.x - x, camera.position.z - z) : Math.PI;
+      else {
+        if (idleTime > 8 + (Math.sin(time) + 1) * 2 && waveT <= 0) waveNow();
+        if (waveT <= 0 && !down) yawTarget = Math.atan2(camera.position.x - x, camera.position.z - z);
+      }
     }
     if (mode !== "jump") jumpAmount = 0;
     if (mode !== "charge") crouchAmount = Math.max(0, crouchAmount - dt * 6);
 
     yaw = turnTo(yaw, yawTarget, dt * (mode === "walk" ? 14 : 8));
-    walkBlend += ((mode === "walk" ? 1 : 0) - walkBlend) * Math.min(1, dt * 10);
+    walkBlend += ((mode === "walk" || mode === "enter" ? 1 : 0) - walkBlend) * Math.min(1, dt * 10);
     waveT = Math.max(0, waveT - dt);
     const waveElapsed = 1.6 - waveT;
     const waveAmount = waveT > 0 ? smooth(clamp01(Math.min(waveT, waveElapsed) / 0.25)) : 0;
@@ -624,10 +714,16 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     frameInfo.heroTier = tier;
 
     // The camera keeps the angle the person gave it and follows the hero (or shows the whole mountain).
-    cameraTarget.copy(overview ? mountain : focusOf());
-    controls.target.lerp(cameraTarget, 1 - Math.exp(-dt * (overview ? 2.4 : 3.2)));
+    cameraTarget.copy(cine.on ? cine.target : overview ? mountain : focusOf());
+    controls.target.lerp(cameraTarget, 1 - Math.exp(-dt * (cine.on ? 2.2 : overview ? 2.4 : 3.2)));
     camera.position.add(tmp.copy(controls.target).sub(previousTarget));
     previousTarget.copy(controls.target);
+    if (cine.on) {
+      // The farewell: the camera goes to the front of the gate and looks at the doorway from a little above.
+      const offset = tmp.copy(camera.position).sub(controls.target);
+      offset.lerp(cine.offset, 1 - Math.exp(-dt * 1.8));
+      camera.position.copy(controls.target).add(offset);
+    }
     if (overview || returning) {
       const wanted = overview ? overviewDistance : storedDistance;
       const offset = tmp.copy(camera.position).sub(controls.target);
@@ -635,7 +731,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       const next = lerp(length, wanted, 1 - Math.exp(-dt * 2.4));
       offset.setLength(next);
       camera.position.copy(controls.target).add(offset);
-      if (!overview && Math.abs(next - wanted) < 0.1) { returning = false; controls.maxDistance = 26; }
+      if (!overview && Math.abs(next - wanted) < 0.1) { returning = false; controls.maxDistance = MAX_DISTANCE; }
     }
     controls.update();
     // The fog thins out while the whole mountain is in view.

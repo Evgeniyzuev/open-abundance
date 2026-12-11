@@ -605,6 +605,16 @@ export function trailNews(seen: TrailSeen | null, level: number, step: number): 
   return null;
 }
 
+/**
+ * A level-up since the last visit: the level of the mountain that visit saw (or null when there is none). The scene shows
+ * that mountain once more, walks the hero through its gate and only then builds the mountain of the new level.
+ */
+export function trailFarewell(seen: TrailSeen | null, level: number): number | null {
+  if (!seen || !Number.isFinite(seen.level) || !Number.isFinite(level)) return null;
+  const from = Math.max(0, Math.floor(seen.level));
+  return from < level && from < MAX_LEVEL ? from : null;
+}
+
 export type TrailRounding = "nearest" | "up" | "down";
 
 /** A short money label for signs: $7.5, $16, $1,072, $125K, $1.2M. Needs round up and balances down, so a sign never promises more. */
@@ -717,6 +727,10 @@ const TEXT = {
     padTagReady: "открыта",
     newLevel: "Новый уровень {n}! Гора обновилась: ступенек на ней теперь {count}.",
     newStep: "Открылась новая ступенька. Герой поднимается.",
+    farewellTitle: "Уровень {n} открыт!",
+    farewellSub: "Герой идёт к вратам. Потом гора обновится.",
+    farewellGateSub: "ядро доросло до {need}",
+    farewellSkip: "Пропустить",
     entryEyebrow: "Тропа роста · 3D",
     entryLine: "Уровень {n}\u00A0· ступенька {k}\u00A0из\u00A0{m}",
     entrySub: "Ядро {have}\u00A0· следующая ступенька с\u00A0{need}",
@@ -782,6 +796,10 @@ const TEXT = {
     padTagReady: "open",
     newLevel: "New level {n}! The mountain is rebuilt: it has {count} steps now.",
     newStep: "A new step opened. The hero climbs up.",
+    farewellTitle: "Level {n} unlocked!",
+    farewellSub: "The hero walks to the gate. Then the mountain is rebuilt.",
+    farewellGateSub: "Core reached {need}",
+    farewellSkip: "Skip",
     entryEyebrow: "Growth trail · 3D",
     entryLine: "Level {n}\u00A0· step {k} of\u00A0{m}",
     entrySub: "Core {have}\u00A0· next step at\u00A0{need}",

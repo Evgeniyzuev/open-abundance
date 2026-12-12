@@ -24,3 +24,9 @@ These rules apply to every change, without exceptions (full text: "Инвари�
 When the user explicitly says `FOUNDER OS`, `что делать дальше`, or `статус проекта`, read `docs/FOUNDER_OS.md` completely and follow it for that request.
 
 FOUNDER OS is a read-only operating review by default. Do not change project state until the user explicitly asks to carry out the recommended work.
+
+## Documentation and delivery
+
+Use [the documentation map](docs/README.md) to find the relevant plan. Keep priorities, owners and delivery status in [the tracker](docs/MASTER_KANBAN.md). Update the existing topic document with decisions, acceptance criteria and verified results. Label proposals and dated snapshots clearly. Preserve unique context and check links and file consumers before retiring duplicate material.
+
+For this project, unless the user specifies otherwise, push completed, verified work to `origin/main` without a separate confirmation. Review the outgoing commits, exclude unrelated work, follow the pre-push checks in the development rules and verify the remote commit. Never force-push to main.

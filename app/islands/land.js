@@ -153,7 +153,24 @@ export function miniature(kind, seed, distant = false) {
       0.12 * s,
     );
   }
-  if (kind === "home" || kind === "studio" || kind === "cafe") {
+  if (kind === "home") {
+    for (let i = 0; i < 32; i++) {
+      const a = i * 2.4,
+        r = 0.73 + 0.19 * rnd();
+      if (Math.cos(a) > 0.75 || (distant && i % 3)) continue;
+      tree(Math.sin(a) * r, Math.cos(a) * r, 0.12 + 0.21 * rnd(), i % 3 === 0);
+    }
+    for (let j = 0; j < 12; j++)
+      rock(
+        0.024 * Math.sin(j),
+        0.015,
+        0.12 + j * 0.074,
+        0xeace9b,
+        0.052,
+        0.009,
+        0.038,
+      );
+  } else if (kind === "studio" || kind === "cafe") {
     house(-0.29, -0.23, 1.05);
     tree(0.48, -0.47, 0.96);
     tree(-0.75, 0.15, 0.65, true);
@@ -167,11 +184,7 @@ export function miniature(kind, seed, distant = false) {
         0.026,
         0.072,
       );
-    if (kind === "home") {
-      cyl(0.3, 0.08, 0.23, cream, 0.29, 0.12, 0.32, 24);
-      cyl(0.3, 0.16, 0.23, 0xffb33e, 0.23, 0.055);
-      cyl(0.3, 0.19, 0.23, 0x4abeca, 0.19, 0.04);
-    } else {
+    {
       for (let i = 0; i < 7; i++)
         box(
           -0.59 + i * 0.1,
@@ -225,20 +238,6 @@ export function miniature(kind, seed, distant = false) {
     add(new T.SphereGeometry(0.46, 16, 10), 0, 0.64, 0, 0x4387af);
     box(0, 0.96, 0, dark, 0.12, 0.34, 0.55);
     box(0.24, 1.05, 0, dark, 0.17, 0.69, 0.17, -0.75);
-  } else if (kind === "light") {
-    for (let i = 0; i < 4; i++)
-      cyl(
-        0,
-        0.16 + i * 0.29,
-        0,
-        i % 2 ? cream : roof,
-        0.245 - i * 0.025,
-        0.29,
-        0.27 - i * 0.025,
-      );
-    cyl(0, 1.21, 0, dark, 0.29, 0.07);
-    cyl(0, 1.36, 0, 0xffcf56, 0.16, 0.24);
-    cyl(0, 1.56, 0, roof, 0.02, 0.2, 0.27);
   } else if (kind === "peaks") {
     for (let j = 0; j < 3; j++) {
       let h = [1, 1.58, 0.81][j];

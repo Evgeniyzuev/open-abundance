@@ -4,18 +4,26 @@ import * as T from "three";
 export const UNIT = 5.5;
 export const reach = (level) => level;
 export const worldRadius = (level) => reach(level) * UNIT;
+export const HOME_SIZE = 12.1;
+export const slots = (level) => (level < 3 ? 0 : level < 15 ? 6 : 8);
 export function band(level, slot) {
-  const angle = ((133 + slot * 60 + (level - 1) * 23) * Math.PI) / 180;
+  const count = slots(level);
+  const angle =
+    ((133 +
+      (slot * 360) / count +
+      (level - 1) * 23 +
+      (level >= 15 ? -0.5 - 7 * (level - 15) : 0)) *
+      Math.PI) /
+    180;
   const r =
     UNIT *
     (level -
-      (level === 1 ? 0.25 : 0.5) +
+      (level === 3 ? 0.22 : 0.5) +
       0.035 * Math.sin(level * 73 + slot * 5));
-  // Size the six islands by the area of the annulus. Unlock by centre, not coastline.
   const size =
+    (level >= 13 && level <= 15 ? 0.92 : 1) *
     UNIT *
-    Math.sqrt((2 * level - 1) / 24) *
-    (level === 1 ? 0.83 : 1) *
+    Math.sqrt((2 * level - 1) / (4 * count)) *
     (1 + 0.075 * Math.cos(slot * 2.7 + level));
   return { angle, r, size };
 }

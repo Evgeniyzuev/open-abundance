@@ -150,7 +150,7 @@ export function wildlife(scene) {
       } else hop = clock;
       return true;
     },
-    update(item, t, near, found) {
+    update(item, t, near, found, level) {
       habitat.visible = near;
       if (!near) return;
       if (previous !== item) {
@@ -158,7 +158,11 @@ export function wildlife(scene) {
         previous = item;
       }
       habitat.position.copy(item.group.position);
-      habitat.scale.setScalar(item.size);
+      habitat.scale.setScalar(item.level ? item.size : 3.6);
+      if (!item.level) {
+        habitat.position.y += 0.16;
+        habitat.position.z += 0.6 + level * 0.22;
+      }
       clock = t;
       lid.rotation.x = opened ? -1.35 : 0;
       crystal.visible = opened;

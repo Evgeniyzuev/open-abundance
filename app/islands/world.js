@@ -2,8 +2,8 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { miniature } from "./land";
 
-import { settlement } from "./settlement";
-import { sea, band, worldRadius } from "./sea";
+import { settlement, growthFactor } from "./settlement";
+import { sea, slots, HOME_SIZE, band, worldRadius } from "./sea";
 import { wildlife } from "./wildlife";
 
 const themes = [
@@ -25,7 +25,7 @@ const themes = [
   ["forest", "Ночь у костра", "Пригласи друзей в поход на выходные."],
   ["beach", "Отдых у океана", "Найди две даты для поездки и сравни цены."],
   ["japan", "Увидеть сакуру", "Выбери город и узнай сроки цветения."],
-  ["light", "Выйти под парусом", "Найди вводное занятие в яхт-клубе."],
+  ["beach", "Выйти под парусом", "Найди вводное занятие в яхт-клубе."],
   ["peaks", "Покорить вершину", "Наметь первый пеший маршрут."],
   ["stars", "Увидеть Сатурн", "Проверь расписание местной обсерватории."],
   ["cafe", "Открыть кофейню", "Посчитай себестоимость одной чашки."],
@@ -33,7 +33,7 @@ const themes = [
   ["garden", "Собрать близких", "Определи дату общего ужина."],
   ["beach", "Научиться плавать", "Узнай, где проходят занятия для начинающих."],
   ["peaks", "Встретить рассвет в горах", "Выбери смотровую площадку."],
-  ["light", "Путешествие вдоль берега", "Отметь три остановки на карте."],
+  ["beach", "Путешествие вдоль берега", "Отметь три остановки на карте."],
   ["stars", "Снять Млечный Путь", "Найди место без городской засветки."],
 ];
 const places = [
@@ -112,12 +112,13 @@ export function mountIslands(root) {
   const stream = new T.MeshBasicMaterial({ color: 0x68e4ff });
   const foam = new T.MeshBasicMaterial({ color: 0xe7fbff });
   const pool = new T.SphereGeometry(1, 10, 6);
+  const boundary = { value: 0 };
   const homeY = 0.46;
   const core = new T.Mesh(
     new T.IcosahedronGeometry(0.47, 3),
     new T.MeshBasicMaterial({ color: 0xffe476 }),
   );
-  core.position.set(0.66, 1.33, 0.5);
+  core.position.set(0, 1.33, 0);
   scene.add(core);
   const halo = mist(core, 0, 0, 0, 2.65, 2.65, 0xffae24, 0.67);
   halo.material.blending = T.AdditiveBlending;
@@ -151,12 +152,15 @@ export function mountIslands(root) {
       ),
     );
   }
+  const coordinates = [{ level: 0, slot: 0 }];
+  for (let level = 3; level <= 20; level++)
+    for (let slot = 0; slot < slots(level); slot++)
+      coordinates.push({ level, slot });
   const islands = places.map(([kind, name, desc], i) => {
-    const level = Math.ceil(i / 6),
-      slot = (i - 1) % 6;
+    const { level, slot } = coordinates[i];
     const { angle, r, size } = i
       ? band(level, slot)
-      : { angle: 0, r: 0, size: 2.2 };
+      : { angle: 0, r: 0, size: HOME_SIZE };
     const high = kind === "peaks" || kind === "stars" || kind === "japan";
     const elevation = i
       ? size * (high ? 0.72 : kind === "beach" ? 0.115 : 0.255)
@@ -205,6 +209,27 @@ export function mountIslands(root) {
         roughness: 1,
       }),
     );
+    if (!i) {
+      body.material.onBeforeCompile = (shader) => {
+        shader.uniforms.reach = boundary;
+        shader.vertexShader =
+          "varying vec2 ground;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nground=(modelMatrix*vec4(position,1.)).xz;",
+          );
+        shader.fragmentShader =
+          "uniform float reach; varying vec2 ground;\n" +
+          shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `float d=length(ground);
+        float mist=smoothstep(reach-.18,reach+.85,d);
+        outgoingLight=mix(outgoingLight,vec3(.11,.18,.31)+outgoingLight*.12,mist);
+        outgoingLight+=vec3(.95,.48,.06)*(1.-smoothstep(.025,.105,abs(d-reach)));
+        #include <opaque_fragment>`,
+          );
+      };
+    }
     body.scale.setScalar(size);
     group.add(body);
     const shade = new T.Mesh(
@@ -323,6 +348,12 @@ export function mountIslands(root) {
   }
   function choose(item) {
     selected = item;
+    if (!item.level) {
+      controls.minDistance = 4.5;
+      move(vec(0, 1 + level * 0.17, 0), fit * (2.8 + level * 0.29));
+      refresh();
+      return;
+    }
     controls.minDistance = item.size * 2.12;
     move(
       item.group.position,
@@ -337,31 +368,29 @@ export function mountIslands(root) {
     $("#num").textContent = level + " / 20";
     $("input").value = level;
     const locked = selected && selected.level > level;
-    const upcoming = islands.find((x) => x.level > level);
+    const upcoming = level < 20 ? level + 1 : null;
     const title = selected
       ? locked
         ? "Остров в тумане"
         : selected.name
-      : "Открыто · " + count + " из " + (islands.length - 1);
+      : level < 3
+        ? "Домашний остров · " + level + " из 3"
+        : "Открыто · " + count + " из " + (islands.length - 1);
     const progress =
-      done >= 30
-        ? "Берега объединены"
-        : done >= 21
-          ? "Дом с мансардой"
-          : done >= 10
-            ? "Расширение берегов"
-            : done >= 8
-              ? "Пристройка к дому"
-              : done >= 2
-                ? "Первые мосты"
-                : done
-                  ? "Фонари"
-                  : "Начало пути";
+      level < 4
+        ? "Шалаш"
+        : level < 9
+          ? "Коттедж"
+          : level < 15
+            ? "Два этажа"
+            : "Особняк · 3 этажа";
     const hint = selected
       ? locked
         ? "Свет Ядра достигнет острова на уровне " + selected.level + "."
         : selected.desc
-      : "Коснись острова. Уровень расширяет свет, достижения обустраивают берега.";
+      : level < 3
+        ? "Расширяй свет, чтобы открыть берег и увидеть соседние острова."
+        : "Коснись острова. Уровень расширяет свет, достижения обустраивают берега.";
     $(".info").innerHTML =
       `<small>Демо · ${progress} · Сундуки ${finds.size}</small><h2>` +
       title +
@@ -381,7 +410,7 @@ export function mountIslands(root) {
       : selected
         ? "К обзору островов"
         : upcoming
-          ? "Расширить свет · уровень " + upcoming.level
+          ? "Расширить свет · уровень " + upcoming
           : "Начать заново";
     for (const item of islands) {
       const hidden = item.level > level;
@@ -402,7 +431,8 @@ export function mountIslands(root) {
   function change(n) {
     level = n;
     refresh();
-    if (!selected) move(vec(0, 0, 0), fit * worldRadius(level) * 1.14);
+    if (selected === islands[0]) choose(selected);
+    else if (!selected) move(vec(0, 0, 0), fit * worldRadius(level) * 1.14);
   }
   $("input").oninput = (e) => change(+e.target.value);
   $(".next").onclick = () => {
@@ -413,7 +443,7 @@ export function mountIslands(root) {
     else if (level === 20) {
       change(1);
       overview();
-    } else change(islands.find((x) => x.level > level)?.level ?? 1);
+    } else change(level + 1);
   };
   $("[data-home]").onclick = () => choose(islands[0]);
   $("[data-reset]").onclick = reset;
@@ -506,6 +536,7 @@ export function mountIslands(root) {
     // Let the wave spread before the camera has finished backing away.
     radius +=
       (worldRadius(level) - radius) * (reduced ? 1 : 1 - Math.exp(-dt * 8));
+    boundary.value = radius;
     ring.scale.setScalar(radius);
     ring.position.y = radius * 0.002;
     const t = reduced ? 0 : time / 1000;
@@ -517,10 +548,11 @@ export function mountIslands(root) {
       t,
       focus.r <= radius && dist < focus.size * 14,
       finds.has(focus),
+      level,
     );
     const growth = radius / worldRadius(1);
     const top = develop(growth, done, night ? 1 : 0, dist);
-    const orb = 0.68 + growth * 0.044;
+    const orb = 0.72 * growthFactor(growth);
     core.scale.setScalar(orb);
     core.position.y = top + 0.28 + 0.54 * orb + 0.065 * Math.sin(t * 2);
     orbit.rotation.y = t * 0.66;

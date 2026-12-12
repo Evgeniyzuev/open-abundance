@@ -288,7 +288,14 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     group.scale.set(sx, 1, sz);
     const entry = {
       species,
-      reward: kind === "cafe" || kind === "studio" ? 2 : coast || snow ? 1 : 0,
+      reward:
+        kind === "japan"
+          ? 3
+          : kind === "cafe" || kind === "studio"
+            ? 2
+            : coast || snow
+              ? 1
+              : 0,
       friend: ["Листик", "Капля", "Снежок"][species],
       biome: snow
         ? "Высокогорье"
@@ -431,7 +438,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     const event = $(".event");
     event.hidden = !!locked;
     const place = selected ?? islands[0];
-    const gift = ["Сад", "Скамейка с фонарём", "Лавка"][place.reward];
+    const gift = ["Сад", "Скамейка с фонарём", "Лавка", "Пагода"][place.reward];
     event.textContent = selected
       ? [
           place.biome,
@@ -577,6 +584,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
               "Здесь вырос сад.",
               "У берега появилась скамейка с фонарём.",
               "Здесь открылась лавка.",
+              "Среди сакур появилась пагода.",
             ][island.reward] +
             (island.level === 3 && !island.met
               ? " Коснись жителя, чтобы соединить берега."

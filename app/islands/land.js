@@ -32,15 +32,9 @@ export function miniature(kind, seed, distant = false) {
       0,
       rnd() * tau,
     );
-  const box = (x, y, z, c, w, h, d, angle = 0) =>
-    add(new T.BoxGeometry(), x, y, z, c, w, h, d, 0, 0, angle);
   const cyl = (x, y, z, c, r, h, b = r, n = 12) =>
     add(new T.CylinderGeometry(r, b, h, n), x, y, z, c);
-  const roof = 0xd66238,
-    cream = 0xffe6aa,
-    wood = 0x875035,
-    teal = 0x277567,
-    dark = 0x29495b;
+  const wood = 0x875035;
   const snow = kind === "peaks" || kind === "stars";
   const beach = kind === "beach";
   cyl(0, -0.55, 0, 0x80625b, 1, 0.95, 0.45);
@@ -122,50 +116,32 @@ export function miniature(kind, seed, distant = false) {
         0.24 * s,
       );
   }
-  function house(x, z, s) {
-    shadow(x + 0.04, z + 0.01, 0.43 * s);
-    box(x, 0.24 * s, z, cream, 0.7 * s, 0.48 * s, 0.56 * s);
-    for (const sign of [-1, 1]) {
-      box(
-        x + sign * 0.2 * s,
-        0.59 * s,
+  function pine(x, z, h, frost = false) {
+    cyl(x, 0.14 * h, z, wood, 0.036 * h, 0.28 * h);
+    for (let i = 0; i < 3; i++) {
+      const radius = h * (0.28 - i * 0.048);
+      cyl(
+        x,
+        (0.39 + 0.21 * i) * h,
         z,
-        roof,
-        0.52 * s,
-        0.09 * s,
-        0.72 * s,
-        -sign * 0.57,
+        [0x1d6659, 0x218274, 0x46a578][i],
+        0.01,
+        0.5 * h,
+        radius,
+        8,
       );
-      box(
-        x + sign * 0.21 * s,
-        0.26 * s,
-        z + 0.29 * s,
-        dark,
-        0.14 * s,
-        0.18 * s,
-        0.02 * s,
-      );
-      box(
-        x + sign * 0.21 * s,
-        0.26 * s,
-        z + 0.31 * s,
-        0xffbe41,
-        0.1 * s,
-        0.13 * s,
-        0.02 * s,
-      );
+      if (frost)
+        cyl(
+          x,
+          (0.46 + 0.21 * i) * h,
+          z,
+          0xe9f9ff,
+          0,
+          0.39 * h,
+          0.83 * radius,
+          8,
+        );
     }
-    box(x, 0.28 * s, z, cream, 0.39 * s, 0.39 * s, 0.55 * s, 0.785);
-    box(x, 0.15 * s, z + 0.3 * s, wood, 0.14 * s, 0.3 * s, 0.03 * s);
-    box(
-      x + 0.23 * s,
-      0.67 * s,
-      z - 0.13 * s,
-      wood,
-      0.09 * s,
-      0.36 * s,
-      0.12 * s,
-    );
   }
   if (kind === "home") {
     for (let i = 0; i < 32; i++) {
@@ -185,33 +161,14 @@ export function miniature(kind, seed, distant = false) {
         0.038,
       );
   } else if (kind === "studio" || kind === "cafe") {
-    house(-0.29, -0.23, 1.05);
-    tree(0.48, -0.47, 0.96);
-    tree(-0.75, 0.15, 0.65, true);
-    for (let i = 0; i < 5; i++)
-      rock(
-        -0.26 + i * 0.065,
-        0.028,
-        0.16 + i * 0.16,
-        0xeace9b,
-        0.099,
-        0.026,
-        0.072,
-      );
-    {
-      for (let i = 0; i < 7; i++)
-        box(
-          -0.59 + i * 0.1,
-          0.38,
-          0.2,
-          i % 2 ? cream : kind === "cafe" ? teal : roof,
-          0.1,
-          0.06,
-          0.32,
-        );
-      for (let i = 0; i < 3; i++)
-        cyl(0.36 + i * 0.1, 0.105, 0.38 - i * 0.21, roof, 0.07, 0.2, 0.11);
+    // A natural clearing leaves room for the market earned here.
+    for (let j = 0; j < 5; j++) {
+      const x = -0.61 + j * 0.3,
+        z = -0.64 + 0.47 * x * x;
+      if (kind === "studio") pine(x, z, 0.58 + 0.53 * rnd());
+      else tree(x, z, 0.54 + 0.38 * rnd(), j === 2);
     }
+    if (kind === "cafe") rock(0.39, 0.022, 0.03, 0x4abdbc, 0.4, 0.022, 0.23);
   } else if (kind === "beach") {
     cyl(0, 0.02, 0, 0x38d6ce, 0.64, 0.04, 0.65, 22);
     for (const x of [-0.57, 0.54]) {
@@ -231,27 +188,26 @@ export function miniature(kind, seed, distant = false) {
         );
     }
   } else if (kind === "japan") {
-    tree(-0.62, 0.16, 1, true);
-    tree(0.54, -0.38, 1.1, true);
-    for (let j = 0; j < 3; j++) {
-      cyl(
-        0,
-        0.2 + j * 0.32,
-        0,
-        0xcb4032,
-        0.33 - j * 0.04,
-        0.35,
-        0.33 - j * 0.04,
-        6,
+    tree(-0.58, -0.38, 0.8, true);
+    tree(0.52, -0.4, 1.1, true);
+    tree(0.74, 0.03, 0.62, true);
+    for (let j = 0; j < 6; j++)
+      rock(
+        0.24 + 0.065 * Math.sin(j),
+        0.02,
+        j * 0.17 - 0.55,
+        0x69cbe3,
+        0.15,
+        0.02,
+        0.15,
       );
-      cyl(0, 0.43 + j * 0.32, 0, dark, 0.14, 0.23, 0.54 - j * 0.06, 6);
-    }
-    cyl(0, 1.2, 0, 0xeaa339, 0.01, 0.34, 0.06);
   } else if (kind === "stars") {
-    cyl(0, 0.33, 0, cream, 0.45, 0.65);
-    add(new T.SphereGeometry(0.46, 16, 10), 0, 0.64, 0, 0x4387af);
-    box(0, 0.96, 0, dark, 0.12, 0.34, 0.55);
-    box(0.24, 1.05, 0, dark, 0.17, 0.69, 0.17, -0.75);
+    rock(0.16, 0.015, 0.07, 0x86d4f4, 0.49, 0.024, 0.31);
+    pine(-0.54, -0.42, 0.84, true);
+    pine(0.02, -0.58, 1.06, true);
+    pine(0.57, -0.35, 0.67, true);
+    for (let j = 0; j < 4; j++)
+      rock(0.52 + j * 0.095, 0.05, 0.22 - j * 0.12, 0x8cabc5, 0.13);
   } else if (kind === "peaks") {
     for (let j = 0; j < 3; j++) {
       let h = [1, 1.58, 0.81][j];

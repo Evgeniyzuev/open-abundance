@@ -456,10 +456,17 @@ export function settlement(scene, islands) {
         0.36,
       );
   });
+  const pagoda = model((box, column) => {
+    for (let j = 0; j < 3; j++) {
+      column(0xc3412a, 0, 0.15 + j * 0.27, 0, 0.24 - j * 0.035, 0.28);
+      column(slate, 0, 0.34 + j * 0.27, 0, 0.105, 0.18, 0.39 - j * 0.05);
+    }
+    column(gold, 0, 1.04, 0, 0.008, 0.23, 0.043);
+  });
   const settlements = islands.map((island, i) => {
     const reward = add(
       island.group,
-      [garden, camp, outpost][island.reward ?? 0],
+      [garden, camp, outpost, pagoda][island.reward ?? 0],
       0,
       0,
       0,
@@ -471,6 +478,12 @@ export function settlement(scene, islands) {
       i ? 0.035 * island.size : 0.17,
       i ? 0.12 * island.size : 2,
     );
+    if (island.reward >= 2)
+      reward.position.set(
+        -0.19 * island.size,
+        0.018 * island.size,
+        0.04 * island.size,
+      );
     return { island, reward, i };
   });
   function bridge(axis, start, end, y, scale) {

@@ -70,6 +70,8 @@ const islands = disks.slice(0, 7).map(({ x, z, size }) => {
     body: { visible: true },
   };
 });
+islands[1].reward = 2;
+islands[2].reward = 3;
 const develop = settlement(scene, islands);
 function visibleMeshes() {
   let count = 0;
@@ -90,6 +92,9 @@ develop(3, earned, false, 10);
 assert.equal(visibleMeshes(), initial + 3);
 assert.ok(islands[1].group.children.at(-1).visible);
 assert.ok(!islands[2].group.children.at(-1).visible);
+develop(3, new Set([islands[2]]), false, 10);
+assert.ok(islands[2].group.children.at(-1).visible);
+assert.ok(!islands[1].group.children.at(-1).visible);
 for (const [i, [level]] of stages.entries()) {
   assert.equal(stageAt(level), i);
   develop(level, none, false, 10);
@@ -155,3 +160,17 @@ assert.ok(!ring.visible && !halo.visible && !orbit.visible);
 assert.equal(animate(false, 0, 1, true, 10), 0);
 assert.ok(lamp.intensity > 0 && halo.visible && ring.visible && orbit.visible);
 console.log("30 levels, 200 islands, city and night/day checks passed");
+// The open lotus stays below the equator and casts no shadow on the house.
+const blades = core.children.map((axis) => axis.children[0]);
+for (const blade of blades) {
+  assert.ok(blade.visible && blade.children.every((mesh) => !mesh.castShadow));
+}
+const petal = blades[0].children[0].geometry;
+petal.computeBoundingBox();
+assert.ok(petal.boundingBox.max.x > 0.7 && petal.boundingBox.max.x < 0.85);
+assert.ok(petal.boundingBox.max.y + blades[0].position.y < 0);
+const mid = animate(true, 0.5, 2, false, 10);
+assert.ok(mid > 0 && mid < 1);
+animate(true, 1, 3, false, 10);
+petal.computeBoundingBox();
+assert.ok(petal.boundingBox.max.y + blades[0].position.y > 0.47);

@@ -2,15 +2,39 @@ import * as T from "three";
 
 // Eight curved shutters share a hinge at the south pole of the Core.
 export function dusk(scene, core, orbit, halo, lamp, ring) {
-  const shell = new T.SphereGeometry(
-    0.526,
-    8,
-    22,
-    Math.PI - 0.358,
-    0.716,
-    0.11,
-    Math.PI - 0.21,
-  ).translate(0, 0.526, 0);
+  // Curl each blade along a circular arc. At night the arc matches the Core.
+  const shell = new T.PlaneGeometry(1, 1, 12, 24);
+  const seam = new T.PlaneGeometry(1, 1, 1, 24);
+  const brass = new T.Color(0xe59032),
+    blue = new T.Color(0x26457c);
+  let previous = -1;
+  function curl(geometry, f, edge) {
+    const { position, uv } = geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const u = uv.getY(i),
+        v = uv.getX(i);
+      const side = edge ? -1 + 0.065 * v : 2 * v - 1;
+      const theta = 0.1 + u * (Math.PI - 0.21);
+      const angle = 0.04 + 0.79 * u;
+      const width = 0.244 * Math.pow(Math.sin(Math.PI * u), 0.8);
+      const r = 0.526 * Math.sin(theta);
+      const x = T.MathUtils.lerp(
+        1.09 * Math.sin(angle),
+        r * Math.cos(side * 0.358),
+        f,
+      );
+      const y = T.MathUtils.lerp(
+        1.09 * (1 - Math.cos(angle)) + 0.31 * width * side * side,
+        0.526 * (1 - Math.cos(theta)),
+        f,
+      );
+      const z = T.MathUtils.lerp(width * side, r * Math.sin(side * 0.358), f);
+      position.setXYZ(i, x, y, z);
+    }
+    position.needsUpdate = true;
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+  }
   const enamel = new T.MeshStandardMaterial({
     color: 0x26457c,
     roughness: 0.36,
@@ -18,16 +42,10 @@ export function dusk(scene, core, orbit, halo, lamp, ring) {
     side: T.DoubleSide,
   });
   const trim = new T.MeshBasicMaterial({ color: 0xc89952, side: T.DoubleSide });
-  const seam = new T.SphereGeometry(
-    0.53,
-    2,
-    22,
-    Math.PI - 0.359,
-    0.023,
-    0.11,
-    Math.PI - 0.21,
-  ).translate(0, 0.526, 0);
-  const petals = Array.from({ length: 8 }, (_, i) => {
+  trim.polygonOffset = true;
+  trim.polygonOffsetFactor = -1;
+  trim.polygonOffsetUnits = -1;
+  for (let i = 0; i < 8; i++) {
     const axis = new T.Group();
     core.add(axis);
     axis.rotation.y = (i * Math.PI) / 4;
@@ -35,8 +53,7 @@ export function dusk(scene, core, orbit, halo, lamp, ring) {
     axis.add(hinge);
     hinge.position.y = -0.526;
     hinge.add(new T.Mesh(shell, enamel), new T.Mesh(seam, trim));
-    return hinge;
-  });
+  }
   const gold = new T.Color(0xffe476),
     amber = new T.Color(0xe98939);
   const bugs = new T.BufferGeometry();
@@ -59,14 +76,18 @@ export function dusk(scene, core, orbit, halo, lamp, ring) {
       ? Number(night)
       : T.MathUtils.clamp(closed + (night ? 1 : -1) * dt * 0.92, 0, 1);
     const f = T.MathUtils.smoothstep(closed, 0, 1);
-    for (const p of petals) {
-      p.visible = f > 0;
-      p.scale.setScalar(0.52 + 0.48 * f);
-      p.rotation.z = -1.42 * (1 - f);
+    if (previous !== f) {
+      curl(shell, f, false);
+      curl(seam, f, true);
+      enamel.color.copy(brass).lerp(blue, f);
+      enamel.emissive.setRGB(0.22 * (1 - f), 0.064 * (1 - f), 0.005 * (1 - f));
+      trim.color.setHex(0xffe699).lerp(new T.Color(0xc89952), f);
+      previous = f;
     }
     lamp.intensity = night ? 0 : 0.86 * (1 - f);
     halo.visible = !night;
-    halo.material.opacity = 0.67 * (1 - f);
+    halo.material.opacity = 0.45 * (1 - f);
+    orbit.position.y = 0.23;
     orbit.visible = f < 0.6;
     if (!reduced) orbit.rotation.y += dt * (0.66 - 0.58 * f);
     core.material.color

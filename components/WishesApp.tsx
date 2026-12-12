@@ -3,7 +3,7 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
-import { Archive, Check, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
+import { Archive, Check, ChevronDown, ChevronRight, Ellipsis, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
 import type { Json, Tables } from "@/lib/database.types";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { useUserContext } from "@/components/UserProvider";
@@ -25,7 +25,7 @@ import {
 import { PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, storePrimaryWish, type PrimaryWishSummary } from "@/lib/wishJourney";
 import ProtectedImage from "@/components/ProtectedImage";
 import TaskStepSuggester from "@/components/TaskStepSuggester";
-import { ValuesFeedCard } from "@/components/ValuesGoalsActivity";
+import ValuesGoalsActivity from "@/components/ValuesGoalsActivity";
 import WishWoopSheet from "@/components/WishWoopSheet";
 import { saveTask } from "@/lib/tasksStore";
 import { todayKey } from "@/lib/taskSchedule";
@@ -122,6 +122,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
   const [recommendedWishes, setRecommendedWishes] = useState<RecommendedWish[]>([]);
   const [attachedContent, setAttachedContent] = useState<Record<string, AttachedWishContent[]>>({});
   const [activeTab, setActiveTab] = useState<WishTab>("recommended");
+  const [panel, setPanel] = useState<"menu" | "values" | null>(null);
   const [selectedWish, setSelectedWish] = useState<SelectedWish | null>(null);
   const [completingWish, setCompletingWish] = useState<Wish | null>(null);
   const [editingWish, setEditingWish] = useState<Wish | null>(null);
@@ -356,26 +357,69 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
     return { notice: payload.notice, wish: payload.wish };
   }
 
+  function renderRecommendation(wish: RecommendedWish) {
+    return (
+      <WishTile
+        key={wish.id}
+        title={text(wish.title, locale)}
+        imageUrl={wish.image_url}
+        onClick={() => setSelectedWish({ type: "recommended", wish })}
+      />
+    );
+  }
+
   return (
     <section className="wishes-screen">
+      <header className="wish-heading">
+        <h1>{t("app.nav.desires")}</h1>
+        {isRefreshing && wishes.length > 0 ? <span className="wish-tabs-spinner" role="status" aria-label={t("wishes.refreshing")} /> : null}
+        {status !== "unauthenticated" ? (
+          <button type="button" aria-label={t("wishes.tabs.label")} aria-haspopup="dialog" onClick={() => setPanel("menu")}>
+            <Ellipsis />
+          </button>
+        ) : null}
+      </header>
       {status !== "unauthenticated" ? (
-        <nav className="wish-tabs" role="tablist" aria-label={t("wishes.tabs.label")}>
-          {(["recommended", "mine", "completed"] as const).map((tab) => (
-            <button
-              aria-controls={`wish-panel-${tab}`}
-              aria-selected={activeTab === tab}
-              className={activeTab === tab ? "active" : ""}
-              id={`wish-tab-${tab}`}
-              key={tab}
-              role="tab"
-              type="button"
-              onClick={() => setActiveTab(tab)}
-            >
-              {t(`wishes.tabs.${tab}`)}
-            </button>
-          ))}
-          {isRefreshing && wishes.length > 0 ? <span className="wish-tabs-spinner" role="status" aria-label={t("wishes.refreshing")} /> : null}
-        </nav>
+        <button className="wish-current-tab" type="button" aria-haspopup="dialog" onClick={() => setPanel("menu")}>
+          {t(`wishes.tabs.${activeTab}`)}
+          <ChevronDown size={16} />
+        </button>
+      ) : null}
+      {active && panel === "menu" ? (
+        <Sheet className="wish-menu" titleId="wish-menu-title" title={t("app.nav.desires")} closeLabel={t("app.common.close")} onClose={() => setPanel(null)}>
+          <nav aria-label={t("wishes.tabs.label")}>
+            {(["recommended", "mine", "completed"] as const).map((tab) => (
+              <button key={tab} type="button" aria-current={activeTab === tab || undefined} onClick={() => {
+                setActiveTab(tab);
+                setPanel(null);
+              }}>
+                {t(`wishes.tabs.${tab}`)}
+                {activeTab === tab ? <Check size={18} /> : null}
+              </button>
+            ))}
+            <button type="button" onClick={() => setPanel("values")}>{t("wishes.dock.values")}</button>
+          </nav>
+          {status === "ready" ? (
+            <SmallWishOffer
+              coreBalance={Math.max(0, core?.balance ?? 0)}
+              wishes={myWishes}
+              onAdd={async (wish) => {
+                try {
+                  await createWish(smallWishToForm(wish, locale));
+                } catch (addError) {
+                  setErrorMessage(addError instanceof Error ? addError.message : t("wishes.error"));
+                } finally {
+                  setPanel(null);
+                }
+              }}
+            />
+          ) : null}
+        </Sheet>
+      ) : null}
+      {active && panel === "values" ? (
+        <Sheet fullscreen className="values-sheet" closeLabel={t("app.common.close")} title={t("values.sheetTitle")} titleId="values-sheet-title" onClose={() => setPanel(null)}>
+          <ValuesGoalsActivity locale={locale} t={t} />
+        </Sheet>
       ) : null}
       {errorMessage && status === "ready" ? <p className="finance-error neutral">{errorMessage}</p> : null}
       {status === "loading" && wishes.length === 0 ? <WishState title={t("app.common.loading")} description={t("wishes.loading.description")} /> : null}
@@ -386,31 +430,19 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
       {status !== "unauthenticated" && (status === "ready" || wishes.length > 0 || recommendedWishes.length > 0) ? (
         <>
           {activeTab === "recommended" ? (
-            <WishSection id="wish-panel-recommended" labelledBy="wish-tab-recommended" emptyText={t("wishes.emptyRecommendations")} itemsCount={recommendedWishes.length}>
-              {recommendedWishes.map((wish) => (
-                <WishTile
-                  key={wish.id}
-                  title={text(wish.title, locale)}
-                  imageUrl={wish.image_url}
-                  onClick={() => setSelectedWish({ type: "recommended", wish })}
-                />
-              ))}
+            <WishSection id="wish-panel-recommended" label={t("wishes.tabs.recommended")} emptyText={t("wishes.emptyRecommendations")} itemsCount={recommendedWishes.length}>
+              {recommendedWishes.slice(0, 3).map(renderRecommendation)}
+              <button className="wish-discover" type="button" onClick={() => setPanel("values")}>
+                <Sparkles size={20} />
+                {t("wishes.dock.values")}
+                <ChevronRight size={18} />
+              </button>
+              {recommendedWishes.slice(3).map(renderRecommendation)}
             </WishSection>
           ) : null}
 
-          {activeTab === "recommended" ? (
-            // Always at hand at the bottom of Recommended: both collapsed into one line each.
-            <div className="wish-dock">
-              <ValuesFeedCard compact locale={locale} t={t} title={t("wishes.dock.values")} />
-              <SmallWishOffer
-                coreBalance={Math.max(0, core?.balance ?? 0)}
-                wishes={myWishes}
-                onAdd={(wish) => createWish(smallWishToForm(wish, locale)).catch((addError) => setErrorMessage(addError instanceof Error ? addError.message : t("wishes.error")))}
-              />
-            </div>
-          ) : null}
           {activeTab === "mine" ? (
-            <WishSection id="wish-panel-mine" labelledBy="wish-tab-mine" emptyText={t("wishes.emptyMine")} itemsCount={ownWishes.length}>
+            <WishSection id="wish-panel-mine" label={t("wishes.tabs.mine")} emptyText={t("wishes.emptyMine")} itemsCount={ownWishes.length}>
               <button className="wish-tile wish-add-tile" type="button" onClick={openWishCreation}>
                 <Plus size={28} />
                 <span>{t("wishes.add")}</span>
@@ -448,7 +480,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
           {activeTab === "mine" ? <HelpProfileCard /> : null}
 
           {activeTab === "completed" ? (
-            <WishSection id="wish-panel-completed" labelledBy="wish-tab-completed" emptyText={t("wishes.emptyCompleted")} itemsCount={completedWishes.length}>
+            <WishSection id="wish-panel-completed" label={t("wishes.tabs.completed")} emptyText={t("wishes.emptyCompleted")} itemsCount={completedWishes.length}>
               {completedWishes.map((wish) => (
                 <WishTile key={wish.id} title={wish.title} imageUrl={wish.image_url} badge={t("wishes.status.completed")} onClick={() => setSelectedWish({ type: "wish", wish })} />
               ))}
@@ -721,16 +753,16 @@ function WishSection({
   emptyText,
   id,
   itemsCount,
-  labelledBy
+  label
 }: {
   children: ReactNode;
   emptyText: string;
   id: string;
   itemsCount: number;
-  labelledBy: string;
+  label: string;
 }) {
   return (
-    <section aria-labelledby={labelledBy} className="wish-section" id={id} role="tabpanel">
+    <section aria-label={label} className="wish-section" id={id}>
       {itemsCount === 0 ? <div className="wish-empty">{emptyText}</div> : null}
       <div className="wish-grid">{children}</div>
     </section>
@@ -739,11 +771,12 @@ function WishSection({
 
 function WishTile({ badge, imageUrl, onClick, primary = false, title }: { badge?: string; imageUrl: string | null; onClick: () => void; primary?: boolean; title: string }) {
   return (
-    <button className="wish-tile" type="button" onClick={onClick}>
-      {imageUrl ? <SafeImage fallback={<div className="wish-tile-placeholder">OA</div>} loading="lazy" src={imageUrl} /> : <div className="wish-tile-placeholder">OA</div>}
-      {badge ? <em>{badge}</em> : null}
-      {primary ? <em className="wish-primary-badge">{title ? "★" : ""}</em> : null}
-      <span>{title}</span>
+    <button className="wish-photo" type="button" onClick={onClick}>
+      <span className="wish-photo-frame">
+        {imageUrl ? <SafeImage fallback={<span className="wish-tile-placeholder">OA</span>} loading="lazy" src={imageUrl} /> : <span className="wish-tile-placeholder">OA</span>}
+        {badge || primary ? <em>{primary ? "★ " : ""}{badge}</em> : null}
+      </span>
+      <span className="wish-caption">{title}</span>
     </button>
   );
 }

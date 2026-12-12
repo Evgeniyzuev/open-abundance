@@ -41,6 +41,7 @@ export function miniature(kind, seed, distant = false) {
     wood = 0x875035,
     teal = 0x277567,
     dark = 0x29495b;
+  const snow = kind === "peaks" || kind === "stars";
   const beach = kind === "beach";
   cyl(0, -0.55, 0, 0x80625b, 1, 0.95, 0.45);
   cyl(0, -1.03, 0, 0x57495d, 0.5, 0.5, 0.12);
@@ -58,9 +59,18 @@ export function miniature(kind, seed, distant = false) {
       0.31,
     );
   }
-  cyl(0, -0.075, 0, beach ? 0xffd989 : 0x91bd47, 1.04, 0.17, 1, 24);
+  cyl(
+    0,
+    -0.075,
+    0,
+    snow ? 0xd4eafa : beach ? 0xffd989 : 0x91bd47,
+    1.04,
+    0.17,
+    1,
+    24,
+  );
   // A mottled meadow and shadows under larger props, baked into the static mesh.
-  for (let i = 0; i < 70 && !beach && !distant; i++) {
+  for (let i = 0; i < 70 && !snow && !beach && !distant; i++) {
     const a = tau * rnd(),
       r = 0.93 * Math.sqrt(rnd());
     cyl(
@@ -84,7 +94,11 @@ export function miniature(kind, seed, distant = false) {
       x,
       -0.06,
       z,
-      beach ? 0xffdf9d : [0x91bf46, 0x70a535, 0xb9d950][i % 3],
+      snow
+        ? 0xf3fbff
+        : beach
+          ? 0xffdf9d
+          : [0x91bf46, 0x70a535, 0xb9d950][i % 3],
       0.15,
       0.095,
       0.15,
@@ -253,7 +267,7 @@ export function miniature(kind, seed, distant = false) {
         kind === "garden",
       );
   }
-  for (let i = 0; i < 42 && !beach && !distant; i++) {
+  for (let i = 0; i < 42 && !snow && !beach && !distant; i++) {
     let a = rnd() * tau,
       r = 0.68 + rnd() * 0.28;
     rock(

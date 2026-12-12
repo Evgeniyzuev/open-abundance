@@ -235,8 +235,16 @@
   flex: 1;
   min-width: 0;
 }
-.archipelago .range input[data-done] {
-  accent-color: #248665;
+.archipelago .event {
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  padding: 5px 0;
+  font-weight: 600;
+  color: #276194;
+}
+.archipelago.dark .event {
+  color: #b4d7ff;
 }
 .archipelago .next {
   margin-top: 5px;

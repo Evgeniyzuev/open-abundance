@@ -65,7 +65,7 @@ export function wildlife(scene) {
   const blades = new T.BufferGeometry();
   blades.setAttribute("position", new T.Float32BufferAttribute(grass, 3));
   blades.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  mesh(
+  const meadow = mesh(
     habitat,
     blades,
     new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
@@ -82,7 +82,39 @@ export function wildlife(scene) {
   const slime = new T.Group(),
     frog = new T.Group();
   habitat.add(slime, frog);
-  mesh(slime, slimeGeometry(), color(0x8381ff));
+  const skin = color(0x8381ff);
+  mesh(slime, slimeGeometry(), skin);
+  const traits = [0, 1, 2].map(() => new T.Group());
+  slime.add(...traits);
+  for (const s of [-1, 1]) {
+    ball(traits[0], green, s * 0.083, 0.423, 0, 0.068, 0.17, 0.052).rotation.z =
+      -s * 0.82;
+    ball(
+      traits[1],
+      color(0x68f5e1),
+      s * 0.304,
+      0.15,
+      0,
+      0.17,
+      0.058,
+      0.11,
+    ).rotation.z = s * 0.48;
+    ball(traits[2], white, s * 0.147, 0.42, 0, 0.082, 0.24, 0.084).rotation.z =
+      -s * 0.19;
+    ball(
+      traits[2],
+      color(0xfaa1bc),
+      s * 0.154,
+      0.466,
+      0.059,
+      0.044,
+      0.143,
+      0.037,
+    ).rotation.z = -s * 0.19;
+  }
+  ball(traits[1], white, 0, 0.402, 0, 0.066);
+  ball(traits[1], white, 0.062, 0.536, 0, 0.044);
+
   slime.scale.setScalar(0.45);
   slime.position.set(-0.37, 0.05, 0.49);
   frog.position.set(-0.54, 0.06, 0.69);
@@ -142,13 +174,15 @@ export function wildlife(scene) {
     texture,
     interact(ray) {
       if (!habitat.visible) return false;
-      const hit = ray.intersectObjects(rayTargets, true)[0];
+      const hit = ray
+        .intersectObjects(rayTargets, true)
+        .find(({ object }) => object.parent.visible);
       if (!hit) return false;
       if (hit.object.parent === chest) {
         opened = true;
         return "chest";
       } else hop = clock;
-      return true;
+      return hit.object.parent === frog ? true : "friend";
     },
     update(item, t, near, found, level) {
       habitat.visible = near;
@@ -156,9 +190,15 @@ export function wildlife(scene) {
       if (previous !== item) {
         opened = found;
         previous = item;
+        hop = -10;
+        meadow.visible = item.species === 0;
+        skin.color.setHex([0x8381ff, 0x22bddd, 0xc0e2ff][item.species]);
+        traits.forEach((g, i) => (g.visible = i === item.species));
       }
       habitat.position.copy(item.group.position);
-      habitat.scale.setScalar(item.level ? item.size : 3.6);
+      habitat.scale
+        .copy(item.group.scale)
+        .multiplyScalar(item.level ? item.size : 3.6);
       if (!item.level) {
         habitat.position.y += 0.16;
         habitat.position.z += 0.6 + level * 0.22;
@@ -168,7 +208,9 @@ export function wildlife(scene) {
       crystal.visible = opened;
       crystal.rotation.y = t;
       crystal.position.y = 0.95 + 0.08 * Math.sin(3 * t);
+      slime.rotation.y = 0.27 * Math.sin(t * 1.7);
       slime.position.y =
+        (item.species === 1 ? 0.088 + 0.066 * Math.sin(t * 3) : 0) +
         0.05 +
         0.018 * Math.sin(t * 3) +
         0.24 * Math.max(0, 1 - (t - hop) * 1.8);

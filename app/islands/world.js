@@ -2,7 +2,7 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { miniature } from "./land";
 
-import { settlement, growthFactor } from "./settlement";
+import { settlement, growthFactor, stages, stageAt } from "./settlement";
 import { sea, slots, HOME_SIZE, band, worldRadius } from "./sea";
 import { wildlife } from "./wildlife";
 
@@ -57,7 +57,7 @@ export function mountIslands(root) {
   root.innerHTML = `<div class="markers"></div>
  <header><b class="glass">Острова</b><button class="glass" data-night aria-label="Ночной режим" aria-pressed="false">☾</button><button class="glass" data-home aria-label="Вернуться к Ядру"><span class="sun"></span><span id="rank"></span></button></header>
  <aside><button class="glass" data-reset aria-label="Вся карта" title="Вся карта">⛶</button><div class="zoom glass"><button aria-label="Приблизить" data-in>+</button><button aria-label="Отдалить" data-out>−</button></div></aside>
- <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Уровень</b><input type="range" min="1" max="20" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><div class="range"><b>Достижения</b><input type="range" min="0" max="30" value="4" data-done aria-label="Достижения"><b id="completed"></b></div><button class="next"></button></section>`;
+ <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Уровень</b><input type="range" min="1" max="20" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><div class="event"></div><button class="next"></button></section>`;
   const $ = (s) => root.querySelector(s),
     canvas = renderer.domElement;
   root.prepend(canvas);
@@ -259,7 +259,25 @@ export function mountIslands(root) {
     pin.className = "pin";
     pin.innerHTML = "<span><i>✦</i></span>";
     $(".markers").append(pin);
+    const snow = kind === "peaks" || kind === "stars",
+      coast = kind === "beach";
+    const species = snow ? 2 : coast ? 1 : 0;
+    if (i) {
+      const narrow = 0.71 + (0.27 * ((i * 17) % 11)) / 10;
+      group.scale.set(i % 2 ? narrow : 1, 1, i % 2 ? 1 : narrow);
+    }
     const entry = {
+      species,
+      reward: kind === "cafe" || kind === "studio" ? 2 : coast || snow ? 1 : 0,
+      friend: ["Листик", "Капля", "Снежок"][species],
+      biome: snow
+        ? "Высокогорье"
+        : coast
+          ? "Тропики"
+          : kind === "japan"
+            ? "Сакура"
+            : "Лес",
+
       level,
       name,
       desc,
@@ -279,8 +297,7 @@ export function mountIslands(root) {
     return entry;
   });
   const develop = settlement(scene, islands);
-  let done = 4,
-    night = false;
+  let night = false;
   $("[data-night]").onclick = () => {
     night = !night;
     root.classList.toggle("dark", night);
@@ -291,10 +308,6 @@ export function mountIslands(root) {
     light.color.set(night ? 0xcad3ff : 0xffe6bc);
     light.intensity = night ? 0.58 : 2.1;
     lamp.intensity = night ? 2.3 : 0.86;
-  };
-  $("[data-done]").oninput = (e) => {
-    done = +e.target.value;
-    refresh();
   };
   const finds = new Set();
   let level = 1,
@@ -364,7 +377,7 @@ export function mountIslands(root) {
   function refresh() {
     const count = islands.filter((x) => x.level > 0 && x.level <= level).length;
     $("#rank").textContent = "Радиус " + level;
-    $("#completed").textContent = done + " / 30";
+
     $("#num").textContent = level + " / 20";
     $("input").value = level;
     const locked = selected && selected.level > level;
@@ -376,21 +389,25 @@ export function mountIslands(root) {
       : level < 3
         ? "Домашний остров · " + level + " из 3"
         : "Открыто · " + count + " из " + (islands.length - 1);
-    const progress =
-      level < 4
-        ? "Шалаш"
-        : level < 9
-          ? "Коттедж"
-          : level < 15
-            ? "Два этажа"
-            : "Особняк · 3 этажа";
+    const progress = stages[stageAt(level)][1];
+    const event = $(".event");
+    event.hidden = !!locked;
+    const place = selected ?? islands[0];
+    const gift = ["Сад", "Скамейка с фонарём", "Лавка"][place.reward];
+    event.textContent = selected
+      ? [
+          place.biome,
+          place.friend + (place.met ? " ✓" : ""),
+          finds.has(place) ? gift + " ✓" : "Найди сундук",
+        ].join(" · ")
+      : "Нажми «Радиус», чтобы рассмотреть дом";
     const hint = selected
       ? locked
         ? "Свет Ядра достигнет острова на уровне " + selected.level + "."
         : selected.desc
       : level < 3
         ? "Расширяй свет, чтобы открыть берег и увидеть соседние острова."
-        : "Коснись острова. Уровень расширяет свет, достижения обустраивают берега.";
+        : "Выбери остров, открой сундук и коснись местного жителя.";
     $(".info").innerHTML =
       `<small>Демо · ${progress} · Сундуки ${finds.size}</small><h2>` +
       title +
@@ -475,14 +492,35 @@ export function mountIslands(root) {
     );
     const interaction = life.interact(ray);
     if (interaction) {
+      const island = selected ?? islands[0];
+      if (island.level > level) return;
+      if (interaction === "friend") {
+        island.met = true;
+        refresh();
+        $(".info p").textContent =
+          island.friend +
+          " теперь твой друг! " +
+          (island.level === 3
+            ? finds.has(island)
+              ? "Берег соединился с домом."
+              : "Открой сундук, чтобы соединить берега."
+            : "");
+      }
       if (interaction === "chest") {
-        const island = selected ?? islands[0];
         if (!finds.has(island)) {
           finds.add(island);
           island.pin.querySelector("i").textContent = "✓";
           refresh();
           $(".info p").textContent =
-            "Найден кристалл! На карте остров отмечен галочкой.";
+            "Найден кристалл! " +
+            [
+              "Здесь вырос сад.",
+              "У берега появилась скамейка с фонарём.",
+              "Здесь открылась лавка.",
+            ][island.reward] +
+            (island.level === 3 && !island.met
+              ? " Коснись жителя, чтобы соединить берега."
+              : "");
         }
       }
       return;
@@ -550,9 +588,8 @@ export function mountIslands(root) {
       finds.has(focus),
       level,
     );
-    const growth = radius / worldRadius(1);
-    const top = develop(growth, done, night ? 1 : 0, dist);
-    const orb = 0.72 * growthFactor(growth);
+    const top = develop(level, finds, night ? 1 : 0, dist);
+    const orb = 0.72 * growthFactor(level);
     core.scale.setScalar(orb);
     core.position.y = top + 0.28 + 0.54 * orb + 0.065 * Math.sin(t * 2);
     orbit.rotation.y = t * 0.66;

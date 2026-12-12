@@ -34,6 +34,82 @@ function lamp(box, column, x, y, z, s) {
 export const growthFactor = (level) => 1 + 0.2 * (level - 1);
 export const floorsAt = (level) => (level < 9 ? 1 : level < 15 ? 2 : 3);
 const metre = 0.36;
+export const stages = [
+  [1, "Шалаш"],
+  [2, "Палатка"],
+  [3, "Бытовка"],
+  [4, "Избушка"],
+  [5, "Хижина"],
+  [6, "Коттедж"],
+  [7, "Веранда"],
+  [8, "Мастерская"],
+  [9, "Второй этаж"],
+  [11, "Зимний сад"],
+  [13, "Башенка"],
+  [15, "Особняк"],
+  [18, "Бельведер"],
+  [20, "Усадьба"],
+];
+export const stageAt = (level) => stages.findLastIndex(([n]) => level >= n);
+function shelter(stage, box, column) {
+  if (stage === 2) {
+    column(0x158982, 0, 0.33, 0, 0.85, 0.66, 1);
+    column(0xff9b36, 0, 1.08, 0, 0.06, 0.86, 0.96);
+    box(slate, 0, 0.36, 0.91, 0.53, 0.73, 0.11);
+    for (const s of [-1, 1])
+      box(cream, s * 0.32, 0.36, 0.97, 0.15, 0.78, 0.08, s * 0.22);
+    column(wood, 0, 1.56, 0, 0.027, 0.39);
+    box(0xe83e52, 0.16, 1.7, 0, 0.32, 0.16, 0.03);
+  } else if (stage === 3) {
+    box(0x408393, 0, 0.49, 0, 2.25, 0.98, 1.22);
+    for (let i = -10; i <= 10; i++)
+      box(0x73acb0, i * 0.104, 0.49, 0, 0.033, 0.95, 1.25);
+    box(cream, 0, 1, 0, 2.37, 0.11, 1.36);
+    box(slate, 0, 0.06, 0, 2.34, 0.12, 1.35);
+    box(0xe69339, -0.61, 0.46, 0.64, 0.48, 0.86, 0.06);
+    for (const x of [0.13, 0.65]) {
+      box(slate, x, 0.57, 0.65, 0.48, 0.46, 0.08);
+      box(0xffdc86, x, 0.57, 0.7, 0.39, 0.39, 0.03);
+    }
+    box(wood, -0.6, 0.06, 0.84, 0.73, 0.12, 0.43);
+    box(slate, 0.66, 1.16, -0.25, 0.55, 0.24, 0.31);
+  } else if (stage === 4) {
+    for (let j = 0; j < 8; j++)
+      box(j % 2 ? wood : 0xb57443, 0, 0.068 + j * 0.13, 0, 1.88, 0.124, 1.45);
+    for (const s of [-1, 1]) {
+      box(0xb23824, s * 0.51, 1.38, 0, 1.34, 0.13, 1.85, -s * 0.64);
+      box(cream, s * 0.61, 0.58, 0.75, 0.4, 0.46, 0.08);
+      box(gold, s * 0.61, 0.58, 0.8, 0.32, 0.37, 0.04);
+    }
+    for (let j = 0; j < 6; j++)
+      box(wood, 0, 1.07 + j * 0.11, 0, 1.8 - j * 0.27, 0.12, 1.44);
+    box(0x5b3931, 0, 0.39, 0.76, 0.44, 0.78, 0.08);
+    box(slate, 0.58, 1.54, -0.38, 0.22, 0.85, 0.25);
+  } else {
+    column(0xd88648, 0, 0.47, 0, 0.92, 0.94);
+    for (let j = 0; j < 6; j++)
+      column(
+        j % 2 ? 0xe7a336 : 0xf8c457,
+        0,
+        1 + j * 0.14,
+        0,
+        1.06 - j * 0.18,
+        0.18,
+        1.31 - j * 0.18,
+      );
+    for (let i = 0; i < 10; i++)
+      column(
+        wood,
+        0.96 * Math.sin(0.628 * i),
+        0.49,
+        0.96 * Math.cos(0.628 * i),
+        0.04,
+        0.98,
+      );
+    box(0x674331, 0, 0.39, 0.94, 0.46, 0.78, 0.08);
+    for (const s of [-1, 1]) box(gold, s * 0.55, 0.57, 0.75, 0.23, 0.32, 0.12);
+  }
+}
 function residence(stage) {
   return model((box, column) => {
     const roof = stage >= 9 ? 0x285673 : 0xb6482e;
@@ -47,14 +123,15 @@ function residence(stage) {
       box(0x794029, 0, 0.24, -0.36, 1.21, 0.48, 0.06);
       return;
     }
+    if (stage <= 5) return shelter(stage, box, column);
     const floors = floorsAt(stage);
     const h = 0.98;
     function block(x, z, w, d, n) {
       for (let f = 0; f < n; f++) {
         const y = f * h;
-        box(stage === 4 ? 0xf0af6e : cream, x, y + h / 2, z, w, h, d);
+        box(stage === 6 ? 0xf0af6e : cream, x, y + h / 2, z, w, h, d);
         box(
-          stage === 15 ? gold : wood,
+          stage >= 15 ? gold : wood,
           x,
           y + 0.055,
           z,
@@ -109,6 +186,39 @@ function residence(stage) {
       box(gold, x, y + 0.61, z, w * 0.28, 0.08, d * 0.28);
     }
     block(0, 0, 2, 1.5, floors);
+    if (stage === 7 || stage === 8) {
+      box(wood, 0, 0.08, 1.09, 2.35, 0.15, 0.85);
+      box(0x418579, 0, 0.96, 1.07, 2.4, 0.11, 0.84);
+      for (const s of [-1, 1]) column(cream, s * 0.99, 0.5, 1.4, 0.052, 0.96);
+    }
+    if (stage === 8) block(-1.39, -0.19, 1, 1.52, 1);
+    if (stage >= 11) {
+      box(0x70c9cc, 1.42, 0.51, 0.85, 0.92, 0.94, 0.88);
+      for (let j = 0; j < 5; j++)
+        box(cream, 0.96 + j * 0.23, 0.52, 0.86, 0.035, 1, 0.94);
+      box(0x267d80, 1.42, 1.04, 0.85, 1.06, 0.1, 1);
+    }
+    if (stage >= 13) {
+      const h = floors + 0.44;
+      column(cream, -1.44, h / 2, 0.45, 0.48, h);
+      column(gold, -1.44, h, 0.45, 0.52, 0.12);
+      column(roof, -1.44, h + 0.44, 0.45, 0.03, 0.87, 0.61);
+      for (let j = 0; j < floors; j++)
+        box(slate, -1.44, j + 0.63, 0.93, 0.19, 0.41, 0.035);
+    }
+    if (stage >= 18) {
+      for (const s of [-1, 1])
+        column(cream, 1.43 + s * 0.32, 2.74, -0.1, 0.05, 1.25);
+      column(roof, 1.43, 3.54, -0.1, 0.1, 0.59, 0.65);
+      column(gold, 1.43, 3.87, -0.1, 0.07, 0.17);
+    }
+    if (stage === 20) {
+      for (const s of [-1, 1]) {
+        box(cream, s * 1.29, 0.12, 1.52, 1.01, 0.22, 0.66);
+        for (let j = 0; j < 3; j++)
+          column(0x238657, s * (0.94 + j * 0.32), 0.43, 1.64, 0.06, 0.54, 0.19);
+      }
+    }
     if (stage >= 9) {
       for (const s of [-1, 1]) {
         block(1.38 * s, -0.12, 0.97, 1.26, floors - 1);
@@ -143,9 +253,7 @@ export function settlement(scene, islands) {
   };
 
   const home = islands[0].group;
-  const houses = [1, 4, 9, 15].map((stage) =>
-    add(home, residence(stage), 0, 0.15),
-  );
+  const houses = stages.map(([stage]) => add(home, residence(stage), 0, 0.15));
   const tower = add(
     home,
     model((box, column) => {
@@ -174,9 +282,17 @@ export function settlement(scene, islands) {
       column(gold, 0, 0.1, 0, 0.47, 0.07);
     }),
   );
-  const lamps = model((box, column) => {
-    lamp(box, column, -0.35, 0.04, 0.74, 0.72);
-    lamp(box, column, 0.32, 0.04, 0.78, 0.72);
+  const garden = model((box, column) => {
+    for (const s of [-1, 1]) {
+      column(wood, 0.11 * s, 0.14, 0, 0.026, 0.28);
+      column(0x368666, 0.11 * s, 0.32, 0, 0.02, 0.36, 0.15);
+      column(0x89ca50, 0.11 * s, 0.45, 0, 0.01, 0.28, 0.12);
+    }
+  });
+  const camp = model((box, column) => {
+    lamp(box, column, 0.13, 0, 0, 0.94);
+    box(wood, -0.06, 0.1, 0, 0.27, 0.055, 0.11);
+    for (const x of [-0.16, 0.04]) box(slate, x, 0.05, 0, 0.035, 0.1, 0.08);
   });
   const outpost = model((box, column) => {
     box(wood, 0, 0.04, 0, 0.44, 0.08, 0.32);
@@ -193,18 +309,21 @@ export function settlement(scene, islands) {
       );
   });
   const settlements = islands.map((island, i) => {
-    const lights = add(island.group, lamps, 0, 0, 0, warm);
-    lights.scale.setScalar(i ? island.size : 4.8);
-    if (!i) lights.position.y = 0.15;
-    const kiosk = add(
+    const reward = add(
       island.group,
-      outpost,
-      -0.65 * island.size,
-      0.035 * island.size,
-      0.35 * island.size,
+      [garden, camp, outpost][island.reward ?? 0],
+      0,
+      0,
+      0,
+      warm,
     );
-    kiosk.scale.setScalar(island.size * 0.75);
-    return { island, i, lights, kiosk };
+    reward.scale.setScalar(i ? island.size * 0.76 : 3);
+    reward.position.set(
+      i ? -0.77 * island.size : -3.7,
+      i ? 0.035 * island.size : 0.17,
+      i ? 0.12 * island.size : 2,
+    );
+    return { island, reward, i };
   });
   const links = islands.slice(1, 7).map((island, index) => {
     const axis = new T.Group();
@@ -214,7 +333,7 @@ export function settlement(scene, islands) {
       island.group.position.z,
     );
     const start = islands[0].size * 0.98,
-      end = island.r - island.size * 0.86;
+      end = island.r - island.size * 0.68;
     const y = (f) => T.MathUtils.lerp(0.68, island.elevation + 0.055, f);
     const path = add(
       axis,
@@ -256,8 +375,8 @@ export function settlement(scene, islands) {
     );
     return { path, bank, index };
   });
-  return (level, done, night, dist) => {
-    const stage = level < 3.99 ? 0 : level < 8.99 ? 1 : level < 14.99 ? 2 : 3;
+  return (level, finds, night, dist) => {
+    const stage = stageAt(level);
     const factor = growthFactor(level);
     const width = 1 + 0.046 * (level - 1);
     tower.scale.set(width, 0.69 + metre * (level - 1), width);
@@ -266,27 +385,22 @@ export function settlement(scene, islands) {
     houses.forEach((house, index) => {
       house.visible = index === stage;
       house.scale.set(0.78 * factor, 0.96 + 0.03 * (level - 1), 0.78 * factor);
-      house.position.set(
-        stage === 0 ? -1.85 : 0,
-        0.15,
-        stage === 0 ? -0.75 : 0,
-      );
+      house.position.set(stage < 5 ? -2.05 : 0, 0.15, stage < 5 ? -0.75 : 0);
     });
     warm.emissive.setRGB(0.43 * night, 0.24 * night, 0.03 * night);
     for (const { path, bank, index } of links) {
-      path.visible = level >= 2.95 && done >= 2 + index * 3;
-      const f = T.MathUtils.clamp((done - 10 - index * 3) / 5, 0, 1);
+      path.visible = level >= 3 && finds.has(islands[index + 1]);
+      const f = islands[index + 1].met ? 1 : 0;
       bank.visible = path.visible && f > 0;
       bank.scale.set(f, 0.35 + 0.65 * f, 1);
     }
-    for (const { island, i, lights, kiosk } of settlements) {
-      const close =
+    for (const { island, reward, i } of settlements) {
+      reward.visible = !!(
         island.group.visible &&
         island.body.visible &&
-        island.size / dist > 0.019;
-      if (!i) lights.position.z = Math.max(0, 1.15 * factor - 3.2);
-      lights.visible = close && done >= 1 + (i % 6);
-      kiosk.visible = close && i > 0 && done >= 7 + (i % 13);
+        finds.has(island)
+      );
+      if (!i) reward.position.z = 2 + factor;
     }
     return home.position.y + crown.position.y + 0.135 * width;
   };

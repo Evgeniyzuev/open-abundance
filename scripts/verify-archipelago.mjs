@@ -3,6 +3,8 @@ import {
   settlement,
   growthFactor,
   floorsAt,
+  stages,
+  stageAt,
 } from "../app/islands/settlement.js";
 import assert from "node:assert/strict";
 import {
@@ -63,18 +65,30 @@ function visibleMeshes() {
   });
   return count;
 }
-const height = develop(1, 0, false, 10);
+const none = new Set(),
+  earned = new Set([islands[1]]);
+const height = develop(1, none, false, 10);
 const initial = visibleMeshes();
-assert.equal(develop(1, 30, true, 10), height);
-develop(3, 30, true, 10);
-assert.ok(visibleMeshes() > initial);
-assert.ok(develop(20, 0, false, 10) > height);
+assert.equal(develop(1, none, true, 10), height);
+develop(3, earned, true, 10);
+assert.equal(visibleMeshes(), initial + 2);
+islands[1].met = true;
+develop(3, earned, false, 10);
+assert.equal(visibleMeshes(), initial + 3);
+assert.ok(islands[1].group.children.at(-1).visible);
+assert.ok(!islands[2].group.children.at(-1).visible);
+for (const [i, [level]] of stages.entries()) {
+  assert.equal(stageAt(level), i);
+  develop(level, none, false, 10);
+  assert.ok(islands[0].group.children[i].visible);
+}
+assert.ok(develop(20, none, false, 10) > height);
 assert.equal(visibleMeshes(), initial);
 for (let level = 1; level <= 20; level++) {
   assert.ok(Math.abs(growthFactor(level) - (1 + 0.2 * (level - 1))) < 1e-8);
   assert.equal(floorsAt(level), level < 9 ? 1 : level < 15 ? 2 : 3);
-  const top = develop(level, 0, false, 10);
-  assert.equal(top, develop(level, 30, true, 10));
+  const top = develop(level, none, false, 10);
+  assert.equal(top, develop(level, earned, true, 10));
   assert.ok(
     Math.abs(top - height - (level - 1) * (0.36 + 0.135 * 0.046)) < 1e-8,
   );

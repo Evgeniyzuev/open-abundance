@@ -259,6 +259,12 @@ export function currentDreamRound(state: DreamState, now: Date) {
   return { round: DREAM_ROUNDS[DREAM_ROUNDS.length - 1].round, status: "done" as const, challengeId: null };
 }
 
+export function dreamEntryMode(target: ReturnType<typeof currentDreamRound>): "quest" | "claim" | "free" {
+  if (!target.challengeId) return "free";
+  if (target.status === "open") return "quest";
+  return target.status === "claim" ? "claim" : "free";
+}
+
 /** Wish sphere from a saved category (same map as the feed). */
 export function sphereOfCategory(category: string | null): DreamSphere {
   const key = (category ?? "").toLowerCase();
@@ -280,11 +286,11 @@ function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
 
-export function normalizeDreamAi(value: unknown): { say: string; cards: DreamAiCard[] } | null {
+export function normalizeDreamAi(value: unknown, limit: 8 | 10 = 8): { say: string; cards: DreamAiCard[] } | null {
   if (!value || typeof value !== "object") return null;
   const input = value as { say?: unknown; cards?: unknown };
   const cards: DreamAiCard[] = [];
-  for (const raw of Array.isArray(input.cards) ? input.cards.slice(0, 8) : []) {
+  for (const raw of Array.isArray(input.cards) ? input.cards.slice(0, limit) : []) {
     if (!raw || typeof raw !== "object") continue;
     const item = raw as Record<string, unknown>;
     const title = clean(item.title, 60);
@@ -336,6 +342,41 @@ export function dreamRoundDeck(round: number, state: DreamState, locale: string,
   return unique.slice(0, 18);
 }
 
+/** Free browsing never writes quest history. Rotate skipped cards only after fresh ones. */
+export function freeDreamDeck(state: DreamState, locale: string, ai: DreamAiCard[], recent: string[], random = Math.random): DreamCard[] {
+  const titleKey = (text: string) => text.trim().toLowerCase();
+  const owned = new Set(state.wishes.map((wish) => titleKey(wish.title)));
+  const interests = new Set(state.wishes.map((wish) => sphereOfCategory(wish.category)));
+  const seen = new Set([...state.seen, ...recent]);
+  const cards = [
+    ...DREAM_CARDS_ALL().filter((seed) => !owned.has(titleKey(seed.title.ru)) && !owned.has(titleKey(seed.title.en))).map((seed) => fromSeed(seed, locale)),
+    ...ai.slice(0, 10).map((card, index) => aiDreamCard(card, index, 0, locale))
+  ].filter((card) => {
+    const key = titleKey(card.title);
+    if (owned.has(key)) return false;
+    owned.add(key);
+    return true;
+  });
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  const specific = new Set(SPECIFIC_CARDS.map((card) => card.key));
+  const result: DreamCard[] = [];
+  for (const repeat of [false, true]) {
+    const pool = cards.filter((card) => seen.has(card.id) === repeat);
+    const matches = (card: DreamCard) => interests.has(card.sphere as DreamSphere);
+    // Per 20: 10 familiar, 5 concrete variants, 3 new directions and 2 wildcards.
+    for (let slot = 0; pool.length; slot++) {
+      const index = slot % 2 === 0 ? pool.findIndex(matches)
+        : slot % 4 === 1 ? pool.findIndex((card) => matches(card) && (specific.has(card.id) || card.id.startsWith("ai0-")))
+        : slot % 20 < 12 ? pool.findIndex((card) => !matches(card)) : 0;
+      result.push(...pool.splice(Math.max(0, index), 1));
+    }
+  }
+  return result;
+}
+
 /** Map position of a wish: sector by sphere, distance by level (0 in the centre ring, 20+ at the edge). */
 export function wishMapPoint(sphere: DreamSphere, level: number, index: number, size: number): { x: number; y: number } {
   const sector = DREAM_SPHERES.indexOf(sphere);
@@ -347,6 +388,12 @@ export function wishMapPoint(sphere: DreamSphere, level: number, index: number, 
 
 const UI: Record<"ru" | "en", Record<string, string>> = {
   ru: {
+    available: "Доступен новый раунд",
+    free: "Свободная лента",
+    freeHint: "Сохраняй то, что нравится. Здесь нет заданий и наград.",
+    more: "Листать дальше",
+    saved: "Сохранено в «Мои желания»",
+    saveFailed: "Не удалось сохранить желание. Попробуй ещё раз.",
     roundLabel: "Раунд {n} из 5",
     open: "Открыть ленту",
     tomorrow: "Следующий раунд откроется завтра",
@@ -377,6 +424,12 @@ const UI: Record<"ru" | "en", Record<string, string>> = {
     cardOf: "{i} из {n}"
   },
   en: {
+    available: "New round available",
+    free: "Free discovery",
+    freeHint: "Save what you like. No quests or rewards here.",
+    more: "Keep exploring",
+    saved: "Saved to My wishes",
+    saveFailed: "Could not save this wish. Try again.",
     roundLabel: "Round {n} of 5",
     open: "Open the feed",
     tomorrow: "The next round opens tomorrow",

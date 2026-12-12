@@ -890,7 +890,7 @@
 .dream-board-round { color: #ffd27a; font-weight: 700; }
 .dream-board .dream-finale-title { font-size: 1.375rem; }
 .dream-board .dream-finale-say { font-size: .9375rem; }
-.dream-board-actions { position: sticky; bottom: 0; width: min(100%, 460px); padding: 12px 0 2px; background: linear-gradient(transparent, #0f0b14 30%); }
+.dream-board-actions { display: grid; gap: 8px; position: sticky; bottom: 0; width: min(100%, 460px); padding: 12px 0 2px; background: linear-gradient(transparent, #0f0b14 30%); }
 .dream-board-actions .dream-start { width: 100%; padding: 10px 14px; font-size: 1rem; }
 .dream-final-actions { display: grid; gap: 10px; justify-items: center; }
 .dream-ghost { min-height: 46px; padding: 0 20px; border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 800; }

@@ -124,3 +124,39 @@ for (const card of allNew) {
 }
 assert.ok(dreamRoundDeck(3, { ...exhausted, wishes: state.wishes }, "ru").some(card => card.id === "fund"));
 console.log("current round and fresh ideas ok");
+
+const { dreamEntryMode, freeDreamDeck } = rounds;
+assert.equal(dreamEntryMode(currentDreamRound(start, now)), "quest");
+assert.equal(dreamEntryMode(currentDreamRound(pending, now)), "claim");
+assert.equal(dreamEntryMode(currentDreamRound(tomorrow, now)), "free");
+assert.equal(dreamEntryMode(currentDreamRound(emptyDreamState(), now)), "free");
+assert.equal(dreamEntryMode(currentDreamRound({ ...start, completed: { 1: true, 2: true, 3: true, 4: true, 5: true } }, now)), "free");
+const generated = Array.from({ length: 14 }, (_, i) => ({ title: "Idea " + i, sphere: "money", price: 0 }));
+const personal = normalizeDreamAi({ cards: generated }, 10);
+assert.equal(personal.cards.length, 10);
+assert.equal(normalizeDreamAi({ cards: generated }).cards.length, 8);
+const free = freeDreamDeck(state, "ru", [...personal.cards, personal.cards[0]], ["book"], () => 0.3);
+assert.equal(free[0].sphere, "money");
+assert.equal(free.filter(card => card.id.startsWith("ai0-")).length, 10);
+assert.equal(new Set(free.map(card => card.title)).size, free.length);
+assert.ok(!free.some(card => card.id === "income"));
+assert.ok(!freeDreamDeck(state, "en", [], []).some(card => card.id === "income"));
+assert.ok(free.slice(-3).every(card => ["slim", "trip", "book"].includes(card.id)));
+assert.deepEqual(state.seen, ["slim", "trip"]);
+
+const { dailyDreamIdeas } = await import("../lib/freeDreams.ts");
+const cache = new Map();
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: key => cache.get(key), setItem: (key, value) => cache.set(key, value) } });
+let calls = 0;
+const generate = async () => { calls++; return personal; };
+await Promise.all([dailyDreamIdeas("one", "ru", generate, now), dailyDreamIdeas("one", "ru", generate, now)]);
+assert.equal((await dailyDreamIdeas("one", "ru", generate, now)).length, 10);
+assert.equal((await dailyDreamIdeas("one", "en", generate, now)).length, 0);
+assert.equal(calls, 1);
+await dailyDreamIdeas("two", "ru", generate, now);
+await dailyDreamIdeas("one", "ru", generate, new Date(now.getTime() + 86400000));
+assert.equal(calls, 3);
+assert.deepEqual(await dailyDreamIdeas("offline", "ru", async () => { throw Error("offline"); }, now), []);
+assert.deepEqual(await dailyDreamIdeas("offline", "ru", generate, now), []);
+assert.equal(calls, 3);
+console.log("free discovery routing, deck and daily cache ok");

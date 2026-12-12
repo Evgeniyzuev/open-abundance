@@ -396,12 +396,11 @@
 .wish-heading { display: flex; align-items: center; gap: 12px; margin: -16px 0 12px; min-height: 44px; }
 .wish-heading h1 { margin: 0; font-size: 1.375rem; letter-spacing: -.03em; }
 .wish-heading button { display: grid; place-items: center; margin-inline-start: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--text); }
-.wish-menu nav button, .wish-discover { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px; text-align: start; font-size: 1rem; font-weight: 600; color: var(--text); background: transparent; }
+.wish-menu nav button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px; text-align: start; font-size: 1rem; font-weight: 600; color: var(--text); background: transparent; }
 .wish-menu nav button[aria-current] { justify-content: space-between; color: var(--blue); }
-.wish-discover { grid-column: 1 / -1; padding: 16px; border-radius: 16px; background: var(--accent-soft); }
-.wish-discover svg { flex: none; color: var(--blue); }
-.wish-discover svg:last-child { margin-inline-start: auto; }
-[dir="rtl"] .wish-discover svg:last-child { transform: rotate(180deg); }
+.wish-heading .wish-round-dot { position: relative; }
+.wish-round-dot::after { content: ""; position: absolute; top: 5px; inset-inline-end: 5px; width: 8px; height: 8px; border-radius: 50%; background: #e53842; box-shadow: 0 0 0 2px var(--surface); }
+.wish-menu nav .wish-round-ready { background: linear-gradient(105deg, rgb(255 139 53 / 20%), rgb(255 192 76 / 8%)); border-radius: 14px; gap: 8px; }
 .wishes-screen .wish-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; }
 .wish-photo { display: grid; align-content: start; gap: 8px; padding: 0; background: transparent; color: var(--text); text-align: start; }
 .wish-photo-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: var(--wish-ratio, 4 / 5); border-radius: 16px; background: var(--accent-soft); }

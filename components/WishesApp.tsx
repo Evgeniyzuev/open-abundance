@@ -3,7 +3,7 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
-import { Archive, Check, ChevronRight, Ellipsis, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
+import { Archive, Check, Ellipsis, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
 import type { Json, Tables } from "@/lib/database.types";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { useUserContext } from "@/components/UserProvider";
@@ -27,7 +27,7 @@ import ProtectedImage from "@/components/ProtectedImage";
 import TaskStepSuggester from "@/components/TaskStepSuggester";
 import { createPortal } from "react-dom";
 import DreamFeed from "@/components/DreamFeed";
-import { currentDreamRound, type DreamState } from "@/lib/dreamRounds";
+import { currentDreamRound, dreamEntryMode, roundUi, type DreamState } from "@/lib/dreamRounds";
 import { useHistoryLayer } from "@/lib/historyLayer";
 import WishWoopSheet from "@/components/WishWoopSheet";
 import { saveTask } from "@/lib/tasksStore";
@@ -127,6 +127,38 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
   const [activeTab, setActiveTab] = useState<WishTab>("recommended");
   const [panel, setPanel] = useState<"menu" | "round" | null>(null);
   const [roundRefresh, setRoundRefresh] = useState(0);
+  const [availableFor, setAvailableFor] = useState<string>();
+  const roundAvailable = Boolean(user && availableFor === user.id);
+  useEffect(() => {
+    const accountId = user?.id;
+    if (!active || !accountId) return;
+    let cancelled = false;
+    let midnight: number;
+    let sequence = 0;
+    async function refresh() {
+      const current = ++sequence;
+      try {
+        const state = await readDreamState();
+        if (cancelled || sequence !== current) return;
+        const target = currentDreamRound(state, new Date());
+        setAvailableFor(dreamEntryMode(target) === "quest" ? accountId : undefined);
+        window.clearTimeout(midnight);
+        if (target.status === "tomorrow") {
+          const next = new Date();
+          next.setHours(24, 0, 0, 0);
+          midnight = window.setTimeout(refresh, next.getTime() - Date.now() + 100);
+        }
+      } catch { /* Selecting discovery checks the server again. */ }
+    }
+    void refresh();
+    window.addEventListener("oa:life-choices-answered", refresh);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(midnight);
+      window.removeEventListener("oa:life-choices-answered", refresh);
+    };
+  }, [active, user?.id]);
+
   const scrollPositions = useRef<Partial<Record<WishTab, number>>>({});
   const tabTitle = (tab: WishTab) => tab === "small" ? t("wishes.dock.small") : t(`wishes.tabs.${tab}`);
 
@@ -387,7 +419,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
         <h1>{activeTab === "recommended" ? t("app.nav.desires") : tabTitle(activeTab)}</h1>
         {isRefreshing && wishes.length > 0 ? <span className="wish-tabs-spinner" role="status" aria-label={t("wishes.refreshing")} /> : null}
         {status !== "unauthenticated" ? (
-          <button type="button" aria-label={t("wishes.tabs.label")} aria-haspopup="dialog" onClick={() => setPanel("menu")}>
+          <button type="button" className={roundAvailable ? "wish-round-dot" : undefined} aria-label={roundAvailable ? `${t("wishes.tabs.label")}, ${roundUi("available", locale)}` : t("wishes.tabs.label")} aria-haspopup="dialog" onClick={() => setPanel("menu")}>
             <Ellipsis />
           </button>
         ) : null}
@@ -401,12 +433,15 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
                 {activeTab === tab ? <Check size={18} /> : null}
               </button>
             ))}
-            <button type="button" onClick={() => setPanel("round")}>{t("wishes.dock.values")}</button>
+            <button type="button" className={roundAvailable ? "wish-round-ready" : undefined} onClick={() => setPanel("round")}>
+              {roundAvailable ? <><span aria-hidden="true">🔥</span><span className="sr-only">{roundUi("available", locale)} </span></> : null}
+              {t("wishes.dock.values")}
+            </button>
           </nav>
         </Sheet>
       ) : null}
       {active && panel === "round" && user ? createPortal(
-        <CurrentDreamRound key={user.id} locale={locale} onClose={() => {
+        <CurrentDreamRound key={user.id} userId={user.id} locale={locale} onClose={() => {
           setPanel(null);
           setRoundRefresh((value) => value + 1);
         }} />,
@@ -429,13 +464,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
           ) : null}
           {activeTab === "recommended" ? (
             <WishSection id="wish-panel-recommended" label={t("wishes.tabs.recommended")} emptyText={t("wishes.emptyRecommendations")} itemsCount={recommendedWishes.length}>
-              {recommendedWishes.slice(0, 3).map(renderRecommendation)}
-              <button className="wish-discover" type="button" onClick={() => setPanel("round")}>
-                <Sparkles size={20} />
-                {t("wishes.dock.values")}
-                <ChevronRight size={18} />
-              </button>
-              {recommendedWishes.slice(3).map(renderRecommendation)}
+              {recommendedWishes.map(renderRecommendation)}
             </WishSection>
           ) : null}
 
@@ -710,11 +739,18 @@ function firstWishToForm(category: FirstWishCategory, option: FirstWishOption, l
   };
 }
 
+async function readDreamState(): Promise<DreamState> {
+  const response = await fetchWithSupabaseAuth("/api/dreams/state", { cache: "no-store" }, { authRequired: true });
+  if (!response.ok) throw new Error("dream_state_failed");
+  return response.json();
+}
+
 /** Resolve on each opening, including after midnight or progress on another device. */
-function CurrentDreamRound({ locale, onClose }: { locale: AppLocale; onClose: () => void }) {
+function CurrentDreamRound({ userId, locale, onClose }: { userId: string; locale: AppLocale; onClose: () => void }) {
   const { t } = useUserContext();
   const [entry, setEntry] = useState<{ state: DreamState; target: ReturnType<typeof currentDreamRound> } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [exploring, setExploring] = useState(false);
   const close = useHistoryLayer(true, onClose);
 
   useEffect(() => {
@@ -723,11 +759,8 @@ function CurrentDreamRound({ locale, onClose }: { locale: AppLocale; onClose: ()
     document.body.style.overflow = "hidden";
     void (async () => {
       try {
-        const response = await fetchWithSupabaseAuth("/api/dreams/state", { cache: "no-store" }, { authRequired: true });
-        if (!response.ok) throw new Error();
-        const state = await response.json() as DreamState;
+        const state = await readDreamState();
         const target = currentDreamRound(state, new Date());
-        if (!target.challengeId && target.status !== "done") throw new Error();
         if (!cancelled) setEntry({ state, target });
       } catch {
         if (!cancelled) setFailed(true);
@@ -743,14 +776,18 @@ function CurrentDreamRound({ locale, onClose }: { locale: AppLocale; onClose: ()
     </div>
   );
   const { target, state } = entry;
+  const free = exploring || dreamEntryMode(target) === "free";
   return (
     <DreamFeed
       locale={locale}
-      round={target.round}
-      initialState={state}
-      challengeId={target.challengeId}
-      mapOnly={target.status !== "open"}
-      mapStatus={target.status}
+      key={free ? "free" : "quest"}
+      onExplore={free ? undefined : () => setExploring(true)}
+      round={free ? 0 : target.round}
+      freeUserId={free ? userId : undefined}
+      initialState={exploring ? undefined : state}
+      challengeId={free ? null : target.challengeId}
+      mapOnly={!free && target.status === "claim"}
+      mapStatus={free ? undefined : target.status}
       onAnswered={() => window.dispatchEvent(new CustomEvent("oa:life-choices-answered"))}
       onDone={close}
       onClose={close}

@@ -325,17 +325,8 @@ export function settlement(scene, islands) {
     );
     return { island, reward, i };
   });
-  const links = islands.slice(1, 7).map((island, index) => {
-    const axis = new T.Group();
-    scene.add(axis);
-    axis.rotation.y = Math.atan2(
-      island.group.position.x,
-      island.group.position.z,
-    );
-    const start = islands[0].size * 0.98,
-      end = island.r - island.size * 0.68;
-    const y = (f) => T.MathUtils.lerp(0.68, island.elevation + 0.055, f);
-    const path = add(
+  function bridge(axis, start, end, y, scale) {
+    return add(
       axis,
       model((box, column) => {
         const n = 12;
@@ -347,18 +338,89 @@ export function settlement(scene, islands) {
             0,
             y(f),
             z,
-            0.54,
-            0.07,
+            0.54 * scale,
+            0.07 * scale,
             ((end - start) / n) * 0.95,
           );
           if (j % 4 === 0)
             for (const side of [-1, 1]) {
-              column(wood, 0.24 * side, y(f) + 0.08, z, 0.032, 0.29);
-              column(gold, 0.24 * side, y(f) + 0.24, z, 0.038, 0.045);
+              column(
+                wood,
+                0.24 * side * scale,
+                y(f) + 0.08 * scale,
+                z,
+                0.032 * scale,
+                0.29 * scale,
+              );
+              column(
+                gold,
+                0.24 * side * scale,
+                y(f) + 0.24 * scale,
+                z,
+                0.038 * scale,
+                0.045 * scale,
+              );
             }
         }
       }),
     );
+  }
+  // One short crossing per pair. Measure the shoreline along the bridge axis.
+  const crossings = [];
+  const connected = new Set();
+  for (const a of islands.slice(1)) {
+    if (connected.has(a) || a.level % 2 === 0) continue;
+    let best;
+    for (const b of islands.slice(1)) {
+      if (b.level !== a.level + 1 || connected.has(b)) continue;
+      const delta = b.group.position.clone().sub(a.group.position);
+      const distance = Math.hypot(delta.x, delta.z);
+      const edge = ({ size, group }) =>
+        (size * distance) /
+        Math.hypot(delta.x / group.scale.x, delta.z / group.scale.z);
+      const start = edge(a),
+        end = distance - edge(b),
+        gap = end - start;
+      const scale = Math.min(a.size, b.size);
+      if (
+        gap < 0.46 * scale ||
+        gap > 1.75 * scale ||
+        Math.abs(delta.y) > gap * 0.45
+      )
+        continue;
+      if (!best || gap < best.gap) best = { b, start, end, gap, scale, delta };
+    }
+    if (!best) continue;
+    const { b, start, end, scale, delta } = best;
+    const axis = new T.Group();
+    axis.position.set(a.group.position.x, 0, a.group.position.z);
+    axis.rotation.y = Math.atan2(delta.x, delta.z);
+    scene.add(axis);
+    const y = (f) =>
+      T.MathUtils.lerp(a.elevation, b.elevation, f) +
+      scale * (0.045 + 0.09 * Math.sin(f * Math.PI));
+    const path = bridge(
+      axis,
+      start - 0.12 * scale,
+      end + 0.12 * scale,
+      y,
+      scale * 0.45,
+    );
+    crossings.push({ a, b, path });
+    connected.add(a);
+    connected.add(b);
+  }
+  const links = islands.slice(1, 7).map((island, index) => {
+    const axis = new T.Group();
+    scene.add(axis);
+    axis.rotation.y = Math.atan2(
+      island.group.position.x,
+      island.group.position.z,
+    );
+    const start = islands[0].size * 0.98,
+      end = island.r - island.size * 0.68;
+    const y = (f) => T.MathUtils.lerp(0.68, island.elevation + 0.055, f);
+    const path = bridge(axis, start, end, y, 1);
     const bank = add(
       axis,
       model((box, column) => {
@@ -388,6 +450,14 @@ export function settlement(scene, islands) {
       house.position.set(stage < 5 ? -2.05 : 0, 0.15, stage < 5 ? -0.75 : 0);
     });
     warm.emissive.setRGB(0.43 * night, 0.24 * night, 0.03 * night);
+    for (const { a, b, path } of crossings) {
+      path.visible =
+        level >= b.level &&
+        a.group.visible &&
+        b.group.visible &&
+        a.body.visible &&
+        b.body.visible;
+    }
     for (const { path, bank, index } of links) {
       path.visible = level >= 3 && finds.has(islands[index + 1]);
       const f = islands[index + 1].met ? 1 : 0;

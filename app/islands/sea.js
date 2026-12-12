@@ -25,7 +25,17 @@ export function band(level, slot) {
     UNIT *
     Math.sqrt((2 * level - 1) / (4 * count)) *
     (1 + 0.075 * Math.cos(slot * 2.7 + level));
-  return { angle, r, size };
+  const elongated = (level + slot) % 3 === 0;
+  const long = elongated ? 1.54 : 1.26;
+  const short = elongated ? 0.93 : 1.12;
+  const alongX = (level + slot) % 2 === 0;
+  return {
+    angle,
+    r,
+    size: size * 1.14,
+    sx: (alongX ? long : short) / 1.14,
+    sz: (alongX ? short : long) / 1.14,
+  };
 }
 
 export function sea(scene) {

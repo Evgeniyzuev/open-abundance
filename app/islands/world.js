@@ -163,9 +163,13 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
       coordinates.push({ level, slot });
   const islands = places.map(([kind, name, desc], i) => {
     const { level, slot } = coordinates[i];
-    const { angle, r, size } = i
-      ? band(level, slot)
-      : { angle: 0, r: 0, size: HOME_SIZE };
+    const {
+      angle,
+      r,
+      size,
+      sx = 1,
+      sz = 1,
+    } = i ? band(level, slot) : { angle: 0, r: 0, size: HOME_SIZE };
     const high = kind === "peaks" || kind === "stars" || kind === "japan";
     const elevation = i
       ? size * (high ? 0.72 : kind === "beach" ? 0.115 : 0.255)
@@ -267,10 +271,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     const snow = kind === "peaks" || kind === "stars",
       coast = kind === "beach";
     const species = snow ? 2 : coast ? 1 : 0;
-    if (i) {
-      const narrow = 0.71 + (0.27 * ((i * 17) % 11)) / 10;
-      group.scale.set(i % 2 ? narrow : 1, 1, i % 2 ? 1 : narrow);
-    }
+    group.scale.set(sx, 1, sz);
     const entry = {
       species,
       reward: kind === "cafe" || kind === "studio" ? 2 : coast || snow ? 1 : 0,
@@ -386,7 +387,10 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     controls.minDistance = item.size * 2.12;
     move(
       item.group.position,
-      fit * item.size * (item.level > level ? 2.45 : 1.45),
+      fit *
+        item.size *
+        Math.max(item.group.scale.x, item.group.scale.z) *
+        (item.level > level ? 2.45 : 1.45),
     );
     refresh();
   }

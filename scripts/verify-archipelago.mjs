@@ -15,7 +15,8 @@ import {
   worldRadius,
 } from "../app/islands/sea.js";
 
-const disks = [{ x: 0, z: 0, size: HOME_SIZE }];
+const disks = [{ x: 0, z: 0, size: HOME_SIZE, sx: 1, sz: 1 }];
+let contacts = 0;
 for (let level = 1; level <= 20; level++) {
   const radius = worldRadius(level);
   assert.equal(reach(level), level);
@@ -26,23 +27,34 @@ for (let level = 1; level <= 20; level++) {
   }
   let area = 0;
   for (let slot = 0; slot < slots(level); slot++) {
-    const { angle, r, size } = band(level, slot);
+    const { angle, r, size, sx, sz } = band(level, slot);
     const x = r * Math.sin(angle),
       z = r * Math.cos(angle);
     assert.ok(r > worldRadius(level - 1) && r < radius);
     for (const other of disks) {
-      assert.ok(Math.hypot(x - other.x, z - other.z) > size + other.size);
+      const dx = x - other.x,
+        dz = z - other.z;
+      const ratio =
+        1 /
+        (size / Math.hypot(dx / sx, dz / sz) +
+          other.size / Math.hypot(dx / other.sx, dz / other.sz));
+      if (ratio < 1) contacts++;
+      assert.ok(ratio > 0.87);
     }
-    disks.push({ x, z, size });
-    area += size ** 2;
+    disks.push({ x, z, size, sx, sz, level });
+    area += size ** 2 * sx * sz;
   }
   const share = area / (radius ** 2 - worldRadius(level - 1) ** 2);
-  assert.ok(share > 0.2 && share < 0.3);
+  assert.ok(share > 0.28 && share < 0.4);
 }
 assert.equal(disks.length, 121);
-console.log(
-  "Archipelago: 20 tiers, 120 islands, no overlaps, radius equals level",
+assert.equal(HOME_SIZE, 12.1);
+assert.equal(
+  disks.filter(({ sx, sz }) => Math.max(sx / sz, sz / sx) > 1.5).length,
+  40,
 );
+assert.ok(contacts > 0);
+console.log({ contacts });
 
 const scene = new T.Scene();
 const islands = disks.slice(0, 7).map(({ x, z, size }) => {
@@ -93,3 +105,30 @@ for (let level = 1; level <= 20; level++) {
     Math.abs(top - height - (level - 1) * (0.36 + 0.135 * 0.046)) < 1e-8,
   );
 }
+const mapScene = new T.Scene();
+const map = disks.map(({ x, z, size, sx, sz, level = 0 }) => {
+  const group = new T.Group();
+  group.position.set(x, 0.25 * size, z);
+  group.scale.set(sx, 1, sz);
+  return {
+    group,
+    size,
+    level,
+    r: Math.hypot(x, z),
+    elevation: group.position.y,
+    body: { visible: true },
+  };
+});
+const update = settlement(mapScene, map);
+function bridgeCount(level) {
+  update(level, none, false, 10);
+  let count = 0;
+  mapScene.traverseVisible((obj) => {
+    if (obj.isMesh) count++;
+  });
+  return count;
+}
+assert.equal(bridgeCount(3), 0);
+assert.ok(bridgeCount(4) > 0);
+assert.ok(bridgeCount(20) > bridgeCount(4));
+assert.equal(bridgeCount(1), 0);

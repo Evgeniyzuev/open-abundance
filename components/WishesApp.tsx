@@ -78,6 +78,7 @@ type WishMutationResponse = {
 
 type WishesAppProps = {
   active: boolean;
+  topNavCollapsed: boolean;
   focusNonce?: number;
   focusWishId?: string | null;
   onOpenPrimaryWish?: () => void;
@@ -119,7 +120,7 @@ type SavedWishResult = {
   wish: Wish;
 };
 
-export default function WishesApp({ active, focusNonce = 0, focusWishId = null, onOpenPrimaryWish, refreshNonce }: WishesAppProps) {
+export default function WishesApp({ active, topNavCollapsed, focusNonce = 0, focusWishId = null, onOpenPrimaryWish, refreshNonce }: WishesAppProps) {
   const { core, loading: userLoading, locale, profile, t, user } = useUserContext();
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [recommendedWishes, setRecommendedWishes] = useState<RecommendedWish[]>([]);
@@ -159,6 +160,34 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
     };
   }, [active, user?.id]);
 
+  const [status, setStatus] = useState<"loading" | "ready" | "offline" | "unauthenticated" | "error">("loading");
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuOpen = active && !topNavCollapsed && status !== "unauthenticated" && panel === "menu";
+  useEffect(() => {
+    if (panel !== "menu") return;
+    if (!menuOpen) {
+      setPanel(null);
+      return;
+    }
+    const dismissOutside = (event: Event) => {
+      if (!menuRef.current?.contains(event.target as Node)) setPanel(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setPanel(null);
+      menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    };
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [menuOpen, panel]);
+
   const scrollPositions = useRef<Partial<Record<WishTab, number>>>({});
   const tabTitle = (tab: WishTab) => tab === "small" ? t("wishes.dock.small") : t(`wishes.tabs.${tab}`);
 
@@ -175,7 +204,6 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
   const [createInitial, setCreateInitial] = useState<FormState>(emptyForm);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [recommendedDraft, setRecommendedDraft] = useState<RecommendedWish | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "offline" | "unauthenticated" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [primaryWish, setPrimaryWish] = useState<PrimaryWishSummary | null>(null);
@@ -415,31 +443,34 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
 
   return (
     <section className="wishes-screen">
+      {status !== "unauthenticated" ? (
+        <div className="wish-menu" ref={menuRef}>
+          <button type="button" className={roundAvailable ? "wish-round-dot" : undefined}
+            aria-label={roundAvailable ? `${t("wishes.tabs.label")}, ${roundUi("available", locale)}` : t("wishes.tabs.label")}
+            aria-expanded={menuOpen} aria-controls={menuOpen ? "wish-sections" : undefined}
+            onClick={() => setPanel(menuOpen ? null : "menu")}>
+            <Ellipsis />
+          </button>
+          {menuOpen ? (
+              <nav id="wish-sections" onWheel={(event) => event.stopPropagation()} onTouchMove={(event) => event.stopPropagation()} aria-label={t("wishes.tabs.label")}>
+                {(["recommended", "mine", "completed", "small"] as const).map((tab) => (
+                  <button key={tab} type="button" aria-current={activeTab === tab || undefined} onClick={() => selectTab(tab)}>
+                    {tabTitle(tab)}
+                    {activeTab === tab ? <Check size={18} /> : null}
+                  </button>
+                ))}
+                <button type="button" className={roundAvailable ? "wish-round-ready" : undefined} onClick={() => setPanel("round")}>
+                  {roundAvailable ? <><span aria-hidden="true">🔥</span><span className="sr-only">{roundUi("available", locale)} </span></> : null}
+                  {t("wishes.dock.values")}
+                </button>
+              </nav>
+          ) : null}
+        </div>
+      ) : null}
       <header className="wish-heading">
         <h1>{activeTab === "recommended" ? t("app.nav.desires") : tabTitle(activeTab)}</h1>
         {isRefreshing && wishes.length > 0 ? <span className="wish-tabs-spinner" role="status" aria-label={t("wishes.refreshing")} /> : null}
-        {status !== "unauthenticated" ? (
-          <button type="button" className={roundAvailable ? "wish-round-dot" : undefined} aria-label={roundAvailable ? `${t("wishes.tabs.label")}, ${roundUi("available", locale)}` : t("wishes.tabs.label")} aria-haspopup="dialog" onClick={() => setPanel("menu")}>
-            <Ellipsis />
-          </button>
-        ) : null}
       </header>
-      {active && panel === "menu" ? (
-        <Sheet className="wish-menu" titleId="wish-menu-title" title={t("app.nav.desires")} closeLabel={t("app.common.close")} onClose={() => setPanel(null)}>
-          <nav aria-label={t("wishes.tabs.label")}>
-            {(["recommended", "mine", "completed", "small"] as const).map((tab) => (
-              <button key={tab} type="button" aria-current={activeTab === tab || undefined} onClick={() => selectTab(tab)}>
-                {tabTitle(tab)}
-                {activeTab === tab ? <Check size={18} /> : null}
-              </button>
-            ))}
-            <button type="button" className={roundAvailable ? "wish-round-ready" : undefined} onClick={() => setPanel("round")}>
-              {roundAvailable ? <><span aria-hidden="true">🔥</span><span className="sr-only">{roundUi("available", locale)} </span></> : null}
-              {t("wishes.dock.values")}
-            </button>
-          </nav>
-        </Sheet>
-      ) : null}
       {active && panel === "round" && user ? createPortal(
         <CurrentDreamRound key={user.id} userId={user.id} locale={locale} onClose={() => {
           setPanel(null);

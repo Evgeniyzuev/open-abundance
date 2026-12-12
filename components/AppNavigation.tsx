@@ -918,6 +918,7 @@ export default function AppNavigation() {
         <KeepAliveView active={showWishes} visited={visitedServerViews.wishes}>
           <WishesApp
             active={showWishes}
+            topNavCollapsed={topNavCollapsed}
             focusNonce={wishFocusRequest?.nonce ?? 0}
             focusWishId={wishFocusRequest?.id ?? null}
             refreshNonce={refreshNonce}

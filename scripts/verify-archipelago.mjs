@@ -102,10 +102,26 @@ for (const [i, [level]] of stages.entries()) {
 }
 assert.ok(develop(20, none, false, 10) > height);
 assert.equal(visibleMeshes(), initial);
+const tower = scene.getObjectByName("Core tower");
+const platform = scene.getObjectByName("Core platform");
+const vertices = tower.geometry.getAttribute("position");
+function shaftRadius(y) {
+  let radius = 0;
+  for (let i = 0; i < vertices.count; i++) {
+    if (vertices.getY(i) === y)
+      radius = Math.max(radius, Math.hypot(vertices.getX(i), vertices.getZ(i)));
+  }
+  return radius;
+}
+const base = shaftRadius(0);
+const neck = shaftRadius(1);
+assert.ok(neck > 0 && base > 1.7 * neck);
 for (let level = 1; level <= 30; level++) {
   assert.ok(Math.abs(growthFactor(level) - (1 + 0.2 * (level - 1))) < 1e-8);
   assert.equal(floorsAt(level), level < 9 ? 1 : level < 15 ? 2 : 3);
   const top = develop(level, none, false, 10);
+  assert.ok(neck * tower.scale.x > 0.5 * 0.47 * 0.72 * growthFactor(level));
+  assert.equal(platform.position.y, tower.position.y + tower.scale.y);
   assert.equal(top, develop(level, earned, true, 10));
   assert.ok(
     Math.abs(top - height - (level - 1) * (0.36 + 0.135 * 0.046)) < 1e-8,

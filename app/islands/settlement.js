@@ -405,31 +405,24 @@ export function settlement(scene, islands) {
   const tower = add(
     home,
     model((box, column) => {
-      column(0x258988, 0, 0.5, 0, 0.155, 1, 0.33);
-      for (let j = 0; j < 6; j++) {
-        const a = (j * Math.PI) / 3;
-        column(
-          gold,
-          0.17 * Math.cos(a),
-          0.5,
-          0.17 * Math.sin(a),
-          0.023,
-          1,
-          0.05,
-        );
-      }
+      column(0x288583, 0, 0.5, 0, 0.54, 1, 1);
+      column(slate, 0, 0.035, 0, 1.01, 0.07, 1.08);
+      column(gold, 0, 0.075, 0, 0.99, 0.018);
+      column(gold, 0, 0.956, 0, 0.58, 0.014);
     }),
     0,
     0.15,
     0,
   );
+  tower.name = "Core tower";
   const crown = add(
     home,
     model((box, column) => {
-      column(slate, 0, 0, 0, 0.46, 0.17, 0.22);
-      column(gold, 0, 0.1, 0, 0.47, 0.07);
+      column(slate, 0, -0.035, 0, 0.84, 0.22, 0.62);
+      column(gold, 0, 0.1, 0, 0.86, 0.07);
     }),
   );
+  crown.name = "Core platform";
   const garden = model((box, column) => {
     for (const s of [-1, 1]) {
       column(wood, 0.11 * s, 0.14, 0, 0.026, 0.28);
@@ -604,9 +597,10 @@ export function settlement(scene, islands) {
     const houseLevel = Math.min(level, 20);
     const stage = stageAt(level);
     const factor = growthFactor(houseLevel);
-    const width = 1 + 0.046 * (level - 1);
+    const width = 0.46 + 0.068 * (level - 1);
+    const thickness = 1 + 0.046 * (level - 1);
     tower.scale.set(width, 0.69 + metre * (level - 1), width);
-    crown.scale.setScalar(width);
+    crown.scale.set(width, thickness, width);
     crown.position.y = tower.position.y + tower.scale.y;
     houses.forEach((house, index) => {
       house.visible = index === stage;
@@ -640,6 +634,6 @@ export function settlement(scene, islands) {
       );
       if (!i) reward.position.z = 2 + factor;
     }
-    return home.position.y + crown.position.y + 0.135 * width;
+    return home.position.y + crown.position.y + 0.135 * thickness;
   };
 }

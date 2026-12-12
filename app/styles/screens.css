@@ -400,9 +400,9 @@
   transition: opacity 180ms ease, transform 180ms ease;
 }
 :root.top-nav-collapsed .wish-menu { visibility: hidden; opacity: 0; transform: translateY(-12px); pointer-events: none; }
-.wish-menu > button { position: relative; box-shadow: var(--shadow-soft); }
-.wish-menu > button[aria-expanded=true] { color: var(--blue); }
-.wish-menu nav {
+:is(.wish-menu, .feed-menu) > button { position: relative; box-shadow: var(--shadow-soft); }
+:is(.wish-menu, .feed-menu) > button[aria-expanded=true] { color: var(--blue); }
+:is(.wish-menu nav, .feed-menu-panel) {
   position: absolute; inset-inline-end: 0; top: 50px; width: min(292px, 100vw - 32px);
   max-height: calc(100dvh - var(--anchor-top) - 150px - var(--safe-bottom));
   overflow-y: auto; overscroll-behavior: contain; padding: 6px;
@@ -410,19 +410,19 @@
   box-shadow: 0 12px 36px rgb(16 35 65 / 20%); transform-origin: calc(100% - 22px) 0;
   animation: wish-unfold 180ms ease-out;
 }
-.wish-menu:dir(rtl) nav { transform-origin: 22px 0; }
+:is(.wish-menu:dir(rtl) nav, .feed-menu:dir(rtl) .feed-menu-panel) { transform-origin: 22px 0; }
 @keyframes wish-unfold { from { opacity: 0; transform: translateY(-22px) scale(.65, .25); } }
 @media (prefers-reduced-motion: reduce) {
   .wish-menu { transition: none; }
-  .wish-menu nav { animation: none; }
+  :is(.wish-menu nav, .feed-menu-panel) { animation: none; }
 }
-.wish-menu nav button:is(:hover, :focus-visible, [aria-current]) { background: var(--accent-soft); border-radius: 14px; }
+:is(.wish-menu nav, .feed-menu-panel) button:is(:hover, :focus-visible, [aria-current], [aria-pressed=true]) { background: var(--accent-soft); border-radius: 14px; }
 .wishes-screen:has(> .wish-menu) .wish-heading { padding-inline-end: 52px; }
 .wish-heading { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; min-height: 44px; }
 .wish-heading h1 { margin: 0; font-size: 1.375rem; letter-spacing: -.03em; }
-.wish-menu > button { display: grid; place-items: center; margin-inline-start: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--text); }
-.wish-menu nav button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px; text-align: start; font-size: 1rem; font-weight: 600; color: var(--text); background: transparent; }
-.wish-menu nav button[aria-current] { justify-content: space-between; color: var(--blue); }
+:is(.wish-menu, .feed-menu) > button { display: grid; place-items: center; margin-inline-start: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--text); }
+:is(.wish-menu nav, .feed-menu-panel) button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px; text-align: start; font-size: 1rem; font-weight: 600; color: var(--text); background: transparent; }
+:is(.wish-menu nav, .feed-menu-panel) button[aria-current] { justify-content: space-between; color: var(--blue); }
 
 .wish-round-dot::after { content: ""; position: absolute; top: 5px; inset-inline-end: 5px; width: 8px; height: 8px; border-radius: 50%; background: #e53842; box-shadow: 0 0 0 2px var(--surface); }
 .wish-menu nav .wish-round-ready { background: linear-gradient(105deg, rgb(255 139 53 / 20%), rgb(255 192 76 / 8%)); border-radius: 14px; gap: 8px; }
@@ -1404,28 +1404,23 @@
 .ui-chip-row-more { animation: none; }
 .feed-filter-row button { flex: 0 0 auto; white-space: nowrap; }
 .feed-new-banner { position: sticky; top: 8px; z-index: 5; justify-self: center; min-height: var(--control-sm, 32px); padding: 0 16px; border-radius: var(--radius-pill, 999px); background: var(--accent-fill); color: var(--fixed-white); font-size: 0.8125rem; font-weight: 800; box-shadow: var(--shadow-soft); cursor: pointer; }
-.feed-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; min-width: 0; }
-.feed-layout-toggle { width: var(--control-md, 40px); height: var(--control-md, 40px); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius-pill, 999px); background: var(--surface); color: var(--muted); cursor: pointer; }
-.feed-layout-toggle:focus-visible, .feed-story-ring:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.feed-story-rings-wrap { display: grid; gap: 4px; min-width: 0; }
-/* Feed controls: one row of round chips that scrolls sideways (no "More" second row), sitting closer to the top bar so
-   the first posts come up a little higher. */
 .feed-layout { margin-top: -6px; }
-.feed-toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.feed-toolbar .feed-filter-row { flex-wrap: nowrap; scrollbar-width: none; padding: 4px 2px; }
-.feed-toolbar .feed-filter-row::-webkit-scrollbar { display: none; }
-.feed-toolbar .feed-filter-row button { min-height: 34px; border-radius: 999px; padding: 0 14px; font-size: 0.875rem; }
-.feed-toolbar .feed-layout-toggle { width: 34px; height: 34px; }
-/* Over the posts: the grid starts right under the top bar and the filter chips float over it, translucent
-   (only when the posts follow the chips directly; story rings and hints keep the normal layout). */
-.feed-layout:has(> .feed-toolbar + .feed-post-gallery) { margin-top: calc(-1 * var(--content-gap, 36px)); }
-.feed-layout:has(> .feed-toolbar + .feed-post-gallery) > .feed-toolbar { position: sticky; top: calc(var(--top-nav-height) + var(--safe-top) + 8px); z-index: 6; margin: 8px 6px -58px; }
-/* While the top bar is folded, the sticky filters and wish tabs leave nothing behind; they return with the bar. */
-.feed-layout > .feed-toolbar { transition: opacity 160ms ease, transform 160ms ease; }
-:root.top-nav-collapsed .feed-layout > .feed-toolbar { opacity: 0; transform: translateY(-12px); pointer-events: none; }
-.feed-layout:has(> .feed-toolbar + .feed-post-gallery) > .feed-toolbar :is(.feed-filter-row button, .feed-layout-toggle) { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 2px 10px rgba(0,0,0,0.14); }
-.feed-layout:has(> .feed-toolbar + .feed-post-gallery) > .feed-toolbar :is(.feed-filter-row button:not(.active), .feed-layout-toggle) { border-color: color-mix(in srgb, var(--surface) 70%, transparent); background: color-mix(in srgb, var(--surface) 62%, transparent); }
-.feed-layout:has(> .feed-toolbar + .feed-post-gallery) > .feed-toolbar .feed-filter-row button.active { background: color-mix(in srgb, var(--accent-soft) 82%, transparent); }
+.feed-toolbar { position: sticky; top: calc(var(--top-nav-height) + var(--safe-top) + 10px); z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; min-height: 44px; margin: 0 0 2px; padding-inline: 8px; background: var(--surface); border-radius: 22px; transition: opacity 160ms ease, transform 160ms ease; }
+.feed-toolbar h1 { margin: 0; font-size: 1.375rem; letter-spacing: -.03em; overflow-wrap: anywhere; }
+:root.top-nav-collapsed .feed-toolbar:not(:has(.feed-menu-panel)) { visibility: hidden; opacity: 0; transform: translateY(-12px); pointer-events: none; }
+.feed-menu { --anchor-top: calc(var(--safe-top) + var(--top-nav-height) + 10px); position: relative; }
+.feed-menu :is(button:focus-visible, [role=switch]:focus-visible), .feed-story-ring:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.feed-menu-panel { max-height: min(30rem, calc(100dvh - var(--anchor-top) - 62px - var(--safe-bottom))); }
+.feed-menu-panel button:is([aria-current], [aria-pressed=true]) { color: var(--blue); }
+.feed-menu-panel button span:first-of-type:not(.feed-menu-switch) { flex: 1; }
+.feed-menu-panel button svg { flex: none; }
+.feed-menu-view { padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.feed-menu-switch { position: relative; flex: 0 0 36px; height: 22px; border: 1px solid var(--muted); border-radius: 999px; background: var(--surface-muted); }
+.feed-menu-switch::before { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); }
+[aria-checked=true] > .feed-menu-switch { background: var(--accent-fill); border-color: var(--accent-fill); }
+[aria-checked=true] > .feed-menu-switch::before { inset-inline-start: auto; inset-inline-end: 2px; background: var(--fixed-white); }
+.feed-story-rings-wrap { display: grid; gap: 4px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .feed-toolbar { transition: none; } }
 .feed-story-strip { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 6px; background: transparent; color: var(--muted); font-size: 0.8125rem; font-weight: 800; cursor: pointer; }
 .feed-story-strip-faces { display: inline-flex; }
 .feed-story-strip-face { width: 24px; height: 24px; display: grid; place-items: center; overflow: hidden; margin-inline-start: -7px; border: 2px solid transparent; border-radius: 50%; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, #0a84ff, #675dff 55%, #ff6b6b) border-box; color: var(--blue); font-size: 0.65rem; }

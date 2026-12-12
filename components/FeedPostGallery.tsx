@@ -56,14 +56,14 @@ export default function FeedPostGallery({ addingStoryWishKey, currentUserId = nu
   return (
     <div className={`feed-post-gallery ${layout === "reels" ? "reels" : ""}`.trim()}>
       {visiblePosts.map((post, index) => (
-        <FeedPostTile adding={Boolean(addingStoryWishKey && addingStoryWishKey === post.source_key)} currentUserId={currentUserId} evidenceLabels={evidenceLabels} fallbackTitle={fallbackTitle} key={post.id} post={post} priority={index < 3} t={t} wishActionLabel={wishActionLabel} onAddStoryWish={onAddStoryWish} onOpen={onOpen} onSignalChanged={() => setPreferences(readFeedPreferences(currentUserId))} />
+        <FeedPostTile adding={Boolean(addingStoryWishKey && addingStoryWishKey === post.source_key)} currentUserId={currentUserId} evidenceLabels={evidenceLabels} fallbackTitle={fallbackTitle} fullWidth={layout === "reels"} key={post.id} post={post} priority={index < (layout === "reels" ? 1 : 3)} t={t} wishActionLabel={wishActionLabel} onAddStoryWish={onAddStoryWish} onOpen={onOpen} onSignalChanged={() => setPreferences(readFeedPreferences(currentUserId))} />
       ))}
       {Array.from({ length: fillerCount }, (_, index) => <span aria-hidden="true" className="feed-post-tile-filler" key={`filler-${index}`} />)}
     </div>
   );
 }
 
-function FeedPostTile({ adding, currentUserId, evidenceLabels, fallbackTitle, post, priority, t, wishActionLabel, onAddStoryWish, onOpen, onSignalChanged }: { adding: boolean; currentUserId: string | null; evidenceLabels?: FeedPostGalleryProps["evidenceLabels"]; fallbackTitle: string; post: FeedPost; priority: boolean; t?: FeedPostGalleryProps["t"]; wishActionLabel: string; onAddStoryWish?: (post: FeedPost) => void; onOpen: (post: FeedPost) => void; onSignalChanged: () => void }) {
+function FeedPostTile({ adding, currentUserId, evidenceLabels, fallbackTitle, fullWidth, post, priority, t, wishActionLabel, onAddStoryWish, onOpen, onSignalChanged }: { adding: boolean; currentUserId: string | null; evidenceLabels?: FeedPostGalleryProps["evidenceLabels"]; fallbackTitle: string; fullWidth: boolean; post: FeedPost; priority: boolean; t?: FeedPostGalleryProps["t"]; wishActionLabel: string; onAddStoryWish?: (post: FeedPost) => void; onOpen: (post: FeedPost) => void; onSignalChanged: () => void }) {
   const tileRef = useRef<HTMLElement>(null);
   const title = getFeedPostTitle(post, fallbackTitle);
   const cover = getFeedPostCover(post);
@@ -108,7 +108,7 @@ function FeedPostTile({ adding, currentUserId, evidenceLabels, fallbackTitle, po
         onOpen(post);
       }}>
         {source ? <SourceTile provider={source.provider} handle={source.author_name ?? source.author_handle} /> : null}
-        {cover ? <FeedCover fallback={source ? null : <span className="feed-post-tile-fallback">{getPostFallbackMark(post)}</span>} priority={priority} src={cover} /> : source ? null : <span className="feed-post-tile-fallback">{getPostFallbackMark(post)}</span>}
+        {cover ? <FeedCover fallback={source ? null : <span className="feed-post-tile-fallback">{getPostFallbackMark(post)}</span>} fullWidth={fullWidth} priority={priority} src={cover} /> : source ? null : <span className="feed-post-tile-fallback">{getPostFallbackMark(post)}</span>}
         {imageCount > 1 ? <span className="feed-post-tile-count">{imageCount}</span> : null}
         {evidence ? <span className="feed-post-tile-evidence" title={evidence}>{evidence}</span> : null}
         <span className="feed-post-tile-copy">
@@ -132,10 +132,10 @@ function SourceTile({ provider, handle }: { provider: string; handle: string | n
   );
 }
 
-function FeedCover({ fallback, priority, src }: { fallback: ReactNode; priority: boolean; src: string }) {
+function FeedCover({ fallback, fullWidth, priority, src }: { fallback: ReactNode; fullWidth: boolean; priority: boolean; src: string }) {
   if (src.startsWith("/api/social/content/")) return <ProtectedImage alt="" loading={priority ? "eager" : "lazy"} src={src} />;
   if (src.startsWith("/")) {
-    return <Image alt="" fill priority={priority} sizes="(max-width: 720px) 33vw, 260px" src={src} />;
+    return <Image alt="" fill priority={priority} sizes={fullWidth ? "(max-width: 780px) 100vw, 780px" : "(max-width: 720px) 33vw, 260px"} src={src} />;
   }
   // A picture on another site can disappear: then the tile shows its quiet mark instead of a grey hole.
   return <SafeImage decoding="async" fallback={fallback} fetchPriority={priority ? "high" : "auto"} loading={priority ? "eager" : "lazy"} src={src} />;

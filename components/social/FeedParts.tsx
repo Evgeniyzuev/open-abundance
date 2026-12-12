@@ -2,8 +2,8 @@
 
 import type { TeamProfile, TrustConfirmationRow, ReviewEditPayload } from "@/components/social/socialTypes";
 import { getAccessToken, formatDate, formatProfileName, localizedMediaAlt, localizedSystemBio, trustConfirmationTypeLabelKey, trustConfirmationStatusLabelKey, postStatusLabelKey, verificationLabelKey, formatPostDate, formatWishAmount, formatProviderLabel, statBlockClassName } from "@/components/social/socialHelpers";
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Edit3, ExternalLink, GalleryVertical, LayoutGrid, Send, Star, Trash2, UserRound, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Edit3, Ellipsis, ExternalLink, GalleryVertical, LayoutGrid, Send, Star, Trash2, UserRound, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import FeedPostGallery, { getFeedPostCover } from "@/components/FeedPostGallery";
 import FeedPostInteractions from "@/components/FeedPostInteractions";
@@ -15,7 +15,6 @@ import { celebrate } from "@/lib/ui/feedback";
 import FeedStoryRings from "@/components/social/FeedStoryRings";
 import { openFeedQuest, SimilarQuestCard, useSimilarQuest } from "@/components/social/FeedQuestBridge";
 import type { FeedQuest } from "@/lib/feedQuests";
-import ChipRow from "@/components/ui/ChipRow";
 import Skeleton from "@/components/ui/Skeleton";
 import { type FeedFilter } from "@/components/social/useFeed";
 import FollowButton from "@/components/FollowButton";
@@ -32,6 +31,11 @@ import SafeImage from "@/components/ui/SafeImage";
 
 const MIN_FIRST_SCREEN_POSTS = 9;
 const FILL_PAGE_SIZE = 60;
+const EMPTY_POSTS: FeedPost[] = [];
+const FEED_FILTERS = ["all", "following", "stories", "system", "opportunities", "reviews"] as const satisfies readonly FeedFilter[];
+const FEED_LAYOUT_KEY = "openAbundanceFeedLayout";
+const FEED_RINGS_KEY = "openAbundanceFeedRingsVisible";
+type FeedLayout = "grid" | "reels";
 
 export function FeedView({
   addingStoryWishKey,
@@ -112,9 +116,9 @@ export function FeedView({
   onUploadCover: (post: FeedPost, file: File) => void;
   onToggleDraftBlock: (blockKey: string) => void;
 }) {
-  const posts = feedPayload?.posts ?? [];
+  const posts = feedPayload?.posts ?? EMPTY_POSTS;
   const hasMore = Boolean(feedPayload?.nextCursor);
-  // "Stories" opens with the round faces of everyone who posted, so the authors met in any feed tab are collected here.
+  // The author row is independent of the current content filter.
   const [ringPosts, setRingPosts] = useState<FeedPost[]>([]);
   useEffect(() => {
     if (!posts.length) return;
@@ -124,20 +128,61 @@ export function FeedView({
       return [...byId.values()].sort((left, right) => (right.published_at ?? "").localeCompare(left.published_at ?? ""));
     });
   }, [posts]);
-  const [layout, setLayout] = useState<"grid" | "reels">("grid");
+  const [layout, setLayout] = useState<FeedLayout>("reels");
+  const [showRings, setShowRings] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     try {
-      if (window.localStorage.getItem("openAbundanceFeedLayout") === "reels") setLayout("reels");
+      const savedLayout = window.localStorage.getItem(FEED_LAYOUT_KEY);
+      if (savedLayout === "grid" || savedLayout === "reels") setLayout(savedLayout);
+      setShowRings(window.localStorage.getItem(FEED_RINGS_KEY) !== "0");
+    } catch {
+      // Preferences still work for this session without storage.
+    }
+  }, []);
+  useEffect(() => {
+    if (!menuOpen) return;
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenuOpen(false);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setMenuOpen(false);
+      menuButtonRef.current?.focus({ preventScroll: true });
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape, true);
+    };
+  }, [menuOpen]);
+  function closeMenu() {
+    setMenuOpen(false);
+    menuButtonRef.current?.focus({ preventScroll: true });
+  }
+  function chooseLayout(next: FeedLayout) {
+    setLayout(next);
+    try {
+      window.localStorage.setItem(FEED_LAYOUT_KEY, next);
     } catch {
       // Layout choice is a convenience only.
     }
-  }, []);
-  function chooseLayout(next: "grid" | "reels") {
-    setLayout(next);
+    closeMenu();
+  }
+  function toggleRings() {
+    const next = !showRings;
+    setShowRings(next);
     try {
-      window.localStorage.setItem("openAbundanceFeedLayout", next);
+      window.localStorage.setItem(FEED_RINGS_KEY, next ? "1" : "0");
     } catch {
-      // Layout choice is a convenience only.
+      // Visibility choice is a convenience only.
     }
   }
   const [visibleCount, setVisibleCount] = useState(0);
@@ -165,37 +210,58 @@ export function FeedView({
   // (a few attempts per filter, so a failing request cannot loop).
   const fillAttemptsRef = useRef({ filter, count: 0 });
   useEffect(() => {
-    if (!hasMore || loading || loadingMore || posts.length === 0 || visibleCount >= MIN_FIRST_SCREEN_POSTS) return;
+    if (layout !== "grid" || !hasMore || loading || loadingMore || posts.length === 0 || visibleCount >= MIN_FIRST_SCREEN_POSTS) return;
     if (fillAttemptsRef.current.filter !== filter) fillAttemptsRef.current = { filter, count: 0 };
     if (fillAttemptsRef.current.count >= 6) return;
     fillAttemptsRef.current.count += 1;
     // A big page: the server hides some posts per viewer and the device hides muted topics, so a normal page can add very few.
     onLoadMoreRef.current(FILL_PAGE_SIZE);
-  }, [filter, hasMore, loading, loadingMore, posts.length, visibleCount]);
+  }, [filter, hasMore, layout, loading, loadingMore, posts.length, visibleCount]);
 
   return (
     <section className="feed-layout">
-      <div className="feed-toolbar">
-        <ChipRow<FeedFilter>
-          ariaLabel={t("social.feed.title")}
-          moreLabel={t("social.feed.filter.more")}
-          primary={[
-            { value: "all", label: t("social.feed.filter.all") },
-            { value: "following", label: t("social.feed.filter.following") },
-            { value: "stories", label: t("social.feed.filter.stories") },
-            { value: "system", label: t("social.feed.filter.system") },
-            { value: "opportunities", label: t("social.feed.filter.opportunities") },
-            { value: "reviews", label: t("social.feed.filter.reviews") }
-          ]}
-          value={filter}
-          onChange={onFilterChange}
-        />
-        <button aria-label={t(layout === "grid" ? "social.feed.layout.reels" : "social.feed.layout.grid")} className="feed-layout-toggle" type="button" onClick={() => chooseLayout(layout === "grid" ? "reels" : "grid")}>
-          {layout === "grid" ? <GalleryVertical size={18} /> : <LayoutGrid size={18} />}
-        </button>
-      </div>
+      <header className="feed-toolbar">
+        <h1>{t(filter === "all" ? "social.feed.title" : `social.feed.filter.${filter}`)}</h1>
+        <div className="feed-menu" ref={menuRef}>
+          <button type="button" ref={menuButtonRef} aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
+            aria-label={t("social.feed.menu")} onClick={() => setMenuOpen(!menuOpen)}>
+            <Ellipsis aria-hidden="true" />
+          </button>
+          {menuOpen ? (
+            <div className="feed-menu-panel" id={menuId} onWheel={(event) => event.stopPropagation()} onTouchMove={(event) => event.stopPropagation()}>
+              <div className="feed-menu-view" role="group" aria-label={t("social.feed.layout.label")}>
+                {(["reels", "grid"] as const).map((option) => {
+                  const Icon = option === "reels" ? GalleryVertical : LayoutGrid;
+                  return (
+                    <button key={option} type="button" aria-pressed={layout === option} onClick={() => chooseLayout(option)}>
+                      <Icon size={18} aria-hidden="true" />
+                      <span>{t(`social.feed.layout.${option}`)}</span>
+                      {layout === option ? <Check size={18} aria-hidden="true" /> : null}
+                    </button>
+                  );
+                })}
+                <button type="button" role="switch" aria-checked={showRings} onClick={toggleRings}>
+                  <span>{t("social.feed.rings.show")}</span>
+                  <span className="feed-menu-switch" aria-hidden="true" />
+                </button>
+              </div>
+              <div role="group" aria-label={t("social.feed.title")}>
+                {FEED_FILTERS.map((option) => (
+                  <button key={option} type="button" aria-current={filter === option || undefined} onClick={() => {
+                    if (filter !== option) onFilterChange(option);
+                    closeMenu();
+                  }}>
+                    {t(`social.feed.filter.${option}`)}
+                    {filter === option ? <Check size={18} aria-hidden="true" /> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </header>
       {hasNew ? <button className="feed-new-banner" type="button" onClick={onRefreshNew}>{t("social.feed.newStories")}</button> : null}
-      {filter === "stories" ? (
+      {showRings ? (
         <FeedStoryRings currentUserId={currentUserId} label={t("social.feed.rings")} open posts={ringPosts} onOpenAuthor={onOpenAuthor} onOpenSystemAccount={onOpenSystemAccount} />
       ) : null}
       {filter === "opportunities" ? <p className="feed-mode-hint">{t("social.feed.opportunitiesHint")}</p> : null}
@@ -369,7 +435,7 @@ export function PostList(props: {
   emptyState?: ReactNode;
   failed?: boolean;
   hasMore?: boolean;
-  layout?: "grid" | "reels";
+  layout?: FeedLayout;
   loading: boolean;
   onVisibleCountChange?: (count: number) => void;
   locale: AppLocale;
@@ -390,9 +456,9 @@ export function PostList(props: {
 }) {
   const { addingStoryWishKey, emptyState, emptyText, failed, hasMore, layout, loading, onAddStoryWish, onOpenPost, onRetry, posts, t } = props;
   if (loading && !posts.length) {
-    return <div className="feed-post-gallery feed-post-gallery-loading" aria-busy="true" aria-label={t("app.common.loading")}>
+    return <div className={`feed-post-gallery feed-post-gallery-loading${layout === "reels" ? " reels" : ""}`} aria-busy="true" aria-label={t("app.common.loading")}>
       <Skeleton className="feed-post-hero-skeleton" />
-      {Array.from({ length: 9 }, (_, index) => <Skeleton aspectRatio="4 / 5" className="feed-post-tile-skeleton" key={index} />)}
+      {Array.from({ length: layout === "reels" ? 1 : 9 }, (_, index) => <Skeleton aspectRatio="4 / 5" className="feed-post-tile-skeleton" key={index} />)}
     </div>;
   }
   if (failed && !posts.length && onRetry) {

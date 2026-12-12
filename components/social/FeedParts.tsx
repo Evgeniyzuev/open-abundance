@@ -46,6 +46,7 @@ export function FeedView({
   externalLinkUrl,
   linkComposerOpen,
   feedPayload,
+  ringPosts,
   filter,
   failed,
   hasNew,
@@ -85,6 +86,7 @@ export function FeedView({
   externalLinkUrl: string;
   linkComposerOpen: boolean;
   feedPayload: FeedPayload | null;
+  ringPosts?: FeedPost[];
   filter: FeedFilter;
   failed: boolean;
   hasNew: boolean;
@@ -118,16 +120,6 @@ export function FeedView({
 }) {
   const posts = feedPayload?.posts ?? EMPTY_POSTS;
   const hasMore = Boolean(feedPayload?.nextCursor);
-  // The author row is independent of the current content filter.
-  const [ringPosts, setRingPosts] = useState<FeedPost[]>([]);
-  useEffect(() => {
-    if (!posts.length) return;
-    setRingPosts((current) => {
-      const byId = new Map(current.map((post) => [post.id, post]));
-      for (const post of posts) byId.set(post.id, post);
-      return [...byId.values()].sort((left, right) => (right.published_at ?? "").localeCompare(left.published_at ?? ""));
-    });
-  }, [posts]);
   const [layout, setLayout] = useState<FeedLayout>("reels");
   const [showRings, setShowRings] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -188,7 +180,7 @@ export function FeedView({
   const [visibleCount, setVisibleCount] = useState(0);
   const loadMoreRef = useRef<HTMLButtonElement>(null);
   const onLoadMoreRef = useRef(onLoadMore);
-  const autoLoadedAtRef = useRef(-1);
+  const autoLoadedAtRef = useRef("");
   onLoadMoreRef.current = onLoadMore;
 
   // Load the next page when the "load more" button scrolls near the viewport; the button stays as a fallback.
@@ -197,13 +189,14 @@ export function FeedView({
     if (!node || !hasMore || loadingMore || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(([entry]) => {
       // One automatic attempt per page size, so a failing request cannot loop.
-      if (!entry.isIntersecting || autoLoadedAtRef.current === posts.length) return;
-      autoLoadedAtRef.current = posts.length;
+      const page = `${filter}:${posts.length}`;
+      if (!entry.isIntersecting || autoLoadedAtRef.current === page) return;
+      autoLoadedAtRef.current = page;
       onLoadMoreRef.current();
     }, { rootMargin: "400px 0px" });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, loadingMore, posts.length]);
+  }, [filter, hasMore, loadingMore, posts.length]);
 
   // Make sure the first screen can show three full rows. Count the tiles that are really shown (topics the person muted
   // with "Not for me" are hidden on the device), and while fewer than 9 are shown and more exist, fetch the next page
@@ -262,7 +255,7 @@ export function FeedView({
       </header>
       {hasNew ? <button className="feed-new-banner" type="button" onClick={onRefreshNew}>{t("social.feed.newStories")}</button> : null}
       {showRings ? (
-        <FeedStoryRings currentUserId={currentUserId} label={t("social.feed.rings")} open posts={ringPosts} onOpenAuthor={onOpenAuthor} onOpenSystemAccount={onOpenSystemAccount} />
+        <FeedStoryRings currentUserId={currentUserId} label={t("social.feed.rings")} open posts={ringPosts ?? posts} onOpenAuthor={onOpenAuthor} onOpenSystemAccount={onOpenSystemAccount} />
       ) : null}
       {filter === "opportunities" ? <p className="feed-mode-hint">{t("social.feed.opportunitiesHint")}</p> : null}
       {filter === "reviews" && feedPayload?.reviewSummary ? (

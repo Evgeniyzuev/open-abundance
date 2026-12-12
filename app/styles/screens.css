@@ -1410,7 +1410,7 @@
 :root.top-nav-collapsed .feed-toolbar:not(:has(.feed-menu-panel)) { visibility: hidden; opacity: 0; transform: translateY(-12px); pointer-events: none; }
 .feed-menu { --anchor-top: calc(var(--safe-top) + var(--top-nav-height) + 10px); position: relative; }
 .feed-menu :is(button:focus-visible, [role=switch]:focus-visible), .feed-story-ring:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-.feed-menu-panel { max-height: min(30rem, calc(100dvh - var(--anchor-top) - 62px - var(--safe-bottom))); }
+.feed-menu-panel { max-height: min(30rem, calc(100dvh - var(--anchor-top) - var(--content-gap, 36px) - 56px - var(--bottom-nav-height) - var(--safe-bottom))); }
 .feed-menu-panel button:is([aria-current], [aria-pressed=true]) { color: var(--blue); }
 .feed-menu-panel button span:first-of-type:not(.feed-menu-switch) { flex: 1; }
 .feed-menu-panel button svg { flex: none; }

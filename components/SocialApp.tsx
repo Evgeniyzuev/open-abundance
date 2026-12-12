@@ -1476,6 +1476,7 @@ export default function SocialApp({
           externalLinkUrl={externalLinkUrl}
           linkComposerOpen={linkComposerOpen}
           feedPayload={feed.payload}
+          ringPosts={feed.ringPosts}
           filter={feed.filter}
           failed={feed.failed}
           hasNew={feed.hasNew}

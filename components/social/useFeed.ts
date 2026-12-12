@@ -204,5 +204,8 @@ export function useFeed({ enabled = true, locale, userId }: { enabled?: boolean;
     generationRef.current += 1;
   }, []);
 
-  return { changeFilter, failed, filter, hasNew, invalidate, load, loading, loadingMore, payload, reset, updateCached };
+  // Use the unfiltered feed for the author row, even when viewing a different category.
+  const all = cacheRef.current.all;
+  const ringPosts = filter === DEFAULT_FILTER ? payload?.posts : all?.locale === locale ? all.payload.posts : undefined;
+  return { ringPosts, changeFilter, failed, filter, hasNew, invalidate, load, loading, loadingMore, payload, reset, updateCached };
 }

@@ -33,7 +33,18 @@ for (const [logic, path] of Object.entries(MILESTONE_COVERS)) {
   assert.equal(challengeCover(logic), path);
   readFileSync(new URL(`../public${path}`, import.meta.url));
 }
-assert.equal(challengeCover("referral_program"), null);
+assert.equal(challengeCover("unknown"), null);
+assert.equal(challengeCover("referral_program"), "/challenges/scenes/referral_program.webp");
+for (const target of [1, 5, 10, 20, 50]) {
+  const cover = challengeCover("acquisition_publications_milestone", target);
+  assert.ok(cover.endsWith(`_${target}.webp`));
+  assert.equal(readFileSync("public" + cover).toString("ascii", 8, 12), "WEBP");
+}
+for (const kind of ["comments", "posts", "reactions_given", "reactions_received"]) {
+  const early = challengeCover(`achievement:${kind}:5`);
+  const late = challengeCover(`achievement:${kind}:500`);
+  assert.ok(early && late && early !== late);
+}
 
 // Only our own pictures are shown; a hotlink to another site is replaced by the drawn cover.
 assert.equal(isOwnImage("/challenges/main-wish-path.jpg"), true);

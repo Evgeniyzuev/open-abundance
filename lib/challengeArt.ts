@@ -1,7 +1,4 @@
-// Pure rules of the challenge thumbnails (no imports, tested directly by node).
-// A challenge without its own picture gets a drawn cover: the colour of its category, an icon chosen for what
-// the challenge asks for, a glow whose place and hue shift come from the challenge id (so neighbours differ),
-// and a number badge for the numbered series. A few challenges use the 3D milestone art.
+// Own images take priority over milestone art and task scenes. Glyphs cover unknown tasks and load failures.
 
 /** One icon per kind of check (the name of a lucide icon), so two challenges only look alike when they ask for the same thing. */
 export const CHALLENGE_GLYPHS: Record<string, string> = {
@@ -105,8 +102,99 @@ export const MILESTONE_COVERS: Record<string, string> = {
   team_task_help_completed: "/milestones/help-someone.webp"
 };
 
-export function challengeCover(logic: string | null | undefined): string | null {
-  return (logic && MILESTONE_COVERS[logic]) || null;
+const SCENES = new Set([
+  "abundance_quiz",
+  "acquisition_metric_comments",
+  "acquisition_metric_reactions",
+  "acquisition_metric_views",
+  "acquisition_publications_milestone_1",
+  "acquisition_publications_milestone_10",
+  "acquisition_publications_milestone_20",
+  "acquisition_publications_milestone_5",
+  "acquisition_publications_milestone_50",
+  "afterburn_over_5",
+  "ai_essay_review",
+  "ai_message_sent",
+  "app_installed",
+  "app_testing_feedback",
+  "business_external_buyer",
+  "business_reviews_3",
+  "business_second_buyer",
+  "business_stranger_buyer",
+  "code_nova",
+  "comments_early",
+  "comments_late",
+  "crypto_first_deposit",
+  "crypto_first_withdrawal",
+  "crypto_friend_transfer",
+  "crypto_pay_service",
+  "daily_goal_full_total_7",
+  "daily_goal_half_streak_3",
+  "daily_goal_half_streak_7",
+  "dream_round_2",
+  "dream_round_3",
+  "dream_round_4",
+  "dream_round_5",
+  "duo_week",
+  "first_comment_posted",
+  "first_internal_purchase",
+  "first_marketplace_listing",
+  "first_post_published",
+  "first_sale",
+  "first_step_motive",
+  "first_team_task_done",
+  "first_wallet_to_core",
+  "first_wallet_transfer",
+  "first_wish_fulfilled",
+  "growth_core_topup_3months",
+  "growth_spend_shift",
+  "growth_wish_topup",
+  "has_referral",
+  "humanity_confirmed",
+  "niche_task_chosen",
+  "peer_reviews",
+  "posts_early",
+  "posts_late",
+  "reactions_given_early",
+  "reactions_given_late",
+  "reactions_received_early",
+  "reactions_received_late",
+  "referral_program",
+  "referrals_active_10",
+  "referrals_active_5",
+  "referrals_confirmed_1",
+  "referrals_confirmed_10",
+  "referrals_confirmed_100",
+  "referrals_confirmed_50",
+  "sales_total_10",
+  "sales_total_100",
+  "sales_total_1000",
+  "stay_streak_120",
+  "stay_streak_15",
+  "stay_streak_240",
+  "stay_streak_30",
+  "stay_streak_60",
+  "stay_streak_7",
+  "story_comment_useful",
+  "three_day_focus",
+  "trust_event_confirmed:proof_added",
+  "wallet_first_deposit",
+  "wallet_net_deposit_20",
+  "wallet_withdraw_then_topup"
+]);
+
+export function challengeCover(logic: string | null | undefined, target?: number | null): string | null {
+  if (!logic) return null;
+  if (Object.hasOwn(MILESTONE_COVERS, logic)) return MILESTONE_COVERS[logic];
+
+  let key = logic;
+  if (logic === "acquisition_publications_milestone") {
+    key = `${logic}_${target ?? 1}`;
+  }
+  const series = /^achievement:(comments|posts|reactions_given|reactions_received):(\d+)$/.exec(logic);
+  if (series) key = `${series[1]}_${Number(series[2]) >= 50 ? "late" : "early"}`;
+
+  return SCENES.has(key) ? `/challenges/scenes/${key.replaceAll(":", "-")}.webp` : null;
 }
 
 /** Our own pictures (the app's files and R2) are used as they are; a hotlink to another site is replaced by the drawn cover. */

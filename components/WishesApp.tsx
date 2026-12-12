@@ -3,7 +3,7 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
-import { Archive, Check, ChevronRight, Ellipsis, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
+import { Archive, Check, ChevronDown, ChevronRight, Ellipsis, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
 import type { Json, Tables } from "@/lib/database.types";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { useUserContext } from "@/components/UserProvider";
@@ -379,6 +379,12 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
           </button>
         ) : null}
       </header>
+      {status !== "unauthenticated" ? (
+        <button className="wish-current-tab" type="button" aria-haspopup="dialog" onClick={() => setPanel("menu")}>
+          {t(`wishes.tabs.${activeTab}`)}
+          <ChevronDown size={16} />
+        </button>
+      ) : null}
       {active && panel === "menu" ? (
         <Sheet className="wish-menu" titleId="wish-menu-title" title={t("app.nav.desires")} closeLabel={t("app.common.close")} onClose={() => setPanel(null)}>
           <nav aria-label={t("wishes.tabs.label")}>
@@ -765,11 +771,12 @@ function WishSection({
 
 function WishTile({ badge, imageUrl, onClick, primary = false, title }: { badge?: string; imageUrl: string | null; onClick: () => void; primary?: boolean; title: string }) {
   return (
-    <button className="wish-tile" type="button" onClick={onClick}>
-      {imageUrl ? <SafeImage fallback={<div className="wish-tile-placeholder">OA</div>} loading="lazy" src={imageUrl} /> : <div className="wish-tile-placeholder">OA</div>}
-      {badge ? <em>{badge}</em> : null}
-      {primary ? <em className="wish-primary-badge">{title ? "★" : ""}</em> : null}
-      <span>{title}</span>
+    <button className="wish-photo" type="button" onClick={onClick}>
+      <span className="wish-photo-frame">
+        {imageUrl ? <SafeImage fallback={<span className="wish-tile-placeholder">OA</span>} loading="lazy" src={imageUrl} /> : <span className="wish-tile-placeholder">OA</span>}
+        {badge || primary ? <em>{primary ? "★ " : ""}{badge}</em> : null}
+      </span>
+      <span className="wish-caption">{title}</span>
     </button>
   );
 }

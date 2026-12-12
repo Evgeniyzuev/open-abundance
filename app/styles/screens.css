@@ -406,12 +406,17 @@
 .wish-discover svg { flex: none; color: var(--blue); }
 .wish-discover svg:last-child { margin-inline-start: auto; }
 [dir="rtl"] .wish-discover svg:last-child { transform: rotate(180deg); }
-.wishes-screen .wish-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
-.wishes-screen .wish-tile { width: 100%; border-radius: 18px; }
-.wishes-screen .wish-tile:nth-child(3n+1 of .wish-tile:not(.wish-add-tile)),
-.wishes-screen .wish-tile:last-child:nth-child(3n+2 of .wish-tile:not(.wish-add-tile)) { grid-column: 1 / -1; aspect-ratio: 5 / 4; }
-.wishes-screen .wish-tile:not(.wish-add-tile)::after { background: linear-gradient(transparent 35%, rgb(0 0 0 / 72%)); }
-.wishes-screen .wish-tile:not(.wish-add-tile) span { inset-inline: 14px; bottom: 14px; font-size: 1rem; line-height: 1.25; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.wish-current-tab { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -16px 0 8px; padding: 0; background: transparent; color: var(--text); font-size: 1rem; font-weight: 600; }
+.wishes-screen .wish-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; }
+.wish-photo { display: grid; align-content: start; gap: 8px; padding: 0; background: transparent; color: var(--text); text-align: start; }
+.wish-photo-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: var(--wish-ratio, 4 / 5); border-radius: 16px; background: var(--accent-soft); }
+.wish-photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wish-photo-frame em { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; max-width: calc(100% - 20px); padding: 4px 8px; border-radius: 16px; background: var(--surface); color: var(--text); font-size: .75rem; font-style: normal; overflow-wrap: anywhere; }
+.wish-caption { font-size: 1rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+/* One landscape photo followed by two pairs. Expand an unpaired final photo. */
+.wish-photo:nth-child(5n+1 of .wish-photo),
+.wish-photo:nth-child(5n+2 of .wish-photo):nth-last-child(1 of .wish-photo),
+.wish-photo:nth-child(5n+4 of .wish-photo):nth-last-child(1 of .wish-photo) { grid-column: 1 / -1; --wish-ratio: 16 / 9; }
 .wishes-screen .wish-add-tile { grid-column: 1 / -1; display: flex; justify-content: center; min-height: 48px; aspect-ratio: auto; background: var(--accent-soft); box-shadow: none; }
 .wishes-screen .wish-add-tile span { font-size: 1rem; }
 .wish-section { min-height: calc(100dvh - 190px); display: grid; align-content: start; gap: 8px; margin-bottom: 22px; }

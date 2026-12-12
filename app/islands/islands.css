@@ -1,0 +1,217 @@
+.archipelago {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 75% 23%, #fff5d4, transparent 37%),
+    linear-gradient(#609ae0, #c2e3fa 44%, #fce5d2 76%, #abcaec);
+  font:
+    15px/1.35 system-ui,
+    sans-serif;
+  color: #142d4a;
+  user-select: none;
+  --edge: max(14px, env(safe-area-inset-left));
+  --top: calc(max(env(safe-area-inset-top), var(--safe-top, 0px)) + 14px);
+}
+.archipelago * {
+  box-sizing: border-box;
+}
+.archipelago canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.archipelago canvas:active {
+  cursor: grabbing;
+}
+.archipelago button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  min-width: 42px;
+  min-height: 42px;
+}
+.archipelago .glass {
+  background: #fffffff0;
+  border: 1px solid #fff9;
+  box-shadow: 0 6px 24px #26456922;
+  backdrop-filter: blur(16px);
+  border-radius: 24px;
+}
+.archipelago header {
+  position: absolute;
+  top: var(--top);
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.archipelago header b,
+.archipelago header button {
+  padding: 10px 16px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+.archipelago header button {
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+}
+.archipelago .sun {
+  width: 20px;
+  height: 20px;
+  border-radius: 100%;
+  background: radial-gradient(
+    circle at 34% 26%,
+    #fffad1,
+    #ffd34b 39%,
+    #ec8407 75%
+  );
+  box-shadow: 0 0 10px #ffcd56;
+}
+.archipelago aside {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--top) + 60px);
+  display: grid;
+  gap: 8px;
+}
+.archipelago aside button {
+  font-size: 23px;
+}
+.archipelago .dock {
+  position: absolute;
+  bottom: calc(12px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px));
+  padding: 16px 18px;
+}
+.archipelago .line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.archipelago small {
+  color: #426187;
+  font-size: 12px;
+  font-weight: 650;
+}
+.archipelago h2 {
+  color: inherit;
+  font: 750 21px/1.2 system-ui;
+  margin: 6px 0;
+}
+.archipelago p {
+  color: #425875;
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 5px 0 10px;
+}
+.archipelago input[type="range"] {
+  width: 100%;
+  display: block;
+  margin: 0;
+  height: 30px;
+  accent-color: #216de3;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.archipelago .next {
+  background: #1565de;
+  color: white;
+  border-radius: 14px;
+  font-weight: 650;
+  font-size: 14px;
+  padding: 0 14px;
+  width: 100%;
+}
+.archipelago .pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: auto;
+}
+.archipelago .pin span {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border: 2px solid white;
+  color: white;
+  background: #236de8;
+  border-radius: 50% 50% 50% 12%;
+  transform: rotate(-45deg);
+  box-shadow: 0 3px 12px #243c7777;
+}
+.archipelago .pin i {
+  transform: rotate(45deg);
+  font: 700 11px system-ui;
+}
+.archipelago .pin.lock span {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #7386ab;
+  box-shadow: 0 0 0 5px #fff5;
+}
+.archipelago .pin.lock i {
+  display: none;
+}
+.archipelago .pin.chosen span {
+  box-shadow: 0 0 0 6px #ffda7d99;
+  background: #ffab21;
+}
+.archipelago .markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.archipelago .dismiss {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 22px;
+}
+.archipelago .zoom {
+  display: flex;
+  flex-direction: column;
+}
+.archipelago .zoom button + button {
+  border-top: 1px solid #dfe6f3;
+}
+.archipelago .range {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.archipelago .range b {
+  white-space: nowrap;
+  font-size: 14px;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .archipelago .dock {
+    left: 10px;
+    transform: none;
+    width: 275px;
+    padding: 12px;
+  }
+  .archipelago h2 {
+    font-size: 17px;
+  }
+  .archipelago p {
+    font-size: 12px;
+  }
+}

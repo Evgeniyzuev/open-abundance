@@ -366,11 +366,12 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .glass-tabbar.nav-collapsed:dir(rtl) { inset-inline-start: calc(env(safe-area-inset-right, 0px) + 6px); }
 /* Keep clear of Telegram's native close button when the top tabs share its row. */
 .top-tabbar.nav-collapsed { top: calc(var(--safe-top) + max(2px, (var(--top-nav-height) - var(--diameter)) / 2)); }
-.bottom-tabbar.nav-collapsed { bottom: calc(var(--safe-bottom) + (var(--bottom-nav-height) - var(--diameter)) / 2); }
+.bottom-tabbar.nav-collapsed { --diameter: 48px; margin-inline-start: 4px; bottom: calc(var(--safe-bottom) + (var(--bottom-nav-height) - var(--diameter)) / 2); }
 .nav-collapse-button { width: 100%; height: 100%; display: inline-flex; align-items: center; justify-content: center; border-radius: inherit; background: transparent; color: var(--text); }
 .nav-collapse-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .nav-collapse-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
 .nav-collapse-icon svg { width: 22px; height: 22px; }
+.bottom-tabbar .nav-collapse-icon svg { width: 24px; height: 24px; }
 .nav-collapse-icon .tab-unread-dot { top: -2px; inset-inline-end: -3px; border-color: var(--nav-glass); }
 .glass-tabbar.nav-collapsed .tab-unread-dot { border-color: var(--nav-glass); }
 .tab-button { min-width: 0; height: 40px; border-radius: 14px; background: transparent; color: var(--muted); font-size: 28px; line-height: 1; }

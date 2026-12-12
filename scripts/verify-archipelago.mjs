@@ -1,3 +1,4 @@
+import { dusk } from "../app/islands/dusk.js";
 import * as T from "three";
 import {
   settlement,
@@ -17,7 +18,7 @@ import {
 
 const disks = [{ x: 0, z: 0, size: HOME_SIZE, sx: 1, sz: 1 }];
 let contacts = 0;
-for (let level = 1; level <= 20; level++) {
+for (let level = 1; level <= 30; level++) {
   const radius = worldRadius(level);
   assert.equal(reach(level), level);
   assert.equal(radius, level * worldRadius(1));
@@ -47,11 +48,11 @@ for (let level = 1; level <= 20; level++) {
   const share = area / (radius ** 2 - worldRadius(level - 1) ** 2);
   assert.ok(share > 0.28 && share < 0.4);
 }
-assert.equal(disks.length, 121);
+assert.equal(disks.length, 201);
 assert.equal(HOME_SIZE, 12.1);
 assert.equal(
   disks.filter(({ sx, sz }) => Math.max(sx / sz, sz / sx) > 1.5).length,
-  40,
+  67,
 );
 assert.ok(contacts > 0);
 console.log({ contacts });
@@ -96,7 +97,7 @@ for (const [i, [level]] of stages.entries()) {
 }
 assert.ok(develop(20, none, false, 10) > height);
 assert.equal(visibleMeshes(), initial);
-for (let level = 1; level <= 20; level++) {
+for (let level = 1; level <= 30; level++) {
   assert.ok(Math.abs(growthFactor(level) - (1 + 0.2 * (level - 1))) < 1e-8);
   assert.equal(floorsAt(level), level < 9 ? 1 : level < 15 ? 2 : 3);
   const top = develop(level, none, false, 10);
@@ -132,3 +133,25 @@ assert.equal(bridgeCount(3), 0);
 assert.ok(bridgeCount(4) > 0);
 assert.ok(bridgeCount(20) > bridgeCount(4));
 assert.equal(bridgeCount(1), 0);
+develop(20, none, false, 10);
+let previous = visibleMeshes();
+for (let level = 21; level <= 30; level++) {
+  develop(level, none, true, 10);
+  assert.ok(visibleMeshes() > previous);
+  previous = visibleMeshes();
+}
+develop(20, none, false, 10);
+assert.equal(visibleMeshes(), initial);
+const core = new T.Mesh(new T.SphereGeometry(), new T.MeshBasicMaterial());
+const orbit = new T.Group(),
+  halo = new T.Sprite(),
+  lamp = new T.PointLight(),
+  ring = new T.Group();
+const animate = dusk(scene, core, orbit, halo, lamp, ring);
+assert.equal(animate(true, 2, 1, false, 10), 1);
+assert.equal(core.children.length, 8);
+assert.equal(lamp.intensity, 0);
+assert.ok(!ring.visible && !halo.visible && !orbit.visible);
+assert.equal(animate(false, 0, 1, true, 10), 0);
+assert.ok(lamp.intensity > 0 && halo.visible && ring.visible && orbit.visible);
+console.log("30 levels, 200 islands, city and night/day checks passed");

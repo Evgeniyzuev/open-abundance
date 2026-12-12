@@ -242,6 +242,140 @@ function residence(stage) {
       );
   });
 }
+export const districts = [
+  "Поселение",
+  "Площадь",
+  "Пристань",
+  "Парусная гавань",
+  "Сады",
+  "Город",
+  "Воздушный порт",
+  "Обсерватория",
+  "Небоскрёбы",
+  "Город будущего",
+];
+
+function buildCity(home, add) {
+  const parts = [];
+  const place = (level, x, z, draw) => {
+    const mesh = add(home, model(draw), x, 0.16, z);
+    parts.push({ level, mesh });
+    return mesh;
+  };
+  const block = (level, x, z, n, roof) => {
+    place(level, x, z, (box, column) => {
+      box(cream, 0, n * 0.48, 0, 1.58, n * 0.96, 1.42);
+      for (let i = 0; i < n; i++) {
+        box(slate, 0, 0.1 + i * 0.96, 0, 1.69, 0.13, 1.53);
+        for (const side of [-1, 1])
+          for (const u of [-0.42, 0.42]) {
+            box(gold, u, 0.56 + i * 0.96, side * 0.72, 0.32, 0.45, 0.05);
+            box(gold, side * 0.8, 0.56 + i * 0.96, u, 0.05, 0.45, 0.27);
+          }
+      }
+      column(roof, 0, n * 0.96 + 0.43, 0, 0.15, 0.93, 1.32);
+      column(gold, 0, n * 0.96 + 0.95, 0, 0.09, 0.24);
+    });
+  };
+  block(21, -7.4, 5.25, 1, 0xc34c34);
+  block(21, 7.45, 4.23, 1, 0x138585);
+  place(22, 0, 8.35, (box, column) => {
+    column(0xf0cd91, 0, 0.1, 0, 2.1, 0.19);
+    column(cream, 0, 0.31, 0, 1.08, 0.32);
+    column(0x49cdea, 0, 0.49, 0, 0.94, 0.06);
+    column(0x99eaff, 0, 0.95, 0, 0.07, 0.95, 0.27);
+    for (const s of [-1, 1]) lamp(box, column, s * 1.68, 0.17, 0, 2);
+  });
+  place(23, -5.8, 10.65, (box, column) => {
+    for (let j = 0; j < 12; j++)
+      box(j % 2 ? wood : 0xc78853, 0, 0.13, j * 0.25, 1.38, 0.16, 0.235);
+    for (const s of [-1, 1])
+      for (let j = 0; j < 4; j++)
+        column(slate, s * 0.65, -0.13, j * 0.86, 0.085, 1.32);
+  });
+  const yacht = place(24, -7.65, 12.35, (box, column) => {
+    column(wood, 0, 0.05, 0, 0.95, 0.48, 0.58);
+    column(cream, 0, 0.33, 0, 0.98, 0.12);
+    column(slate, 0, 1.55, 0, 0.04, 2.6);
+    for (let j = 0; j < 13; j++)
+      box(
+        j % 4 ? cream : 0x21b3bc,
+        0.46 - j * 0.034,
+        0.66 + j * 0.15,
+        0,
+        0.95 - j * 0.069,
+        0.16,
+        0.066,
+      );
+    box(0xe85437, 0.23, 2.77, 0, 0.48, 0.2, 0.08);
+  });
+  yacht.scale.z = 0.52;
+  for (const s of [-1, 1]) {
+    place(25, s * 5.36, 8.28, (box, column) => {
+      for (let j = 0; j < 4; j++) {
+        const x = (j - 1.5) * 0.62;
+        column(wood, x, 0.41, 0, 0.078, 0.82);
+        column(j % 2 ? 0x4ab86b : 0xec8faa, x, 1.14, 0, 0.26, 1.22, 0.56);
+      }
+    });
+    block(26, s * 8.6, 1.4, 3, 0x286884);
+    block(29, s * 8, -2.54, 6, 0x28b2c5);
+    block(30, s * 5.4, -6.8, 8, 0x68ceef);
+  }
+  const balloon = place(27, 8.6, 5.8, (box, column) => {
+    box(wood, 0, 0, 0, 0.76, 0.53, 0.76);
+    for (const s of [-1, 1]) column(slate, s * 0.31, 0.73, 0, 0.028, 1.37);
+    column(0xea5647, 0, 1.91, 0, 1.24, 1.32, 0.37);
+    column(cream, 0, 2.84, 0, 1.17, 0.57, 1.24);
+    column(0xe55347, 0, 3.54, 0, 0.27, 0.87, 1.17);
+  });
+  place(28, -8.7, 6.97, (box, column) => {
+    column(cream, 0, 1.05, 0, 1.17, 2.1);
+    column(slate, 0, 2.14, 0, 1.35, 0.2);
+    column(0x2995be, 0, 2.68, 0, 0.7, 0.92, 1.28);
+    column(gold, 0, 3.18, 0, 0.13, 0.21, 0.76);
+  });
+  const people = Array.from({ length: 7 }, (_, i) =>
+    place(21 + i, 0, 0, (box, column) => {
+      column([0xe25854, 0x24a4bd, gold][i % 3], 0, 0.3, 0, 0.135, 0.44, 0.2);
+      column(0xf6b080, 0, 0.65, 0, 0.16, 0.25);
+      column(slate, 0, 0.805, 0, 0.1, 0.12, 0.19);
+    }),
+  );
+  const skyway = add(
+    home,
+    new T.TorusGeometry(8.7, 0.07, 6, 80),
+    0,
+    5.24,
+    0,
+    new T.MeshBasicMaterial({ color: 0x8feaff }),
+  );
+  skyway.rotation.x = Math.PI / 2;
+  const tram = place(30, 0, 0, (box) => {
+    box(cream, 0, 0.2, 0, 1.56, 0.38, 0.48);
+    box(0x24b7cf, 0, 0.29, 0, 1.42, 0.15, 0.51);
+    box(gold, 0.79, 0.18, 0, 0.04, 0.12, 0.32);
+  });
+  return (level, t) => {
+    for (const { level: n, mesh } of parts) mesh.visible = level >= n;
+    skyway.visible = level >= 30;
+    const angle = t * 0.43;
+    tram.position.set(8.7 * Math.sin(angle), 5.31, 8.7 * Math.cos(angle));
+    tram.rotation.y = angle;
+    balloon.position.y = 6 + 0.55 * Math.sin(t * 0.83);
+    yacht.position.y = -0.42 + 0.05 * Math.sin(t * 1.7);
+    yacht.rotation.z = 0.065 * Math.sin(t * 1.4);
+    people.forEach((m, i) => {
+      const a = i * 2.4 + t * 0.32;
+      m.position.set(
+        2.42 * Math.cos(a),
+        0.2 + 0.034 * Math.sin(i + 6 * t),
+        8.35 + 1.94 * Math.sin(a),
+      );
+    });
+  };
+}
+
 export function settlement(scene, islands) {
   const standard = new T.MeshLambertMaterial({ vertexColors: true });
   const warm = standard.clone();
@@ -252,8 +386,22 @@ export function settlement(scene, islands) {
     return mesh;
   };
 
+  const windows = { value: 0 };
+  standard.onBeforeCompile = (shader) => {
+    shader.uniforms.dusk = windows;
+    shader.fragmentShader =
+      "uniform float dusk;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      if(vColor.r>.93 && vColor.g>.36 && vColor.g<.6 && vColor.b<.14)
+        outgoingLight+=dusk*vec3(1.,.51,.1);
+      #include <opaque_fragment>`,
+      );
+  };
   const home = islands[0].group;
   const houses = stages.map(([stage]) => add(home, residence(stage), 0, 0.15));
+  const city = buildCity(home, add);
   const tower = add(
     home,
     model((box, column) => {
@@ -437,16 +585,23 @@ export function settlement(scene, islands) {
     );
     return { path, bank, index };
   });
-  return (level, finds, night, dist) => {
+  return (level, finds, night, dist, t = 0) => {
+    city(level, t);
+    windows.value = night;
+    const houseLevel = Math.min(level, 20);
     const stage = stageAt(level);
-    const factor = growthFactor(level);
+    const factor = growthFactor(houseLevel);
     const width = 1 + 0.046 * (level - 1);
     tower.scale.set(width, 0.69 + metre * (level - 1), width);
     crown.scale.setScalar(width);
     crown.position.y = tower.position.y + tower.scale.y;
     houses.forEach((house, index) => {
       house.visible = index === stage;
-      house.scale.set(0.78 * factor, 0.96 + 0.03 * (level - 1), 0.78 * factor);
+      house.scale.set(
+        0.78 * factor,
+        0.96 + 0.03 * (houseLevel - 1),
+        0.78 * factor,
+      );
       house.position.set(stage < 5 ? -2.05 : 0, 0.15, stage < 5 ? -0.75 : 0);
     });
     warm.emissive.setRGB(0.43 * night, 0.24 * night, 0.03 * night);

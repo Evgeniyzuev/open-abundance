@@ -1,6 +1,7 @@
 import * as T from "three";
 
 // Logical radius is the level. Model coordinates use 5.5 Three.js units per map unit.
+export const MAX_LEVEL = 30;
 export const UNIT = 5.5;
 export const reach = (level) => level;
 export const worldRadius = (level) => reach(level) * UNIT;

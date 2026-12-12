@@ -2,8 +2,15 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { miniature } from "./land";
 
-import { settlement, growthFactor, stages, stageAt } from "./settlement";
-import { sea, slots, HOME_SIZE, band, worldRadius } from "./sea";
+import { dusk } from "./dusk";
+import {
+  districts,
+  settlement,
+  growthFactor,
+  stages,
+  stageAt,
+} from "./settlement";
+import { MAX_LEVEL, sea, slots, HOME_SIZE, band, worldRadius } from "./sea";
 import { wildlife } from "./wildlife";
 
 const themes = [
@@ -39,7 +46,12 @@ const themes = [
 const places = [
   themes[0],
   ...Array.from(
-    { length: 120 },
+    {
+      length: Array.from({ length: MAX_LEVEL + 1 }, (_, n) => slots(n)).reduce(
+        (a, b) => a + b,
+        0,
+      ),
+    },
     (_, i) =>
       themes[1 + ((i * 7 + Math.floor(i / 6) * 2) % (themes.length - 1))],
   ),
@@ -61,7 +73,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
   root.innerHTML = `<div class="markers"></div>
  <header>${exit}<button class="glass" data-night aria-label="Ночной режим" aria-pressed="false">☾</button><button class="glass" data-home aria-label="Вернуться к Ядру"><span class="sun"></span><span id="rank"></span></button></header>
  <aside><button class="glass" data-reset aria-label="Центрировать камеру и вернуть панели" title="Центрировать камеру и вернуть панели">⛶</button><div class="zoom glass"><button aria-label="Приблизить" data-in>+</button><button aria-label="Отдалить" data-out>−</button></div></aside>
- <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Уровень</b><input type="range" min="1" max="20" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><div class="event"></div><button class="next"></button></section>`;
+ <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Уровень</b><input type="range" min="1" max="${MAX_LEVEL}" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><div class="event"></div><button class="next"></button></section>`;
   const $ = (s) => root.querySelector(s),
     canvas = renderer.domElement;
   if (onExit) $("[data-exit]").onclick = onExit;
@@ -117,6 +129,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
   const stream = new T.MeshBasicMaterial({ color: 0x68e4ff });
   const foam = new T.MeshBasicMaterial({ color: 0xe7fbff });
   const pool = new T.SphereGeometry(1, 10, 6);
+  const darkness = { value: 0 };
   const boundary = { value: 0 };
   const homeY = 0.46;
   const core = new T.Mesh(
@@ -158,7 +171,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     );
   }
   const coordinates = [{ level: 0, slot: 0 }];
-  for (let level = 3; level <= 20; level++)
+  for (let level = 3; level <= MAX_LEVEL; level++)
     for (let slot = 0; slot < slots(level); slot++)
       coordinates.push({ level, slot });
   const islands = places.map(([kind, name, desc], i) => {
@@ -221,6 +234,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     if (!i) {
       body.material.onBeforeCompile = (shader) => {
         shader.uniforms.reach = boundary;
+        shader.uniforms.darkness = darkness;
         shader.vertexShader =
           "varying vec2 ground;\n" +
           shader.vertexShader.replace(
@@ -228,13 +242,13 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
             "#include <begin_vertex>\nground=(modelMatrix*vec4(position,1.)).xz;",
           );
         shader.fragmentShader =
-          "uniform float reach; varying vec2 ground;\n" +
+          "uniform float darkness,reach; varying vec2 ground;\n" +
           shader.fragmentShader.replace(
             "#include <opaque_fragment>",
             `float d=length(ground);
         float mist=smoothstep(reach-.18,reach+.85,d);
         outgoingLight=mix(outgoingLight,vec3(.11,.18,.31)+outgoingLight*.12,mist);
-        outgoingLight+=vec3(.95,.48,.06)*(1.-smoothstep(.025,.105,abs(d-reach)));
+        outgoingLight+=(1.-darkness)*vec3(.95,.48,.06)*(1.-smoothstep(.025,.105,abs(d-reach)));
         #include <opaque_fragment>`,
           );
       };
@@ -303,6 +317,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     return entry;
   });
   const develop = settlement(scene, islands);
+  const shutters = dusk(scene, core, orbit, halo, lamp, ring);
   let night = false;
   $("[data-night]").onclick = () => {
     night = !night;
@@ -313,10 +328,10 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     ambient.intensity = night ? 0.9 : 1.55;
     light.color.set(night ? 0xcad3ff : 0xffe6bc);
     light.intensity = night ? 0.58 : 2.1;
-    lamp.intensity = night ? 2.3 : 0.86;
+    refresh();
   };
   const finds = new Set();
-  let level = T.MathUtils.clamp(Math.floor(initialLevel) || 1, 1, 20),
+  let level = T.MathUtils.clamp(Math.floor(initialLevel) || 1, 1, MAX_LEVEL),
     radius = worldRadius(level),
     selected = null,
     flight = null,
@@ -370,7 +385,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     );
     camera.updateProjectionMatrix();
     fit = 1 / Math.min(camera.aspect * 0.35, 0.245);
-    controls.maxDistance = fit * worldRadius(20) * 1.6;
+    controls.maxDistance = fit * worldRadius(MAX_LEVEL) * 1.6;
   }
   function overview() {
     controls.minDistance = 4.5;
@@ -380,7 +395,10 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     selected = item;
     if (!item.level) {
       controls.minDistance = 4.5;
-      move(vec(0, 1 + level * 0.17, 0), fit * (2.8 + level * 0.29));
+      move(
+        vec(0, 1 + level * 0.17, 0),
+        fit * (2.8 + level * 0.29 + Math.max(0, level - 20) * 0.17),
+      );
       refresh();
       return;
     }
@@ -398,10 +416,10 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     const count = islands.filter((x) => x.level > 0 && x.level <= level).length;
     $("#rank").textContent = "Радиус " + level;
 
-    $("#num").textContent = level + " / 20";
+    $("#num").textContent = level + " / " + MAX_LEVEL;
     $("input").value = level;
     const locked = selected && selected.level > level;
-    const upcoming = level < 20 ? level + 1 : null;
+    const upcoming = level < MAX_LEVEL ? level + 1 : null;
     const title = selected
       ? locked
         ? "Остров в тумане"
@@ -409,7 +427,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
       : level < 3
         ? "Домашний остров · " + level + " из 3"
         : "Открыто · " + count + " из " + (islands.length - 1);
-    const progress = stages[stageAt(level)][1];
+    const progress = districts[level - 21] ?? stages[stageAt(level)][1];
     const event = $(".event");
     event.hidden = !!locked;
     const place = selected ?? islands[0];
@@ -421,13 +439,16 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
           finds.has(place) ? gift + " ✓" : "Найди сундук",
         ].join(" · ")
       : "Нажми «Радиус», чтобы рассмотреть дом";
-    const hint = selected
-      ? locked
-        ? "Свет Ядра достигнет острова на уровне " + selected.level + "."
-        : selected.desc
-      : level < 3
-        ? "Расширяй свет, чтобы открыть берег и увидеть соседние острова."
-        : "Выбери остров, открой сундук и коснись местного жителя.";
+    const hint =
+      night && (!selected || !selected.level)
+        ? "Лепестки закрыты. Ядро продолжает работать, пока город отдыхает."
+        : selected
+          ? locked
+            ? "Свет Ядра достигнет острова на уровне " + selected.level + "."
+            : selected.desc
+          : level < 3
+            ? "Расширяй свет, чтобы открыть берег и увидеть соседние острова."
+            : "Выбери остров, открой сундук и коснись местного жителя.";
     $(".info").scrollTop = 0;
     $(".info").innerHTML =
       `<small>Демо · ${progress} · Сундуки ${finds.size}</small><h2>` +
@@ -489,7 +510,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
       change(selected.level);
       choose(selected);
     } else if (selected) reset();
-    else if (level === 20) {
+    else if (level === MAX_LEVEL) {
       change(1);
       overview();
     } else change(level + 1);
@@ -614,6 +635,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     radius +=
       (worldRadius(level) - radius) * (reduced ? 1 : 1 - Math.exp(-dt * 8));
     boundary.value = radius;
+    darkness.value = night ? 1 : 0;
     ring.scale.setScalar(radius);
     ring.position.y = radius * 0.002;
     const t = reduced ? 0 : time / 1000;
@@ -627,11 +649,12 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
       finds.has(focus),
       level,
     );
-    const top = develop(level, finds, night ? 1 : 0, dist);
+    const twilight = shutters(night, dt, t, reduced, dist);
+    const top = develop(level, finds, twilight, dist, t);
     const orb = 0.72 * growthFactor(level);
     core.scale.setScalar(orb);
     core.position.y = top + 0.28 + 0.54 * orb + 0.065 * Math.sin(t * 2);
-    orbit.rotation.y = t * 0.66;
+
     halo.scale.setScalar(Math.max(2.65, (dist * 0.032) / orb));
     const reserved = [];
     for (const item of islands) {

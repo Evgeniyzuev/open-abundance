@@ -45,21 +45,26 @@ const places = [
   ),
 ];
 const vec = (...a) => new T.Vector3(...a);
-export function mountIslands(root) {
+/** @param {HTMLElement} root @param {number} [initialLevel] @param {(() => void) | null} [onExit] */
+export function mountIslands(root, initialLevel = 1, onExit = null) {
+  const exit = onExit
+    ? '<button class="glass" data-exit aria-label="Вернуться на Путь">‹ Путь</button>'
+    : '<b class="glass">Острова</b>';
   let renderer;
   try {
     renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   } catch {
-    root.innerHTML =
-      '<section class="dock glass">Для карты нужен WebGL 2. Открой страницу в Safari или Chrome с аппаратным ускорением.</section>';
+    root.innerHTML = `<header>${exit}</header><section class="dock glass">Для карты нужен WebGL 2. Открой страницу в Safari или Chrome с аппаратным ускорением.</section>`;
+    if (onExit) root.querySelector("[data-exit]").onclick = onExit;
     return;
   }
   root.innerHTML = `<div class="markers"></div>
- <header><b class="glass">Острова</b><button class="glass" data-night aria-label="Ночной режим" aria-pressed="false">☾</button><button class="glass" data-home aria-label="Вернуться к Ядру"><span class="sun"></span><span id="rank"></span></button></header>
- <aside><button class="glass" data-reset aria-label="Вся карта" title="Вся карта">⛶</button><div class="zoom glass"><button aria-label="Приблизить" data-in>+</button><button aria-label="Отдалить" data-out>−</button></div></aside>
+ <header>${exit}<button class="glass" data-night aria-label="Ночной режим" aria-pressed="false">☾</button><button class="glass" data-home aria-label="Вернуться к Ядру"><span class="sun"></span><span id="rank"></span></button></header>
+ <aside><button class="glass" data-reset aria-label="Центрировать камеру и вернуть панели" title="Центрировать камеру и вернуть панели">⛶</button><div class="zoom glass"><button aria-label="Приблизить" data-in>+</button><button aria-label="Отдалить" data-out>−</button></div></aside>
  <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Уровень</b><input type="range" min="1" max="20" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><div class="event"></div><button class="next"></button></section>`;
   const $ = (s) => root.querySelector(s),
     canvas = renderer.domElement;
+  if (onExit) $("[data-exit]").onclick = onExit;
   root.prepend(canvas);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.1, 180);
@@ -310,7 +315,7 @@ export function mountIslands(root) {
     lamp.intensity = night ? 2.3 : 0.86;
   };
   const finds = new Set();
-  let level = 1,
+  let level = T.MathUtils.clamp(Math.floor(initialLevel) || 1, 1, 20),
     radius = worldRadius(level),
     selected = null,
     flight = null,
@@ -336,6 +341,17 @@ export function mountIslands(root) {
         ),
     };
   }
+  function fitViewport() {
+    const view = window.visualViewport;
+    if (!view) return;
+    root.style.width = view.width + "px";
+    root.style.height = view.height + "px";
+    root.style.top = view.offsetTop + "px";
+    root.style.left = view.offsetLeft + "px";
+  }
+  fitViewport();
+  window.visualViewport?.addEventListener("resize", fitViewport);
+  window.visualViewport?.addEventListener("scroll", fitViewport);
   function resize() {
     width = root.clientWidth;
     height = root.clientHeight;
@@ -408,6 +424,7 @@ export function mountIslands(root) {
       : level < 3
         ? "Расширяй свет, чтобы открыть берег и увидеть соседние острова."
         : "Выбери остров, открой сундук и коснись местного жителя.";
+    $(".info").scrollTop = 0;
     $(".info").innerHTML =
       `<small>Демо · ${progress} · Сундуки ${finds.size}</small><h2>` +
       title +
@@ -442,6 +459,17 @@ export function mountIslands(root) {
   }
   function reset() {
     selected = null;
+    down = null;
+    fitViewport();
+    for (const panel of root.querySelectorAll(
+      "header,aside,.dock,.info,.range,.next,.zoom",
+    )) {
+      panel.hidden = false;
+      panel.scrollTop = 0;
+      panel.style.removeProperty("display");
+      panel.style.removeProperty("visibility");
+    }
+    root.scrollTop = root.scrollLeft = 0;
     refresh();
     overview();
   }
@@ -477,6 +505,13 @@ export function mountIslands(root) {
   let down = null;
   canvas.onpointerdown = (e) => {
     down = e.isPrimary ? [e.clientX, e.clientY] : null;
+  };
+  canvas.onpointercancel = () => {
+    down = null;
+  };
+  canvas.onpointermove = (e) => {
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6)
+      down = null;
   };
   canvas.onpointerup = (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6)
@@ -668,6 +703,8 @@ export function mountIslands(root) {
   return () => {
     cancelAnimationFrame(frame);
     watch.disconnect();
+    window.visualViewport?.removeEventListener("resize", fitViewport);
+    window.visualViewport?.removeEventListener("scroll", fitViewport);
     controls.dispose();
     scene.traverse((o) => {
       o.geometry?.dispose();

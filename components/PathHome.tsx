@@ -27,6 +27,7 @@ import { calculateWishJourney, PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, type
 
 // «Тропа роста» in 3D (docs/IMMERSIVE_SCENES_PLAN.md): a separate variant opened from the map (and from the tasks page);
 // three.js loads only then.
+const IslandSceneHost = dynamic(() => import("@/components/IslandSceneHost"), { ssr: false, loading: () => <span role="status">Загружаем острова…</span> });
 const TrailSceneHost = dynamic(() => import("@/components/TrailSceneHost"), { ssr: false });
 
 type PathChallenge = JourneyChallenge & {
@@ -92,6 +93,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const [mapData, setMapData] = useState<MapPayload | null>(null);
   const [selected, setSelected] = useState<Star | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
+  const [islandLevel, setIslandLevel] = useState<number | null>(null);
   const [trailOpen, setTrailOpen] = useState(false);
   const router = useRouter();
   const { state: chest } = useChestState(refreshNonce);
@@ -180,6 +182,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   // Leaving Home (a tab, Back) closes its sheets, so they do not wait on a hidden screen.
   useEffect(() => {
     if (active) return;
+    setIslandLevel(null);
     setSelected(null);
     setChestOpen(false);
   }, [active]);
@@ -346,11 +349,19 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
           onSelect={(star) => { trackProductEvent("path_star_tapped", { kind: star.kind }); setSelected(star); }}
         />}
         <p className="path-map-hint">{ui("mapHint")}</p>
-        {rows && rows.length > 0 ? (
-          <button className="path-trail-open" type="button" onClick={() => { trackProductEvent("trail_scene_entry", {}); setTrailOpen(true); }}>
-            <Mountain size={16} aria-hidden="true" />{trailUi("open3d", locale)}
-          </button>
-        ) : null}
+        <div className="path-scenes">
+          {rows && rows.length > 0 ? (
+            <button className="path-trail-open" type="button" onClick={() => { trackProductEvent("trail_scene_entry", {}); setTrailOpen(true); }}>
+              <Mountain size={16} aria-hidden="true" />{trailUi("open3d", locale)}
+            </button>
+          ) : null}
+          {locale === "ru" && (
+            <button type="button" className="path-trail-open" onClick={() => setIslandLevel(core?.level ?? cachedLevel ?? 1)}>
+              <Sparkles size={16} aria-hidden="true" />Острова · демо
+            </button>
+          )}
+        </div>
+        {active && islandLevel !== null && <IslandSceneHost level={islandLevel} onClose={() => setIslandLevel(null)} />}
       </div>
 
       <div className="path-next">

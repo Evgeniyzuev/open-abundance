@@ -1130,3 +1130,4 @@
   .trail-entry-cloud--a, .trail-entry-cloud--b, .trail-entry-hero, .trail-entry.has-news::after { animation: none; }
   .trail-scene-news, .trail-scene-toast, .trail-pack { animation: none; }
 }
+.path-scenes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }

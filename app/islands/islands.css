@@ -289,3 +289,55 @@
     max-height: calc(100dvh - 82px);
   }
 }
+.island-dialog {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: clip;
+}
+.archipelago {
+  overflow: clip;
+  overscroll-behavior: none;
+}
+.archipelago .markers {
+  overflow: clip;
+}
+.archipelago header,
+.archipelago aside {
+  z-index: 3;
+}
+.archipelago .dock {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.archipelago .dock > :not(.info) {
+  flex-shrink: 0;
+}
+.archipelago .info {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.archipelago .info small {
+  display: block;
+  padding-right: 24px;
+}
+.archipelago .dock .next {
+  min-height: 44px;
+}
+.archipelago button {
+  touch-action: manipulation;
+}
+@media (max-height: 400px) {
+  .archipelago .event {
+    padding: 1px 0;
+  }
+  .archipelago .dock {
+    bottom: calc(4px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  }
+}

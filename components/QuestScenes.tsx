@@ -846,23 +846,23 @@ export function QuestLeaders({ refreshKey, t }: { refreshKey: number; t: TFuncti
   const leaders = payload?.leaders ?? [];
   if (leaders.length === 0) return null;
   return (
-    <section className="quest-leaders" aria-label={t("quests.leaders.title")}>
-      <header>
-        <strong>{t("quests.leaders.title")}</strong>
+    <details className="quest-ranking">
+      <summary>{t("quests.leaders.title")}</summary>
+      <div className="quest-leaders">
         <small>{t("quests.leaders.note")}</small>
-      </header>
-      <ol>
-        {leaders.map((leader) => (
-          <li className={leader.isViewer ? "viewer" : undefined} key={leader.rank}>
-            <span className="quest-leaders-rank">{leader.rank}</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {leader.avatarUrl ? <img alt="" src={leader.avatarUrl} /> : <span className="quest-leaders-avatar" aria-hidden="true" />}
-            <span className="quest-leaders-name">{leader.isViewer ? `${leader.name ?? ""} (${t("quests.leaders.you")})` : leader.name ?? "—"}</span>
-            <small>{t("quests.leaders.count", { count: leader.quests })}</small>
-          </li>
-        ))}
-      </ol>
-    </section>
+        <ol>
+          {leaders.map((leader) => (
+            <li className={leader.isViewer ? "viewer" : undefined} key={leader.rank}>
+              <span className="quest-leaders-rank">{leader.rank}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {leader.avatarUrl ? <img alt="" src={leader.avatarUrl} /> : <span className="quest-leaders-avatar" aria-hidden="true" />}
+              <span className="quest-leaders-name">{leader.isViewer ? `${leader.name ?? ""} (${t("quests.leaders.you")})` : leader.name ?? "—"}</span>
+              <small>{t("quests.leaders.count", { count: leader.quests })}</small>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </details>
   );
 }
 

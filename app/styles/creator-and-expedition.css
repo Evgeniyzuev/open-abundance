@@ -286,24 +286,67 @@
 
 
 /* Quests: the active quest as a log entry on a night sky, scenes, Nova's line (docs/QUEST_PATH_PLAN.md). */
-.quest-log {
-  display: grid;
-  gap: 10px;
-  margin: 0 0 16px;
-  border-radius: 16px;
-  padding: 14px;
-  background: radial-gradient(120% 90% at 85% 0%, rgba(120, 140, 255, 0.35), transparent 60%), linear-gradient(160deg, #141a33, #0b0f1f 70%);
-  color: #eef1ff;
-  box-shadow: var(--shadow-soft);
+.quest-log { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-block-end: 14px; }
+.quest-hub { padding-inline: clamp(10px, 3.5vw, 18px); }
+.quest-hub .challenges-header { padding-inline: 0; padding-block-end: 10px; }
+.quest-hub .challenges-header h1 { font-size: 1.45rem; letter-spacing: -.025em; }
+.quest-day, .quest-route-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: var(--surface); color: var(--text); border-radius: 17px; box-shadow: var(--shadow-soft); font-size: .82rem; text-align: start; }
+.quest-day { margin-block-end: 12px; }
+.quest-day img { width: 38px; height: 38px; object-fit: contain; }
+.quest-day-body { flex: 1; min-width: 0; display: grid; gap: 7px; }
+.quest-day-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.quest-day-body small { color: var(--muted); line-height: 1.35; }
+.quest-day-line strong { position: relative; }
+.quest-day-line > span { font-weight: 750; color: var(--blue); }
+.quest-day svg, .quest-route-toggle span:last-child { color: var(--blue); flex: none; }
+.quest-route-toggle { min-height: 44px; font-weight: 650; }
+.quest-route-toggle span:last-child { font-size: 1.25rem; line-height: 1; }
+.quest-route-toggle progress { flex: 1; min-width: 45px; }
+.quest-day progress, .quest-route-toggle progress { display: block; width: 100%; height: 6px; border: 0; appearance: none; border-radius: 8px; overflow: hidden; background: var(--surface-muted); }
+.quest-hub progress::-webkit-progress-bar { background: var(--surface-muted); }
+.quest-hub progress::-webkit-progress-value { background: linear-gradient(90deg, #287dff, #7559ff); border-radius: 8px; }
+.quest-hub progress::-moz-progress-bar { background: #287dff; }
+.quest-route-detail { padding: 12px; background: #172044; color: #eef1ff; border-radius: 16px; }
+.quest-hero { position: relative; border-radius: 24px; color: white; background: #182743; box-shadow: var(--shadow-soft); }
+.quest-log-head { position: absolute; z-index: 1; inset: 14px 14px auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; pointer-events: none; }
+.quest-log-head > * { background: #0c193c99; backdrop-filter: blur(10px); padding: 6px 10px; border-radius: 18px; font-size: .74rem; font-weight: 650; }
+.quest-hero .challenge-disclosure { border-radius: inherit; }
+.quest-hero .challenge-row { display: flex; align-items: flex-end; color: white; min-height: clamp(260px, 75vw, 335px); }
+.quest-hero .challenge-thumb { position: absolute; inset: 0; width: 100%; height: 100%; }
+.quest-hero .challenge-art-object img { object-position: 50% 10%; padding-block-end: 24%; }
+.quest-hero .challenge-thumb:is(.challenge-art-object,.challenge-art-fallback) { align-items: flex-start; padding-block-start: 44px; }
+.quest-hero .challenge-art-glyph svg, .quest-hero .challenge-art-icon svg { width: 66px; height: 66px; }
+.quest-hero .challenge-row-body { position: relative; width: 100%; gap: 9px; padding: 112px 17px 17px; background: linear-gradient(transparent, #061129ae 43%, #061129f5); }
+.quest-hero .challenge-row-title { white-space: normal; font-size: 1.52rem; letter-spacing: -.025em; text-wrap: balance; overflow-wrap: anywhere; }
+.quest-brief { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; font-size: .93rem; }
+.quest-hero .challenge-row-state { color: #e5eeff; }
+.quest-hero .challenge-row-reward { color: #006548; background: #d7fff1; padding: 5px 10px; }
+.quest-continue { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; background: white; color: #095ec8; border-radius: 14px; margin-block-start: 4px; font-weight: 750; font-size: .96rem; }
+.quest-log > .quest-nova { padding: 12px; border-radius: 17px; background: linear-gradient(105deg, #eee8ff, #e5f1ff); color: #432b88; }
+.quest-log > .quest-nova p { background: transparent; padding: 0; }
+.quest-log > .quest-nova :is(strong,.quest-nova-cta) { color: #5932c8; }
+.quest-hub .challenge-section h2 { text-transform: none; font-size: 1.06rem; color: var(--text); }
+.quest-hub .challenge-section { margin-block-end: 8px; gap: 4px; }
+.quest-hub .challenge-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; background: transparent; box-shadow: none; overflow: visible; }
+.quest-hub .challenge-list > * + *::before, .quest-hub .challenge-disclosure summary::after { display: none; }
+.quest-hub .challenge-list .challenge-disclosure { border-radius: 17px; background: var(--surface); box-shadow: var(--shadow-soft); }
+.quest-hub .challenge-list .challenge-row { display: block; height: 100%; }
+:root .quest-hub .challenge-list .challenge-thumb { display: flex; width: 100%; height: auto; aspect-ratio: 1.55; }
+.quest-hub .challenge-list .challenge-row-body { padding: 11px; }
+.quest-hub .challenge-list .challenge-row-title { font-size: .96rem; white-space: normal; overflow-wrap: anywhere; }
+.quest-hub .challenge-row-reward { overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .quest-hub .challenge-list { gap: 8px; }
+  .quest-log-head { inset: 10px 10px auto; }
 }
-.quest-log-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.quest-log-head span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #9fb0ff; }
-.quest-log-head small { color: #c8cff5; font-size: 0.75rem; font-weight: 800; }
+:root[data-ui-scale="140"] .quest-hub .challenge-list { grid-template-columns: minmax(0, 1fr); }
+:root[data-ui-scale="140"] .quest-hero .challenge-row-body { padding-block-start: 155px; }
+.quest-ranking { margin-block: 16px; }
+.quest-ranking summary { cursor: pointer; font-weight: 700; padding-block: 12px; color: var(--muted); }
 .quest-path-dots { display: flex; flex-wrap: wrap; gap: 5px; }
 .quest-path-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
 .quest-path-dots i.done { background: #7ee2a8; }
 .quest-path-dots i.current { background: #ffd66b; box-shadow: 0 0 8px rgba(255, 214, 107, 0.8); }
-.quest-log .challenge-list { background: rgba(255, 255, 255, 0.94); color: var(--text); }
 /* The detail sheet opens from the row inside the log and must not inherit the log's light text. */
 .quest-log .challenge-detail-sheet { color: var(--text); }
 .quest-nova { display: flex; align-items: flex-start; gap: 9px; }
@@ -352,8 +395,6 @@
 .quest-steps { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--muted); font-weight: 800; }
 .quest-steps li.current { color: var(--text); }
 .quest-steps li.done { color: var(--success, #2f8f5b); }
-.quest-log-path { display: flex; align-items: center; gap: 12px; }
-.quest-log-path-side { display: grid; flex: 1; gap: 8px; min-width: 0; }
 .quest-tree { flex: none; width: 92px; height: 76px; }
 .quest-tree-bud { filter: drop-shadow(0 0 4px rgba(255, 214, 107, 0.9)); }
 .quest-path-toggle { justify-self: start; min-height: 32px; border: 1px solid rgba(159, 176, 255, 0.4); border-radius: 999px; padding: 0 12px; background: transparent; color: #eef1ff; font: inherit; font-size: 0.8rem; font-weight: 800; }
@@ -368,8 +409,6 @@
 .quest-path-item.locked { opacity: 0.55; }
 .quest-path-item.skipped .quest-path-title { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.4); }
 .quest-leaders { display: grid; gap: 8px; margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface); color: var(--text); }
-.quest-leaders header { display: grid; gap: 2px; }
-.quest-leaders header small { color: var(--muted); font-size: 0.78rem; }
 .quest-leaders ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .quest-leaders li { display: grid; grid-template-columns: 22px 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 0.9rem; }
 .quest-leaders li.viewer { font-weight: 900; }

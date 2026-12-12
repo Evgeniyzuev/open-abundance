@@ -882,7 +882,7 @@ export default function AppNavigation() {
         unreadOf={pathHome ? screenUnread : undefined}
       />
       <section className="app-content">
-        {(showHome && !pathHome) || (showChallenges && activeChallengeTab === "challenges") ? <CoreJourneyCard onOpen={openCore} /> : null}
+        {showHome && !pathHome ? <CoreJourneyCard onOpen={openCore} /> : null}
         <div className="app-view" hidden={!showHome}>
           {pathHome ? (
             <PathHome

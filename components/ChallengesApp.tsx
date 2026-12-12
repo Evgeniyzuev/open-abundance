@@ -1,9 +1,10 @@
 "use client";
 
+import CoreJourneyCard from "@/components/CoreJourneyCard";
 import MomentShare from "@/components/MomentShare";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, Bot, CalendarDays, CheckCircle2, CircleHelp, Clock3, Compass, HandHeart, Hourglass, KeyRound, Megaphone, PenLine, Rocket, Send, ShieldCheck, Smartphone, Store, Target, Trophy, UserRoundCheck, WalletCards, type LucideIcon, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, BookOpen, Bot, CalendarDays, CheckCircle2, CircleHelp, Clock3, Compass, HandHeart, Hourglass, KeyRound, Megaphone, PenLine, Rocket, Send, ShieldCheck, Smartphone, Store, Target, Trophy, UserRoundCheck, WalletCards, type LucideIcon, Users } from "lucide-react";
 import Sheet from "@/components/ui/Sheet";
 import AttentionValueChallenge from "@/components/AttentionValueChallenge";
 import InstallPingChallenge from "@/components/InstallPingChallenge";
@@ -801,6 +802,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
     const expanded = expandedChallengeId === challenge.id;
     return (
       <ChallengeRow
+        hero={activeQuest?.id === challenge.id}
         challenge={challenge}
         expanded={expanded}
         key={challenge.id}
@@ -838,7 +840,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
   }
 
   return (
-    <section className="challenges-screen">
+    <section className={activeTab === "challenges" ? "challenges-screen quest-hub" : "challenges-screen"}>
       <header className="challenges-header">
         <h1 className={activeTab === "challenges" ? "section-title-with-dot" : undefined}>
           {activeTab === "challenges" ? t("challenges.title") : t("projects.title")}
@@ -860,34 +862,42 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
           {status === "loading" && !hasChallenges ? <ChallengeState title={t("app.common.loading")} description={t("challenges.loading.description")} /> : null}
           {status === "offline" && !hasChallenges ? <ChallengeState title={t("app.common.offline")} description={t("challenges.offline.description")} /> : null}
 
-          {user && core ? (
-            <TrailEntryCard
-              level={core.level ?? serverUserLevel ?? 0}
-              balance={Number(core.balance ?? 0)}
-              userId={user.id}
+          {today ? (
+            <TodayChallengeCard
+              expanded={expandedChallengeId === "today"}
               locale={locale}
-              onOpen={() => { trackProductEvent("trail_scene_entry", { from: "tasks" }); setTrailOpen(true); }}
+              message={todayMessage}
+              payload={today}
+              checking={todayChecking}
+              todayUnread={todayUnread}
+              t={t}
+              onOpenCore={onOpenCore}
+              onCheck={checkToday}
+              onToggle={() => setExpandedChallengeId((current) => current === "today" ? null : "today")}
             />
           ) : null}
-          <DreamStepCard locale={locale} />
           {activeQuest ? (
             <section className="quest-log" aria-label={t("quests.active.label")}>
-              <header className="quest-log-head">
-                <span>{t("quests.active.label")}</span>
-                <small>{questInfo?.activePathStep ? t("quests.active.pathStepShort", { step: questInfo.activePathStep }) : t("quests.active.side")}</small>
-              </header>
+              <div className="quest-hero">
+                <header className="quest-log-head">
+                  <span>{t("quests.active.label")}</span>
+                  <small>{questInfo?.activePathStep ? t("quests.active.pathStepShort", { step: questInfo.activePathStep }) : t("quests.active.side")}</small>
+                </header>
+                {renderChallenge(activeQuest)}
+              </div>
               {questInfo && questInfo.pathTotal > 0 ? (
-                <div className="quest-log-path">
+                <button aria-expanded={pathMapOpen} className="quest-route-toggle" type="button" onClick={() => setPathMapOpen((open) => !open)}>
+                  <span>{t("quests.active.pathDone", { done: questInfo.pathDone, total: questInfo.pathTotal })}</span>
+                  <progress max={questInfo.pathTotal} value={questInfo.pathDone} />
+                  <span aria-hidden="true">{pathMapOpen ? "−" : "+"}</span>
+                </button>
+              ) : null}
+              {pathMapOpen && questInfo ? (
+                <div className="quest-route-detail">
                   <PathTree done={questInfo.pathDone} total={questInfo.pathTotal} />
-                  <div className="quest-log-path-side">
-                    <button aria-expanded={pathMapOpen} className="quest-path-toggle" type="button" onClick={() => setPathMapOpen((open) => !open)}>
-                      {t(pathMapOpen ? "quests.path.hide" : "quests.path.showShort", { done: questInfo.pathDone })}
-                    </button>
-                  </div>
+                  <PathMap items={visiblePath(pathItems).map((item) => ({ ...item, title: displayText(item.title, "", locale) }))} t={t} />
                 </div>
               ) : null}
-              {pathMapOpen ? <PathMap items={visiblePath(pathItems).map((item) => ({ ...item, title: displayText(item.title, "", locale) }))} t={t} /> : null}
-              <div className="challenge-list">{renderChallenge(activeQuest)}</div>
               {questStandsStill(activeQuest) ? (
                 <NovaBubble askText={t("quests.nova.smallerPrompt", { title: displayText(activeQuest.title, "", locale) })} text={t("quests.nova.smaller")} t={t} />
               ) : (
@@ -898,27 +908,23 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
               ) : null}
             </section>
           ) : null}
+          {user && core ? (
+            <TrailEntryCard
+              level={core.level ?? serverUserLevel ?? 0}
+              balance={Number(core.balance ?? 0)}
+              userId={user.id}
+              locale={locale}
+              onOpen={() => { trackProductEvent("trail_scene_entry", { from: "tasks" }); setTrailOpen(true); }}
+            />
+          ) : null}
+          <DreamStepCard locale={locale} />
           {questInfo && user ? <ContinueQuestion locale={locale} registeredAt={user.created_at ?? null} t={t} userId={user.id} /> : null}
-          {questInfo ? <QuestLeaders refreshKey={questInfo.pathDone} t={t} /> : null}
 
           <ChallengeSection
             challenges={availableChallenges}
             emptyMessage={t("challenges.emptyArchive")}
-            featured={today ? (
-              <TodayChallengeCard
-                expanded={expandedChallengeId === "today"}
-                locale={locale}
-                message={todayMessage}
-                payload={today}
-                checking={todayChecking}
-                todayUnread={todayUnread}
-                t={t}
-                onCheck={checkToday}
-                onToggle={() => setExpandedChallengeId((current) => current === "today" ? null : "today")}
-              />
-            ) : null}
             title={t("challenges.available")}
-            unread={challengesUnread || todayUnread}
+            unread={challengesUnread}
             t={t}
             renderChallenge={renderChallenge}
             open={availableOpen}
@@ -926,7 +932,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
               setAvailableOpen((current) => !current);
               if (availableOpen) setExpandedChallengeId(null);
             }}
-            count={availableChallenges.length + (today ? 1 : 0)}
+            count={availableChallenges.length}
           />
 
           <ChallengeSection
@@ -1005,6 +1011,8 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
             }}
             count={completedChallenges.length}
           />
+          <CoreJourneyCard onOpen={onOpenCore} />
+          {questInfo ? <QuestLeaders refreshKey={questInfo.pathDone} t={t} /> : null}
         </>
       ) : (
         <>
@@ -1053,7 +1061,6 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
 function ChallengeSection({
   challenges,
   emptyMessage,
-  featured,
   title,
   unread,
   t,
@@ -1064,7 +1071,6 @@ function ChallengeSection({
 }: {
   challenges: Challenge[];
   emptyMessage: string;
-  featured?: ReactNode;
   title: string;
   unread?: boolean;
   t: TFunction;
@@ -1087,11 +1093,10 @@ function ChallengeSection({
           </span>
         </button>
       </h2>
-      {open ? (challenges.length === 0 && !featured ? (
+      {open ? (challenges.length === 0 ? (
         <div className="task-empty">{emptyMessage}</div>
       ) : (
         <div className="challenge-list">
-          {featured}
           {challenges.map(renderChallenge)}
         </div>
       )) : null}
@@ -1148,6 +1153,7 @@ function ProjectGroup({ title, projects, locale, t, onOpen }: { title: string; p
 }
 
 function TodayChallengeCard({
+  onOpenCore,
   checking,
   expanded,
   locale,
@@ -1163,6 +1169,7 @@ function TodayChallengeCard({
   locale: AppLocale;
   message: string | null;
   payload: TodayPayload;
+  onOpenCore: () => void;
   todayUnread: boolean;
   t: TFunction;
   onCheck: () => void;
@@ -1172,34 +1179,28 @@ function TodayChallengeCard({
   const progress = Number(payload.today.progress_core ?? 0);
   const target = Math.max(0, Number(payload.today.target_core ?? 0));
   const complete = payload.today.status === "completed";
-  const percent = target > 0 ? Math.min(100, Math.round((progress / target) * 100)) : 100;
+  const percent = target > 0 ? Math.min(100, Math.max(0, progress / target * 100)) : 0;
 
   return (
     <>
-    <details className={complete ? "challenge-disclosure completed" : "challenge-disclosure"} open={false}>
-      <summary className="challenge-row today-challenge-row" onClick={(event) => { event.preventDefault(); onToggle(); }}>
-        <span className={`challenge-thumb challenge-visual-gold today-challenge-art${artFailed ? " challenge-art-fallback" : " challenge-art-object"}`} aria-hidden="true">
-          {artFailed
-            ? <span className="challenge-art-icon"><Trophy size={26} /></span>
-            : <img alt="" src="/challenges/today-medallion.png" onError={() => setArtFailed(true)} />}
+    <button className="quest-day" type="button" onClick={onToggle} aria-haspopup="dialog">
+      {artFailed ? <Trophy size={30} /> : <img alt="" src="/challenges/today-medallion.png" onError={() => setArtFailed(true)} />}
+      <span className="quest-day-body">
+        <span className="quest-day-line">
+          <strong>{t("home.dailyGoal.title")}{todayUnread ? <i aria-label={t("app.nav.newActivity")} className="unread-dot" role="img" /> : null}</strong>
+          <span>{formatTodayMoney(progress, locale)} / {formatTodayMoney(target, locale)} Core</span>
         </span>
-        <span className="challenge-row-body">
-          <span className="challenge-row-title">
-            {t("today.title")}
-            {todayUnread ? <i aria-label={t("app.nav.newActivity")} className="unread-dot" role="img" /> : null}
-          </span>
-          <span className="challenge-row-reward" aria-label={t("today.progress")}>
-            {formatTodayMoney(progress, locale)} / {formatTodayMoney(target, locale)}
-          </span>
-        </span>
-      </summary>
-    </details>
+        <progress aria-label={t("today.progress")} max={100} value={percent} />
+        {payload.setupRequired ? <small>{t("home.dailyGoal.setup")}</small> : null}
+      </span>
+      {complete ? <CheckCircle2 size={18} /> : <ArrowRight size={17} />}
+    </button>
     {expanded ? (
       <Sheet bare fullscreen className="challenge-detail-sheet" ariaLabel={t("today.title")} closeLabel={t("app.common.close")} onClose={onToggle}>
       <div className="today-challenge-card">
         <div className="today-challenge-head">
           <span>
-            <strong>{t("today.challengeTitle")}</strong>
+            <strong>{complete ? t("today.challengeTitle") : t("home.dailyGoal.title")}</strong>
             <small>{payload.showIntro ? t("today.intro") : t("today.subtitle")}</small>
           </span>
         </div>
@@ -1223,7 +1224,10 @@ function TodayChallengeCard({
           ))}
         </div>
 
-        {payload.setupRequired ? <p className="today-note">{t("today.setupRequired")}</p> : null}
+        {payload.setupRequired ? <div className="today-note">
+          <p>{t("today.setupRequired")}</p>
+          <button type="button" className="text-button" onClick={() => { onToggle(); onOpenCore(); }}>{t("journey.growthPlan")} →</button>
+        </div> : null}
         {message ? <p className={complete ? "today-note success" : "today-note"}>{message}</p> : null}
 
         <button className="challenge-primary-action today-check-action" type="button" disabled={checking || complete} onClick={onCheck}>
@@ -1303,7 +1307,7 @@ export function ChallengeVisual({ challenge, title = "", fallbackIcon }: { chall
   );
 }
 
-function ChallengeRow({ challenge, children, expanded, locale, userLevel, t, onToggle }: { challenge: Challenge; children: ReactNode; expanded: boolean; locale: AppLocale; userLevel: number; t: TFunction; onToggle: () => void }) {
+function ChallengeRow({ challenge, children, expanded, locale, userLevel, t, onToggle, hero }: { hero: boolean; challenge: Challenge; children: ReactNode; expanded: boolean; locale: AppLocale; userLevel: number; t: TFunction; onToggle: () => void }) {
   const accepted = isActiveChallenge(challenge);
   const completed = challenge.user_challenge_status === "completed";
   const accessReasons = challenge.access_reasons ?? getChallengeAccessReasons(challenge, userLevel);
@@ -1311,6 +1315,7 @@ function ChallengeRow({ challenge, children, expanded, locale, userLevel, t, onT
   const title = displayText(challenge.title, t("challenges.challenge"), locale);
   const reward = challengeRewardText(challenge, locale);
   const rewardLabel = reward || t("challenges.rewardUnknown");
+  const description = hero ? displayText(challenge.description, "", locale) : "";
   const state = getChallengeRowState(challenge, userLevel, t);
 
   return (
@@ -1320,10 +1325,12 @@ function ChallengeRow({ challenge, children, expanded, locale, userLevel, t, onT
         <ChallengeVisual challenge={challenge} title={title} />
         <span className="challenge-row-body">
           <span className="challenge-row-title">{title}</span>
+          {description && description !== title ? <span className="quest-brief">{description}</span> : null}
           <span className="challenge-row-summary">
             <span className={reward ? "challenge-row-reward" : "challenge-row-reward unknown"}>{rewardLabel}</span>
             {state ? <span className="challenge-row-state">{state}</span> : challenge.progress ? <span className="challenge-row-state">{challenge.progress.unit === "usd" ? `${formatRoundedMoney(challenge.progress.current, locale)} / ${formatRoundedMoney(challenge.progress.target, locale)}` : t("challenges.progressDays", { current: challenge.progress.current, target: challenge.progress.target })}</span> : null}
           </span>
+          {hero ? <span className="quest-continue">{t("nextHook.continue")} <ArrowRight size={17} /></span> : null}
         </span>
       </summary>
     </details>

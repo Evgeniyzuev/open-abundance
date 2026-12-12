@@ -91,6 +91,13 @@ export function challengeGlyph(logic: string | null | undefined, category: strin
 
 /** The 3D milestone art that fits a check; used only when the challenge has no picture of its own. */
 export const MILESTONE_COVERS: Record<string, string> = {
+  first_growth_post_published: "/feed/editorial-stories/first-listing.jpg",
+  core_law_understood: "/feed/editorial-stories/one-dollar-a-day.jpg",
+  signup: "/onboarding/growth-path-wide.webp",
+  has_wish: "/onboarding/people-wishes-wide.webp",
+  wish_steps_created: "/feed/editorial-stories/route-by-steps.jpg",
+  profile_strengths_filled: "/feed/editorial-stories/what-is-easy.jpg",
+  values_goals_defined: "/feed/editorial-stories/drawing-again.png",
   today_completion_streak_7: "/milestones/seven-day-rhythm.webp",
   today_completion_total_30: "/milestones/today-done.webp",
   day_2_return: "/milestones/first-light.webp",

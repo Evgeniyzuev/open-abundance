@@ -53,15 +53,82 @@ export const SPHERE_LOOK: Record<DreamSphere, { emoji: string; gradient: string;
   purchases: { emoji: "🏠", gradient: "linear-gradient(160deg,#7a5a3a,#e8c79a)", category: "Home", color: "#e8c79a" }
 };
 
-type MiniSeed = { key: string; sphere: DreamSphere; emoji: string; price: number; title: Text; description: Text; step: Text };
+type MiniSeed = { image?: string; key: string; sphere: DreamSphere; emoji: string; price: number; title: Text; description: Text; step: Text };
 
 function seed(item: MiniSeed): DreamSeed {
   const look = SPHERE_LOOK[item.sphere];
-  return { ...item, category: look.category, gradient: look.gradient, image: null };
+  return { ...item, category: look.category, gradient: look.gradient, image: item.image ?? null };
 }
+
+const CLOSER_CARDS = ([
+  { key: "quietnight", sphere: "health", emoji: "🌙", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/habit.no_feed_night-f8cf4e1a28.webp",
+    title: { ru: "Вернуть себе тихие вечера", en: "Reclaim quiet evenings" },
+    description: { ru: "Успеть отдохнуть до того, как пора спать", en: "Make time to unwind before bed" },
+    step: { ru: "Выбрать полчаса тишины на этот вечер", en: "Set aside half an hour of quiet tonight" } },
+  { key: "familytable", sphere: "relations", emoji: "🥗", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/family-dinner-adb659453733.webp",
+    title: { ru: "Завести семейную традицию", en: "Start a family tradition" },
+    description: { ru: "Собираться за одним столом каждое воскресенье", en: "Gather around the same table every Sunday" },
+    step: { ru: "Предложить близким воскресный обед", en: "Invite family to Sunday lunch" } }
+] satisfies MiniSeed[]).map(seed);
+
+// A concrete option per sphere, including when personal generation is unavailable.
+const SPECIFIC_CARDS = ([
+  { key: "trail", sphere: "health", emoji: "🌿", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/habit.daily_walk-df9703c013.webp",
+    title: { ru: "Найти свой маршрут для прогулок", en: "Find a favourite walking route" },
+    description: { ru: "Полчаса среди зелени после работы", en: "Half an hour in the green after work" },
+    step: { ru: "Отметить на карте два тихих места рядом", en: "Mark two quiet spots nearby on a map" } },
+  { key: "story", sphere: "relations", emoji: "🎙️", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/money.mentor_session-7e43f036a8.webp",
+    title: { ru: "Записать историю своей семьи", en: "Record a family story" },
+    description: { ru: "Послушать, как жили близкие в твоём возрасте", en: "Hear what life was like for a relative at your age" },
+    step: { ru: "Спросить близкого о первой работе", en: "Ask a relative about their first job" } },
+  { key: "fund", sphere: "money", emoji: "🪙", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/money.gift_close-5a697ab9ae.webp",
+    title: { ru: "Собрать запас на подарки", en: "Build a gift fund" },
+    description: { ru: "Радовать близких без спешки перед праздником", en: "Give thoughtful gifts without a last-minute rush" },
+    step: { ru: "Записать даты трёх праздников и бюджет на каждый", en: "List three occasions and a budget for each" } },
+  { key: "shadow", sphere: "career", emoji: "💼", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/help.cv_review-55d39be96f.webp",
+    title: { ru: "Примерить новую профессию", en: "Try a new career" },
+    description: { ru: "Узнать, как на самом деле устроен рабочий день", en: "Discover what an ordinary workday really looks like" },
+    step: { ru: "Попросить специалиста показать одну типичную задачу", en: "Ask someone in the field to show you one routine task" } },
+  { key: "conversation", sphere: "learning", emoji: "💬", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/help.language_talk-d746767cf5.webp",
+    title: { ru: "Поговорить без переводчика", en: "Have a conversation without a translator" },
+    description: { ru: "Заказать завтрак и поддержать беседу в поездке", en: "Order breakfast and chat on a trip" },
+    step: { ru: "Записать голосовое на новом языке на 30 секунд", en: "Record a 30-second voice note in your new language" } },
+  { key: "prototype", sphere: "business", emoji: "✏️", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/help.project_feedback-e23f61c254.webp",
+    title: { ru: "Показать первый образец клиенту", en: "Show a first prototype to a customer" },
+    description: { ru: "Проверить идею до затрат на производство", en: "Test an idea before spending on production" },
+    step: { ru: "Нарисовать эскиз и спросить, что в нём непонятно", en: "Sketch the idea and ask what seems unclear" } },
+  { key: "clay", sphere: "experience", emoji: "🏺", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/help.one_hour_skill-13dbdb4f3e.webp",
+    title: { ru: "Слепить чашку своими руками", en: "Make a cup by hand" },
+    description: { ru: "Попробовать гончарное дело в открытой мастерской", en: "Try pottery at an open studio" },
+    step: { ru: "Найти день открытых дверей в мастерской", en: "Look up the next pottery studio open day" } },
+  { key: "readingcorner", sphere: "purchases", emoji: "📚", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/habit.read_daily-921dde0ad4.webp",
+    title: { ru: "Устроить уголок для чтения", en: "Make a reading nook" },
+    description: { ru: "Уютное место для книги из того, что уже есть дома", en: "A cosy spot made from things already at home" },
+    step: { ru: "Переставить кресло к свету и положить рядом книгу", en: "Move a chair into the light and put a book beside it" } }
+] satisfies MiniSeed[]).map(seed);
 
 /** Round 4: joys for this week, mostly free or cheap. */
 export const SMALL_CARDS: DreamSeed[] = ([
+  { key: "slowbreakfast", sphere: "health", emoji: "☀️", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/habit.phone_free_morning-a4f56dfbb6.webp",
+    title: { ru: "Завтрак без спешки", en: "A slow breakfast" },
+    description: { ru: "Первые двадцать минут утра без уведомлений", en: "The first twenty minutes of the morning without notifications" },
+    step: { ru: "Оставить телефон на зарядке за пределами кухни", en: "Charge the phone outside the kitchen" } },
+  { key: "sketch", sphere: "experience", emoji: "🎨", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/habit.weekly_progress_post-de4a3d6a48.webp",
+    title: { ru: "Нарисовать вид из окна", en: "Draw the view from my window" },
+    description: { ru: "Увидеть знакомый двор глазами художника", en: "See a familiar street through an artist’s eyes" },
+    step: { ru: "Взять карандаш и за пять минут набросать силуэты домов", en: "Take five minutes to sketch the rooftops in pencil" } },
   { key: "sunrise", sphere: "health", emoji: "🌅", price: 0, title: { ru: "Встретить рассвет", en: "Watch the sunrise" }, description: { ru: "Одно утро, когда ты просыпаешься ради красоты", en: "One morning you wake up just for beauty" }, step: { ru: "Поставить будильник на завтрашний рассвет", en: "Set an alarm for tomorrow's sunrise" } },
   { key: "book", sphere: "learning", emoji: "📖", price: 15, title: { ru: "Книга, от которой не оторваться", en: "A book you can't put down" }, description: { ru: "Вечер с чаем и историей, которая захватывает", en: "An evening with tea and a gripping story" }, step: { ru: "Выбрать книгу из трёх советов друзей", en: "Pick a book from three friends' tips" } },
   { key: "massage", sphere: "health", emoji: "💆", price: 40, title: { ru: "Массаж без повода", en: "A massage for no reason" }, description: { ru: "Час, когда о тебе заботятся", en: "An hour of being cared for" }, step: { ru: "Найти мастера рядом с отзывами", en: "Find a well-reviewed place nearby" } },
@@ -76,6 +143,16 @@ export const SMALL_CARDS: DreamSeed[] = ([
 
 /** Round 5: wishes made with other people. */
 export const PEOPLE_CARDS: DreamSeed[] = ([
+  { key: "swap", sphere: "learning", emoji: "🤝", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/money.course_month-8f43b02ad5.webp",
+    title: { ru: "Обменяться навыками за вечер", en: "Trade skills in an evening" },
+    description: { ru: "По полчаса на то, чему каждый может научить другого", en: "Take half an hour each to teach each other something" },
+    step: { ru: "Написать другу, что могу показать и чему хочу научиться", en: "Tell a friend what you can teach and what you want to learn" } },
+  { key: "walktalk", sphere: "relations", emoji: "👟", price: 0,
+    image: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/help.walk_partner-28c05f5694.webp",
+    title: { ru: "Вернуть прогулки со старым другом", en: "Restart walks with an old friend" },
+    description: { ru: "Снова общаться вживую после долгой переписки", en: "Catch up in person after months of messages" },
+    step: { ru: "Предложить другу два времени для прогулки", en: "Suggest two times for a walk" } },
   { key: "buddy", sphere: "health", emoji: "👟", price: 0, title: { ru: "Напарник для пробежек", en: "A running buddy" }, description: { ru: "Вдвоём легче не бросить и веселее бежать", en: "Two make it easier to keep going and more fun" }, step: { ru: "Предложить пробежку одному знакомому", en: "Ask one friend to run with you" } },
   { key: "neighbors", sphere: "relations", emoji: "🏘", price: 0, title: { ru: "Свои люди рядом", en: "Your people nearby" }, description: { ru: "Соседи, к которым можно зайти и попросить помощи", en: "Neighbours you can drop by and ask for help" }, step: { ru: "Вступить в сообщество «Соседи и взаимопомощь»", en: "Join the Neighbours and mutual help community" } },
   { key: "dinner", sphere: "relations", emoji: "🍷", price: 40, title: { ru: "Ужин для друзей у себя", en: "Dinner for friends at home" }, description: { ru: "Тёплый вечер, после которого все ближе", en: "A warm evening that brings everyone closer" }, step: { ru: "Выбрать дату и написать в общий чат", en: "Pick a date and post it in the group chat" } },
@@ -89,7 +166,7 @@ export const PEOPLE_CARDS: DreamSeed[] = ([
 ] satisfies MiniSeed[]).map(seed);
 
 function DREAM_CARDS_ALL(): DreamSeed[] {
-  return [...DREAM_CARDS, ...SMALL_CARDS, ...PEOPLE_CARDS];
+  return [...DREAM_CARDS, ...CLOSER_CARDS, ...SPECIFIC_CARDS, ...SMALL_CARDS, ...PEOPLE_CARDS];
 }
 
 /** What the server keeps about the series (GET /api/dreams/state). */
@@ -172,6 +249,16 @@ export function dreamRoundStatus(state: DreamState, round: number, now: Date): "
   return localDay(previous) < localDay(now) ? "open" : "tomorrow";
 }
 
+/** Entry from Wishes uses the same proofs and day boundary as the quest cards. */
+export function currentDreamRound(state: DreamState, now: Date) {
+  for (const round of [1, ...DREAM_ROUNDS.map((item) => item.round)]) {
+    if (state.completed[round]) continue;
+    const status = round === 1 ? (state.doneAt[1] ? "claim" : "open") : dreamRoundStatus(state, round, now);
+    return { round, status, challengeId: state.challengeIds[round] ?? null };
+  }
+  return { round: DREAM_ROUNDS[DREAM_ROUNDS.length - 1].round, status: "done" as const, challengeId: null };
+}
+
 /** Wish sphere from a saved category (same map as the feed). */
 export function sphereOfCategory(category: string | null): DreamSphere {
   const key = (category ?? "").toLowerCase();
@@ -236,11 +323,15 @@ export function dreamRoundDeck(round: number, state: DreamState, locale: string,
   const fresh = (card: DreamCard) => !seen.has(card.id) && !owned.has(card.title.trim().toLowerCase());
   const library = def.kind === "small" ? SMALL_CARDS.map((card) => fromSeed(card, locale))
     : def.kind === "people" ? PEOPLE_CARDS.map((card) => fromSeed(card, locale))
-    : dreamDeck(locale);
+    : def.kind === "refine" ? [...SPECIFIC_CARDS.map((card) => fromSeed(card, locale)), ...dreamDeck(locale)]
+    : [...CLOSER_CARDS.map((card) => fromSeed(card, locale)), ...dreamDeck(locale)];
   const ready = library.filter(fresh).sort((a, b) => rank(a) - rank(b));
   const personal = ai.map((card, index) => aiDreamCard(card, index, round, locale)).filter(fresh);
   const aiShare = def.kind === "refine" ? 8 : 5;
-  const deck = [...personal.slice(0, aiShare), ...(def.kind === "refine" ? ready.filter((card) => spheres.has((card.sphere ?? "") as DreamSphere)) : ready)];
+  const matching = ready.filter((card) => spheres.has((card.sphere ?? "") as DreamSphere));
+  const options = def.kind === "refine" && matching.length ? matching : ready;
+  const deck = [...personal.slice(0, aiShare), ...options];
+  if (!deck.length) deck.push(...DREAM_CARDS_ALL().map((card) => fromSeed(card, locale)).filter(fresh));
   const unique = deck.filter((card, index) => deck.findIndex((other) => other.title === card.title) === index);
   return unique.slice(0, 18);
 }

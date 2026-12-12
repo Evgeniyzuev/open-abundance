@@ -25,6 +25,8 @@ type Props = {
   round?: number;
   /** Only the wish map, without swiping. */
   mapOnly?: boolean;
+  initialState?: DreamState;
+  mapStatus?: "open" | "claim" | "tomorrow" | "locked" | "done";
   challengeId?: string | null;
   /** Wishes the level has just reached: the map opens with them glowing (lib/dreamRounds.ts newUnlocks). */
   unlockIds?: string[];
@@ -40,7 +42,7 @@ type Props = {
  * «Ты хочешь X, но…» → wish board with levels → +$1 Core, the path ladder and the first task. Round 2 the
  * next day: 3 more from the person's spheres → board → Nova.
  */
-export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockIds = [], challengeId = null, notifyChallengeId = null, onAnswered = () => undefined, onDone, onClose }: Props) {
+export default function DreamFeed({ locale, round = 1, mapOnly = false, initialState, mapStatus, unlockIds = [], challengeId = null, notifyChallengeId = null, onAnswered = () => undefined, onDone, onClose }: Props) {
   const def = round > 1 ? dreamRoundDef(round) : null;
   const [deck, setDeck] = useState<DreamCard[]>(() => (round === 1 && !mapOnly ? dreamDeck(locale) : []));
   // Round 1 stops at 5 likes; rounds 2-5 go through the whole deck, as many likes as the person wants (Evgen 2026-12-10).
@@ -59,6 +61,7 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
   const [obstacle, setObstacle] = useState<string | null>(null);
   const [mainId, setMainId] = useState<string | null>(null);
   const [reward, setReward] = useState<{ claimed: boolean; core: number | null } | null>(null);
+  const proofRecorded = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [character, setCharacter] = useState<CharacterChoice>({ key: "nova" });
@@ -75,11 +78,13 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
     if (round === 1 && !mapOnly) return;
     let cancelled = false;
     void (async () => {
-      let state = emptyDreamState();
-      try {
-        const response = await fetchWithSupabaseAuth("/api/dreams/state", { cache: "no-store" }, { authRequired: true });
-        if (response.ok) state = { ...state, ...((await response.json()) as DreamState) };
-      } catch { /* an empty map */ }
+      let state = initialState ?? emptyDreamState();
+      if (!initialState) {
+        try {
+          const response = await fetchWithSupabaseAuth("/api/dreams/state", { cache: "no-store" }, { authRequired: true });
+          if (response.ok) state = { ...state, ...((await response.json()) as DreamState) };
+        } catch { /* an empty map */ }
+      }
       // Round 1 finished before the server kept its cards: take what this device remembers.
       try {
         const local = parseDreamRound(window.localStorage.getItem(DREAM_STORAGE.round1));
@@ -104,8 +109,9 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
         }
       } catch { /* ready cards only */ }
       if (cancelled) return;
-      setDeck(dreamRoundDeck(round, state, locale, ai));
-      setPhase("swipe");
+      const cards = dreamRoundDeck(round, state, locale, ai);
+      setDeck(cards);
+      setPhase(cards.length ? "swipe" : "board");
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
@@ -228,14 +234,16 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
     setSaving(true);
     setError(null);
     try {
-      const response = await fetchWithSupabaseAuth("/api/challenges/progress", {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ verificationLogic: "first_step_motive", proofKey: "motive_chosen", motives: lifeQuestMotives(item.card.sphere ?? dreamSphere(item.card.category)), note: item.card.title.slice(0, 200), dream: { seen: deck.slice(0, Math.max(0, Math.min(index, deck.length))).map((item) => item.id), obstacle } })
-      }, { authRequired: true });
-      // An already answered first step is fine: the person still gets the board and Nova.
-      if (!response.ok && response.status >= 500) throw new Error("save_failed");
+      if (!proofRecorded.current) {
+        const response = await fetchWithSupabaseAuth("/api/challenges/progress", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ verificationLogic: "first_step_motive", proofKey: "motive_chosen", motives: lifeQuestMotives(item.card.sphere ?? dreamSphere(item.card.category)), note: item.card.title.slice(0, 200), dream: { seen: deck.slice(0, Math.max(0, Math.min(index, deck.length))).map((item) => item.id), obstacle } })
+        }, { authRequired: true });
+        if (!response.ok || !(await response.json()).recorded) throw new Error("save_failed");
+        proofRecorded.current = true;
+      }
       const result = await claimQuest(challengeId);
       try {
         window.localStorage.setItem(DREAM_STORAGE.done, "1");
@@ -263,8 +271,10 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
         body: JSON.stringify({ challengeId: id })
       }, { authRequired: true });
       const payload = (await check.json().catch(() => ({}))) as { completed?: boolean; rewardClaimed?: boolean; core?: { balance?: number } | null };
-      return { claimed: Boolean(check.ok && payload.completed && payload.rewardClaimed), core: typeof payload.core?.balance === "number" ? payload.core.balance : null };
-    } catch {
+      if (!check.ok || !payload.completed) throw new Error("check_failed");
+      return { claimed: Boolean(payload.rewardClaimed), core: typeof payload.core?.balance === "number" ? payload.core.balance : null };
+    } catch (reason) {
+      if (initialState || def) throw reason;
       return { claimed: false, core: null };
     }
   }
@@ -275,20 +285,40 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
     setSaving(true);
     setError(null);
     try {
-      const response = await fetchWithSupabaseAuth("/api/challenges/progress", {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ verificationLogic: def.logic, proofKey: DREAM_ROUND_PROOF, dream: { seen: deck.slice(0, Math.max(0, Math.min(index, deck.length))).map((item) => item.id), obstacle } })
-      }, { authRequired: true });
-      if (!response.ok && response.status >= 500) throw new Error("save_failed");
-      const recorded = ((await response.json().catch(() => ({}))) as { recorded?: boolean }).recorded !== false;
-      const result = recorded ? await claimQuest(challengeId ?? server.challengeIds[String(round)] ?? null) : { claimed: false, core: null };
+      if (!proofRecorded.current) {
+        const response = await fetchWithSupabaseAuth("/api/challenges/progress", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ verificationLogic: def.logic, proofKey: DREAM_ROUND_PROOF, dream: { seen: deck.slice(0, Math.max(0, Math.min(index, deck.length))).map((item) => item.id), obstacle } })
+        }, { authRequired: true });
+        if (!response.ok || !(await response.json()).recorded) throw new Error("save_failed");
+        proofRecorded.current = true;
+      }
+      const id = challengeId ?? server.challengeIds[String(round)];
+      if (!id) throw new Error("missing_challenge");
+      const result = await claimQuest(id);
       setReward(result);
       if (result.claimed) playUiSound("reward");
       trackProductEvent("dream_round_done", { round, liked: liked.length, claimed: result.claimed });
       onAnswered();
       setPhase("map");
+    } catch {
+      setError(dreamUi("error", locale));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function collectPendingReward() {
+    if (!challengeId || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await claimQuest(challengeId);
+      setReward(result);
+      if (result.claimed) playUiSound("reward");
+      onAnswered();
     } catch {
       setError(dreamUi("error", locale));
     } finally {
@@ -358,28 +388,30 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
 
   if (phase === "board") {
     return (
-      <div key={phase} className="dream-feed dream-finale" role="dialog" aria-modal="true">
+      <div key={phase} className="dream-feed dream-finale dream-board" role="dialog" aria-modal="true">
         <button className="dream-close" type="button" aria-label={dreamUi("close", locale)} onClick={round === 1 ? onClose : onDone}><X size={22} /></button>
-        {nova("smile")}
+        <div className="dream-board-host">{nova("smile")}</div>
+        <small className="dream-board-round">{roundUi("roundLabel", locale, { n: round })}</small>
         <h2 className="dream-finale-title">{liked.length ? dreamUi("boardTitle", locale) : dreamUi("empty", locale)}</h2>
         {liked.length ? <p className="dream-finale-say">{dreamUi("boardSay", locale)}</p> : null}
         <div className="dream-finale-list">
           {liked.map((item) => (
-            <button key={item.card.id} type="button" className="dream-board-item" data-main={item.card.id === mainItem?.card.id} disabled={saving} onClick={() => setMainId(item.card.id)}>
+            <button key={item.card.id} type="button" className="dream-board-item" aria-pressed={item.card.id === mainItem?.card.id} disabled={saving} onClick={() => setMainId(item.card.id)}>
               {thumb(item.card)}
               <span className="dream-board-text">
                 <b>{item.card.title}</b>
                 <small>{levelText(item.card)}</small>
-                {item.card.level > 0 ? <em>{dreamUi("firstStep", locale, { step: item.card.step })}</em> : null}
+                {item.card.id === mainItem?.card.id && item.card.step ? <em>{dreamUi("firstStep", locale, { step: item.card.step })}</em> : null}
               </span>
-              {item.card.id === mainItem?.card.id ? <strong>{dreamUi("mainPick", locale)}</strong> : null}
             </button>
           ))}
         </div>
-        {liked.length === 0 ? <button className="dream-start" type="button" onClick={round === 1 ? onClose : onDone}>{dreamUi("close", locale)}</button>
-          : round === 1 ? <button className="dream-start" type="button" disabled={saving} onClick={() => void claim()}>{saving ? dreamUi("saving", locale) : dreamUi("claim", locale)}</button>
-          : <button className="dream-start" type="button" disabled={saving} onClick={() => void claimRound()}>{saving ? dreamUi("saving", locale) : roundUi("claimRound", locale)}</button>}
-        {error ? <p className="dream-error" role="alert">{error}</p> : null}
+        <div className="dream-board-actions">
+          {liked.length === 0 ? <button className="dream-start" type="button" onClick={round === 1 ? onClose : onDone}>{dreamUi("close", locale)}</button>
+            : round === 1 ? <button className="dream-start" type="button" disabled={saving} onClick={() => void claim()}>{saving ? dreamUi("saving", locale) : dreamUi("claim", locale)}</button>
+            : <button className="dream-start" type="button" disabled={saving} onClick={() => void claimRound()}>{saving ? dreamUi("saving", locale) : roundUi("claimRound", locale)}</button>}
+          {error ? <p className="dream-error" role="alert">{error}</p> : null}
+        </div>
       </div>
     );
   }
@@ -438,6 +470,14 @@ export default function DreamFeed({ locale, round = 1, mapOnly = false, unlockId
           </>
         ) : null}
         <h3 className="dream-map-title">{roundUi(mapOnly ? "myMap" : "map", locale)}</h3>
+        {mapStatus === "claim" && !reward ? (
+          <button type="button" className="dream-start" disabled={saving} onClick={() => void collectPendingReward()}>
+            {saving ? dreamUi("saving", locale) : roundUi("claim", locale)}
+          </button>
+        ) : null}
+        {error ? <p className="dream-error" role="alert">{error}</p> : null}
+        {mapStatus === "tomorrow" && def ? <p className="dream-map-say">{roundUi("nextTomorrow", locale, { n: round, title: def.title[locale === "ru" ? "ru" : "en"] })}</p> : null}
+        {mapStatus === "done" || mapStatus === "locked" ? <p className="dream-map-say">{roundUi(mapStatus === "done" ? "seriesDone" : "locked", locale)}</p> : null}
         <WishMap stars={stars} userLevel={userLevel} locale={locale} burst={unlockIds} stepFor={stepFor} onStep={chooseStep} />
         {stepChosen ? <p className="dream-map-say"><b>{roundUi("stepChosen", locale)}</b></p> : null}
         <p className="dream-map-say">{roundUi("mapSay", locale)}</p>

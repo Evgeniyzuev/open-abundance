@@ -99,3 +99,28 @@ assert.equal(parseTodayStep(JSON.stringify({ wishId: "a", title: "T", step: "S",
 assert.equal(parseTodayStep("x"), null);
 assert.match(dreamUnlockPrompt("Авто", 15000, 18, "ru"), /рассрочку/);
 console.log("dream map steps ok");
+
+// Wishes opens the actual quest, including a recorded round awaiting its reward.
+const { currentDreamRound } = rounds;
+const start = { ...emptyDreamState(), challengeIds: { 1: "first", 2: "secondRound", 3: "third" } };
+assert.deepEqual(currentDreamRound(start, now), { round: 1, status: "open", challengeId: "first" });
+const yesterday = new Date(2026, 11, 9, 21).toISOString();
+const secondRound = { ...start, doneAt: { 1: yesterday }, completed: { 1: true } };
+assert.equal(currentDreamRound({ ...secondRound, completed: {} }, now).status, "claim");
+assert.deepEqual(currentDreamRound(secondRound, now), { round: 2, status: "open", challengeId: "secondRound" });
+const pending = { ...secondRound, doneAt: { 1: yesterday, 2: now.toISOString() } };
+assert.deepEqual(currentDreamRound(pending, now), { round: 2, status: "claim", challengeId: "secondRound" });
+const tomorrow = { ...pending, completed: { 1: true, 2: true } };
+assert.equal(currentDreamRound(tomorrow, now).status, "tomorrow");
+assert.deepEqual(currentDreamRound(tomorrow, new Date(2026, 11, 11)), { round: 3, status: "open", challengeId: "third" });
+assert.equal(currentDreamRound({ ...start, completed: { 1: true, 2: true, 3: true, 4: true, 5: true } }, now).status, "done");
+const exhausted = { ...start, seen: deck.map(card => card.id) };
+const allNew = [2, 3, 4, 5].flatMap(n => dreamRoundDeck(n, exhausted, "ru").filter(card => card.imageUrl));
+assert.equal(allNew.length, 14);
+assert.equal(new Set(allNew.map(card => card.id)).size, allNew.length);
+for (const card of allNew) {
+  assert.ok(!exhausted.seen.includes(card.id));
+  assert.equal(dreamStepFor(card.title, "ru"), card.step);
+}
+assert.ok(dreamRoundDeck(3, { ...exhausted, wishes: state.wishes }, "ru").some(card => card.id === "fund"));
+console.log("current round and fresh ideas ok");

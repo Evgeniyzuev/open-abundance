@@ -1998,7 +1998,6 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .video-cover-field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .video-cover-field.needed { border-color: var(--accent-fill); background: var(--accent-soft); }
 .video-cover-field.needed .video-cover-field-copy strong { color: var(--accent-fill); }
-.small-wish-page .modal-header h2 { font-size: 1.375rem; }
 .small-wish-options { display: grid; gap: 24px; width: min(100%, 520px); margin: 12px auto; }
 .small-wish-options h3 { margin: 0; font-size: 1.0625rem; font-weight: 500; }
 .small-wish-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }

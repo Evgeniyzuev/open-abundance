@@ -25,7 +25,10 @@ import {
 import { PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, storePrimaryWish, type PrimaryWishSummary } from "@/lib/wishJourney";
 import ProtectedImage from "@/components/ProtectedImage";
 import TaskStepSuggester from "@/components/TaskStepSuggester";
-import ValuesGoalsActivity from "@/components/ValuesGoalsActivity";
+import { createPortal } from "react-dom";
+import DreamFeed from "@/components/DreamFeed";
+import { currentDreamRound, type DreamState } from "@/lib/dreamRounds";
+import { useHistoryLayer } from "@/lib/historyLayer";
 import WishWoopSheet from "@/components/WishWoopSheet";
 import { saveTask } from "@/lib/tasksStore";
 import { todayKey } from "@/lib/taskSchedule";
@@ -45,7 +48,7 @@ type RecommendedWish = Pick<
 >;
 type WishStatus = Wish["status"];
 type WishVisibility = Wish["visibility"];
-type WishTab = "recommended" | "mine" | "completed";
+type WishTab = "recommended" | "mine" | "completed" | "small";
 type LocaleText = Json;
 
 type WishesResponse = {
@@ -122,7 +125,17 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
   const [recommendedWishes, setRecommendedWishes] = useState<RecommendedWish[]>([]);
   const [attachedContent, setAttachedContent] = useState<Record<string, AttachedWishContent[]>>({});
   const [activeTab, setActiveTab] = useState<WishTab>("recommended");
-  const [panel, setPanel] = useState<"menu" | "values" | "small" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "round" | null>(null);
+  const [roundRefresh, setRoundRefresh] = useState(0);
+  const scrollPositions = useRef<Partial<Record<WishTab, number>>>({});
+  const tabTitle = (tab: WishTab) => tab === "small" ? t("wishes.dock.small") : t(`wishes.tabs.${tab}`);
+
+  function selectTab(tab: WishTab) {
+    scrollPositions.current[activeTab] = window.scrollY;
+    setActiveTab(tab);
+    setPanel(null);
+    requestAnimationFrame(() => window.scrollTo({ top: scrollPositions.current[tab] ?? 0, behavior: "instant" }));
+  }
   const [selectedWish, setSelectedWish] = useState<SelectedWish | null>(null);
   const [completingWish, setCompletingWish] = useState<Wish | null>(null);
   const [editingWish, setEditingWish] = useState<Wish | null>(null);
@@ -233,7 +246,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
     return () => {
       mounted = false;
     };
-  }, [active, focusNonce, refreshNonce, t, user, userLoading]);
+  }, [active, focusNonce, refreshNonce, roundRefresh, t, user, userLoading]);
 
   async function createWish(values: FormState) {
     setErrorMessage(null);
@@ -371,7 +384,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
   return (
     <section className="wishes-screen">
       <header className="wish-heading">
-        <h1>{activeTab === "recommended" ? t("app.nav.desires") : t(`wishes.tabs.${activeTab}`)}</h1>
+        <h1>{activeTab === "recommended" ? t("app.nav.desires") : tabTitle(activeTab)}</h1>
         {isRefreshing && wishes.length > 0 ? <span className="wish-tabs-spinner" role="status" aria-label={t("wishes.refreshing")} /> : null}
         {status !== "unauthenticated" ? (
           <button type="button" aria-label={t("wishes.tabs.label")} aria-haspopup="dialog" onClick={() => setPanel("menu")}>
@@ -382,38 +395,22 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
       {active && panel === "menu" ? (
         <Sheet className="wish-menu" titleId="wish-menu-title" title={t("app.nav.desires")} closeLabel={t("app.common.close")} onClose={() => setPanel(null)}>
           <nav aria-label={t("wishes.tabs.label")}>
-            {(["recommended", "mine", "completed"] as const).map((tab) => (
-              <button key={tab} type="button" aria-current={activeTab === tab || undefined} onClick={() => {
-                setActiveTab(tab);
-                setPanel(null);
-              }}>
-                {t(`wishes.tabs.${tab}`)}
+            {(["recommended", "mine", "completed", "small"] as const).map((tab) => (
+              <button key={tab} type="button" aria-current={activeTab === tab || undefined} onClick={() => selectTab(tab)}>
+                {tabTitle(tab)}
                 {activeTab === tab ? <Check size={18} /> : null}
               </button>
             ))}
-            {status === "ready" ? (
-              <button type="button" onClick={() => setPanel("small")}>{t("wishes.dock.small")}</button>
-            ) : null}
-            <button type="button" onClick={() => setPanel("values")}>{t("wishes.dock.values")}</button>
+            <button type="button" onClick={() => setPanel("round")}>{t("wishes.dock.values")}</button>
           </nav>
         </Sheet>
       ) : null}
-      {active && panel === "small" ? (
-        <Sheet fullscreen className="small-wish-page" titleId="small-wish-title" title={t("wishes.dock.small")} closeLabel={t("app.common.close")} onClose={() => setPanel(null)}>
-          <SmallWishOffer
-            coreBalance={Math.max(0, core?.balance ?? 0)}
-            wishes={myWishes}
-            onAdd={async (wish) => {
-              await createWish(smallWishToForm(wish, locale));
-              setPanel((current) => current === "small" ? null : current);
-            }}
-          />
-        </Sheet>
-      ) : null}
-      {active && panel === "values" ? (
-        <Sheet fullscreen className="values-sheet" closeLabel={t("app.common.close")} title={t("values.sheetTitle")} titleId="values-sheet-title" onClose={() => setPanel(null)}>
-          <ValuesGoalsActivity locale={locale} t={t} />
-        </Sheet>
+      {active && panel === "round" && user ? createPortal(
+        <CurrentDreamRound key={user.id} locale={locale} onClose={() => {
+          setPanel(null);
+          setRoundRefresh((value) => value + 1);
+        }} />,
+        document.body
       ) : null}
       {errorMessage && status === "ready" ? <p className="finance-error neutral">{errorMessage}</p> : null}
       {status === "loading" && wishes.length === 0 ? <WishState title={t("app.common.loading")} description={t("wishes.loading.description")} /> : null}
@@ -423,10 +420,17 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
 
       {status !== "unauthenticated" && (status === "ready" || wishes.length > 0 || recommendedWishes.length > 0) ? (
         <>
+          {activeTab === "small" ? (
+            <SmallWishOffer
+              coreBalance={Math.max(0, core?.balance ?? 0)}
+              wishes={myWishes}
+              onAdd={(wish) => createWish(smallWishToForm(wish, locale))}
+            />
+          ) : null}
           {activeTab === "recommended" ? (
             <WishSection id="wish-panel-recommended" label={t("wishes.tabs.recommended")} emptyText={t("wishes.emptyRecommendations")} itemsCount={recommendedWishes.length}>
               {recommendedWishes.slice(0, 3).map(renderRecommendation)}
-              <button className="wish-discover" type="button" onClick={() => setPanel("values")}>
+              <button className="wish-discover" type="button" onClick={() => setPanel("round")}>
                 <Sparkles size={20} />
                 {t("wishes.dock.values")}
                 <ChevronRight size={18} />
@@ -704,6 +708,54 @@ function firstWishToForm(category: FirstWishCategory, option: FirstWishOption, l
     visibility: "private",
     sourceRecommendedWishId: null
   };
+}
+
+/** Resolve on each opening, including after midnight or progress on another device. */
+function CurrentDreamRound({ locale, onClose }: { locale: AppLocale; onClose: () => void }) {
+  const { t } = useUserContext();
+  const [entry, setEntry] = useState<{ state: DreamState; target: ReturnType<typeof currentDreamRound> } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const close = useHistoryLayer(true, onClose);
+
+  useEffect(() => {
+    let cancelled = false;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    void (async () => {
+      try {
+        const response = await fetchWithSupabaseAuth("/api/dreams/state", { cache: "no-store" }, { authRequired: true });
+        if (!response.ok) throw new Error();
+        const state = await response.json() as DreamState;
+        const target = currentDreamRound(state, new Date());
+        if (!target.challengeId && target.status !== "done") throw new Error();
+        if (!cancelled) setEntry({ state, target });
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => { cancelled = true; document.body.style.overflow = previous; };
+  }, []);
+
+  if (!entry) return (
+    <div className="dream-feed dream-finale" role="dialog" aria-modal="true">
+      <button className="dream-close" type="button" aria-label={t("app.common.close")} onClick={close}><X size={22} /></button>
+      <p role="status">{t(failed ? "wishes.error" : "app.common.loading")}</p>
+    </div>
+  );
+  const { target, state } = entry;
+  return (
+    <DreamFeed
+      locale={locale}
+      round={target.round}
+      initialState={state}
+      challengeId={target.challengeId}
+      mapOnly={target.status !== "open"}
+      mapStatus={target.status}
+      onAnswered={() => window.dispatchEvent(new CustomEvent("oa:life-choices-answered"))}
+      onDone={close}
+      onClose={close}
+    />
+  );
 }
 
 function smallWishToForm(wish: SmallWish, locale: AppLocale): FormState {

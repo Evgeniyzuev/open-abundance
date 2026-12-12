@@ -5,6 +5,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* Height of the top tab bar below --safe-top; 0 in Telegram full-screen mode, where the tabs sit between Telegram's buttons. */
   --top-nav-height: 48px;
+  --bottom-nav-height: 66px;
   --bg: #f2f2f7;
   --surface: #ffffff;
   --surface-soft: #f7f8fb;
@@ -352,17 +353,27 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .app-view[hidden] { display: none; }
 .glass-tabbar { position: fixed; inset-inline-start: 0; inset-inline-end: 0; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; gap: 4px; border: 1px solid var(--nav-border); background: var(--nav-glass); box-shadow: var(--shadow-soft), inset 0 1px 0 var(--nav-highlight); -webkit-backdrop-filter: blur(28px) saturate(1.65); backdrop-filter: blur(28px) saturate(1.65); transform: translateY(0); transition: transform 180ms ease, opacity 180ms ease, width 180ms ease, height 180ms ease, border-radius 180ms ease, padding 180ms ease; }
 .top-tabbar { top: 0; min-height: calc(var(--top-nav-height) + var(--safe-top)); padding: var(--safe-top) 10px 0; border-bottom-color: var(--nav-border); box-shadow: 0 8px 24px rgba(25,25,35,0.08), inset 0 1px 0 var(--nav-highlight); }
-.bottom-tabbar { bottom: 0; min-height: calc(54px + var(--safe-bottom)); padding: 0 10px var(--safe-bottom); border-top-color: var(--nav-border); box-shadow: 0 -8px 24px rgba(25,25,35,0.08), inset 0 1px 0 var(--nav-highlight); }
-.glass-tabbar.nav-collapsed { inset-inline-start: max(16px, calc(env(safe-area-inset-left, 0px) + 16px)); inset-inline-end: auto; width: 60px; height: 60px; min-height: 60px; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; gap: 0; padding: 0; border-radius: 999px; box-shadow: 0 12px 32px rgba(25,25,35,0.16), inset 0 1px 0 var(--nav-highlight); transform: none; opacity: 1; pointer-events: auto; }
-.top-tabbar.nav-collapsed { top: max(16px, calc(var(--safe-top) + 16px)); }
-.bottom-tabbar.nav-collapsed { bottom: max(16px, calc(var(--safe-bottom) + 16px)); }
+.bottom-tabbar { bottom: 0; min-height: calc(var(--bottom-nav-height) + var(--safe-bottom)); padding: 0 10px var(--safe-bottom); border-top-color: var(--nav-border); box-shadow: 0 -8px 24px rgba(25,25,35,0.08), inset 0 1px 0 var(--nav-highlight); }
+.glass-tabbar.nav-collapsed {
+  --diameter: 44px;
+  inset-inline-start: calc(env(safe-area-inset-left, 0px) + 6px);
+  inset-inline-end: auto;
+  width: var(--diameter); height: var(--diameter); min-height: var(--diameter);
+  grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr;
+  gap: 0; padding: 0; border: 0; border-radius: 999px;
+  box-shadow: 0 3px 12px rgba(25,25,35,0.12), inset 0 0 0 1px var(--nav-border);
+}
+.glass-tabbar.nav-collapsed:dir(rtl) { inset-inline-start: calc(env(safe-area-inset-right, 0px) + 6px); }
+/* Keep clear of Telegram's native close button when the top tabs share its row. */
+.top-tabbar.nav-collapsed { top: calc(var(--safe-top) + max(2px, (var(--top-nav-height) - var(--diameter)) / 2)); }
+.bottom-tabbar.nav-collapsed { bottom: calc(var(--safe-bottom) + (var(--bottom-nav-height) - var(--diameter)) / 2); }
 .nav-collapse-button { width: 100%; height: 100%; display: inline-flex; align-items: center; justify-content: center; border-radius: inherit; background: transparent; color: var(--text); }
 .nav-collapse-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
-.nav-collapse-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; }
+.nav-collapse-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
+.nav-collapse-icon svg { width: 22px; height: 22px; }
 .nav-collapse-icon .tab-unread-dot { top: -2px; inset-inline-end: -3px; border-color: var(--nav-glass); }
 .glass-tabbar.nav-collapsed .tab-unread-dot { border-color: var(--nav-glass); }
 .tab-button { min-width: 0; height: 40px; border-radius: 14px; background: transparent; color: var(--muted); font-size: 28px; line-height: 1; }
 .tab-button span { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; }
 .tab-button-icon { position: relative; }
-.bottom-tabbar:not(.nav-collapsed) { min-height: calc(66px + var(--safe-bottom)); }
 .bottom-tabbar .tab-button { height: auto; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 0; }

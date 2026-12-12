@@ -250,7 +250,7 @@ assert.match(read("components/FeedPostGallery.tsx"), /hasBeenSeen/, "story impre
   assert.equal(formatUsd(4), "$4");
   const coreCopy = fillNudgeCopy(NEXT_STEPS.core.copy, { name: "Аня", core: 12.5, tasks: null });
   assert.equal(coreCopy.ru.title, "Аня, у тебя $12.50 в Core");
-  assert.equal(coreCopy.ru.button, "Открыть квесты");
+  assert.equal(coreCopy.ru.button, "Открыть задания");
   assert.equal(coreCopy.en.title, "Аня, you have $12.50 in Core");
   const taskCopy = fillNudgeCopy(NEXT_STEPS.tasks.copy, { name: null, core: 0, tasks: { count: 3, amount: 4, challengeIds: [] } });
   assert.equal(taskCopy.ru.title, "На сегодня для тебя 3 задания", "without a name the sentence starts with a capital");
@@ -268,7 +268,7 @@ assert.match(read("components/FeedPostGallery.tsx"), /hasBeenSeen/, "story impre
   }
 
   const route = read("app/api/internal/coordinator/nudges/route.ts");
-  assert.ok(route.includes("COORDINATOR_NUDGES_ENABLED") && route.includes("dryRun: !enabled"), "sending needs the switch");
+  assert.ok(route.includes("COORDINATOR_NUDGES_ENABLED") && route.includes("enabled ? await runCoordinatorNudges(db, { dryRun: false"), "sending needs the switch");
   assert.ok(route.includes("TON_SCANNER_SECRET") && route.includes("isGrowthOperator"), "cron secret or operator only");
   const sender = read("lib/coordinatorNudges.ts");
   assert.ok(sender.includes('p_category: "reminders"'), "users can mute through the reminders preference");

@@ -1071,11 +1071,13 @@
 .public-profile-modal { position: relative; justify-items: center; text-align: center; }
 .modal-close { position: absolute; top: 10px; inset-inline-end: 10px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--surface-muted); color: var(--muted); }
 .finance-error.neutral { color: var(--muted); text-align: center; }
-.wallet-action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 4px; }
+.wallet-p2p-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; justify-self: start; }
+[dir="rtl"] .wallet-p2p-back svg { transform: scaleX(-1); }
+.wallet-action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 4px; }
 .wallet-action-button { min-height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; background: var(--surface); color: var(--blue); box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
 .wallet-action-icon-wrap { width: 36px; height: 36px; border-radius: 999px; background: var(--accent-fill); color: white; display: flex; align-items: center; justify-content: center; }
 .wallet-action-svg { width: 18px; height: 18px; }
-.wallet-action-label { font-size: 0.6875rem; font-weight: 600; color: var(--blue); }
+.wallet-action-label { overflow-wrap: anywhere; max-width: 100%; font-size: 0.6875rem; font-weight: 600; color: var(--blue); }
 .economy-metrics-panel { display: grid; gap: 10px; margin: 10px 4px 0; border-radius: 16px; padding: 13px; background: var(--surface); box-shadow: var(--shadow); text-align: start; }
 .economy-metrics-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .economy-metrics-header > div { min-width: 0; display: grid; gap: 3px; }

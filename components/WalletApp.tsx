@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Calculator } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Calculator } from "lucide-react";
 import CoreCtaButton from "@/components/CoreCtaButton";
 import CoreIncomeTicker from "@/components/CoreIncomeTicker";
 import dynamic from "next/dynamic";
@@ -37,7 +37,7 @@ const CoreScene3D = dynamic(() => import("@/components/CoreScene3D"), { ssr: fal
 
 export type { WalletCalculatorRequest } from "@/components/wallet/walletTypes";
 
-export default function WalletApp({ active, activeTab, calculatorRequest, refreshNonce, onRefresh }: { active: boolean; activeTab: WalletTab; calculatorRequest?: WalletCalculatorRequest | null; refreshNonce: number; onRefresh: () => Promise<void> }) {
+export default function WalletApp({ active, activeTab, onWalletTab, calculatorRequest, refreshNonce, onRefresh }: { active: boolean; activeTab: WalletTab; onWalletTab: (tab: "wallet" | "p2p") => void; calculatorRequest?: WalletCalculatorRequest | null; refreshNonce: number; onRefresh: () => Promise<void> }) {
   const { core, wallet, user, loading, error, locale, applyServerData, refreshUserData, t } = useUserContext();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyRows, setHistoryRows] = useState<CoreHistoryRow[] | null>(null);
@@ -775,6 +775,12 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
                   </div>
                   <span className="wallet-action-label">{t("wallet.withdraw.title")}</span>
                 </button>
+                <button className="wallet-action-button" type="button" onClick={() => onWalletTab("p2p")}>
+                  <div className="wallet-action-icon-wrap">
+                    <ArrowLeftRight className="wallet-action-svg" aria-hidden="true" />
+                  </div>
+                  <span className="wallet-action-label">{t("app.nav.p2p")}</span>
+                </button>
               </div>
               <div className="px-4 mb-6" style={{ marginTop: 8 }}>
                 <CoreCtaButton
@@ -1170,7 +1176,14 @@ export default function WalletApp({ active, activeTab, calculatorRequest, refres
         />
       ) : null}
 
-      {user && activeTab === "p2p" ? <P2PWalletPanel active={active} /> : null}
+      {user && activeTab === "p2p" ? (
+        <>
+          <button type="button" className="text-button wallet-p2p-back" onClick={() => onWalletTab("wallet")}>
+            <ArrowLeft size={17} aria-hidden="true" />{t("app.nav.wallet")}
+          </button>
+          <P2PWalletPanel active={active} />
+        </>
+      ) : null}
       {marketDetailListing ? (
         <MarketplaceListingDetailModal
           listing={marketDetailListing}

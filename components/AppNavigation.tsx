@@ -118,8 +118,7 @@ const goalTabs: GoalTab[] = [
 const walletTabs: TopTab[] = [
   { id: "wallet", titleKey: "app.nav.wallet", icon: Wallet },
   { id: "core", titleKey: "wallet.core", icon: CoreSeedIcon },
-  { id: "market", titleKey: "app.nav.market", icon: ShoppingBag },
-  { id: "p2p", titleKey: "app.nav.p2p", icon: Wallet }
+  { id: "market", titleKey: "app.nav.market", icon: ShoppingBag }
 ];
 
 const challengeTabs: TopTab[] = [
@@ -163,8 +162,7 @@ const places: Array<{ id: PlaceId; titleKey: MessageKey; icon: LucideIcon; tabs:
     { id: "wallet.core", titleKey: "wallet.core", icon: CoreSeedIcon },
     { id: "goals.backpack", titleKey: "app.nav.backpack", icon: Backpack },
     { id: "wallet.wallet", titleKey: "app.nav.wallet", icon: Wallet },
-    { id: "wallet.market", titleKey: "app.nav.market", icon: ShoppingBag },
-    { id: "wallet.p2p", titleKey: "app.nav.p2p", icon: Wallet }
+    { id: "wallet.market", titleKey: "app.nav.market", icon: ShoppingBag }
   ] },
   { id: "community", titleKey: "social.people.title", icon: Users, tabs: [
     { id: "people.people", titleKey: "social.people.section.contacts", icon: UserRound },
@@ -969,6 +967,7 @@ export default function AppNavigation() {
           <WalletApp
             active={showWallet}
             activeTab={activeWalletTab}
+            onWalletTab={setActiveWalletTab}
             calculatorRequest={walletCalculatorRequest}
             refreshNonce={refreshNonce}
             onRefresh={() => requestServerRefresh("wallet")}
@@ -1222,7 +1221,8 @@ function getActiveTopTab(
   if (mainTab === "home") return homeTab;
   if (mainTab === "goals") return goalTab;
   if (mainTab === "challenges") return challengeTab;
-  if (mainTab === "wallet") return walletTab;
+  // P2P keeps its deep link and history entry, but belongs to the wallet action grid.
+  if (mainTab === "wallet") return walletTab === "p2p" ? "wallet" : walletTab;
   if (mainTab === "people") return socialTab;
   return undefined;
 }

@@ -29,6 +29,7 @@ assert.equal(summarizeWishPrice(0, 5).size, "free");
 assert.equal(new Set(SMALL_WISHES.map((wish) => wish.key)).size, SMALL_WISHES.length);
 for (const kind of ["help", "habit", "money"]) assert.ok(SMALL_WISHES.some((wish) => wish.kind === kind), kind);
 for (const wish of SMALL_WISHES) {
+  assert.equal(new URL(wish.imageUrl).protocol, "https:", wish.key);
   assert.ok(wish.kind === "money" ? wish.price > 0 && wish.price <= 30 : wish.price === 0, wish.key);
   assert.equal(matchSmallWish(wish.title.ru)?.key, wish.key);
   assert.equal(matchSmallWish(`  ${wish.title.en.toUpperCase()} `)?.key, wish.key);

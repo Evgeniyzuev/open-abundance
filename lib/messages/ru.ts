@@ -3570,7 +3570,7 @@ const ru: Record<string, string> = {
   "social.blog.videoCoverCancel": "Отменить",
   "social.blog.videoCoverSaveHint": "Обложка сохранится вместе с постом.",
   "wishes.small.label": "Маленькое желание",
-  "wishes.small.title": "Начни с маленького желания",
+  "wishes.small.title": "Что порадует тебя сегодня?",
   "wishes.small.description": "Его можно исполнить уже сейчас: помогут люди, Нова и сообщество. Возьми одно, если хочется.",
   "wishes.small.kind.help": "Помогут участники",
   "wishes.small.kind.habit": "Привычка на {days} дн. с Новой",

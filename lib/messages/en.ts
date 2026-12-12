@@ -3570,7 +3570,7 @@ const en = {
   "social.blog.videoCoverCancel": "Cancel",
   "social.blog.videoCoverSaveHint": "The cover is saved together with the post.",
   "wishes.small.label": "Small wish",
-  "wishes.small.title": "Start with a small wish",
+  "wishes.small.title": "What would brighten your day?",
   "wishes.small.description": "It can come true now: people, Nova and the community help. Take one if you like.",
   "wishes.small.kind.help": "Members help",
   "wishes.small.kind.habit": "A {days}-day habit with Nova",

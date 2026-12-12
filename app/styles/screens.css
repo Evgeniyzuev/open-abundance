@@ -393,26 +393,21 @@
 .onboarding-theme-mission .onboarding-progress i, .onboarding-theme-stories .onboarding-progress i, .onboarding-theme-program .onboarding-progress i { background: rgba(255,255,255,0.32); }
 .onboarding-theme-mission .onboarding-progress i.active, .onboarding-theme-stories .onboarding-progress i.active, .onboarding-theme-program .onboarding-progress i.active { background: #fff; }
 .wishes-screen { width: min(100%, 610px); margin: 0 auto; padding: 0 16px 20px; }
-.wish-heading { display: flex; align-items: center; gap: 12px; margin: -16px 0 20px; }
-.wish-heading h1 { margin: 0; font-size: 1.875rem; letter-spacing: -.03em; }
+.wish-heading { display: flex; align-items: center; gap: 12px; margin: -16px 0 12px; min-height: 44px; }
+.wish-heading h1 { margin: 0; font-size: 1.375rem; letter-spacing: -.03em; }
 .wish-heading button { display: grid; place-items: center; margin-inline-start: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--text); }
 .wish-menu nav button, .wish-discover { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px; text-align: start; font-size: 1rem; font-weight: 600; color: var(--text); background: transparent; }
 .wish-menu nav button[aria-current] { justify-content: space-between; color: var(--blue); }
-.wish-menu .small-wish-offer { margin-top: 12px; border-top: 1px solid var(--line-subtle); padding-top: 12px; }
-.wish-menu .values-feed-card.compact { margin: 0; box-shadow: none; background: var(--accent-soft); }
-.wish-menu .values-feed-card.compact .values-feed-copy strong { white-space: normal; }
-.wish-menu .small-wish-body { box-shadow: none; }
 .wish-discover { grid-column: 1 / -1; padding: 16px; border-radius: 16px; background: var(--accent-soft); }
 .wish-discover svg { flex: none; color: var(--blue); }
 .wish-discover svg:last-child { margin-inline-start: auto; }
 [dir="rtl"] .wish-discover svg:last-child { transform: rotate(180deg); }
-.wish-current-tab { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -16px 0 8px; padding: 0; background: transparent; color: var(--text); font-size: 1rem; font-weight: 600; }
 .wishes-screen .wish-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; }
 .wish-photo { display: grid; align-content: start; gap: 8px; padding: 0; background: transparent; color: var(--text); text-align: start; }
 .wish-photo-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: var(--wish-ratio, 4 / 5); border-radius: 16px; background: var(--accent-soft); }
 .wish-photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .wish-photo-frame em { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; max-width: calc(100% - 20px); padding: 4px 8px; border-radius: 16px; background: var(--surface); color: var(--text); font-size: .75rem; font-style: normal; overflow-wrap: anywhere; }
-.wish-caption { font-size: 1rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.wish-caption { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .875rem; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
 /* One landscape photo followed by two pairs. Expand an unpaired final photo. */
 .wish-photo:nth-child(5n+1 of .wish-photo),
 .wish-photo:nth-child(5n+2 of .wish-photo):nth-last-child(1 of .wish-photo),
@@ -2003,17 +1998,15 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .video-cover-field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .video-cover-field.needed { border-color: var(--accent-fill); background: var(--accent-soft); }
 .video-cover-field.needed .video-cover-field-copy strong { color: var(--accent-fill); }
-.small-wish-offer { display: grid; gap: 8px; }
-.small-wish-body { display: grid; gap: 8px; max-height: 45vh; overflow: auto; border-radius: var(--radius-md); padding: 10px 12px; background: var(--surface); box-shadow: var(--shadow-soft); }
-.small-wish-body p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.4; }
-.small-wish-offer h3 { margin: 0; font-size: 1rem; line-height: 1.25; }
-.small-wish-offer p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.4; }
-.small-wish-options { display: grid; gap: 8px; }
-.small-wish-option { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.small-wish-emoji { font-size: 1.4rem; line-height: 1; text-align: center; }
-.small-wish-option strong { display: block; font-size: .875rem; line-height: 1.25; }
-.small-wish-option small { display: block; color: var(--muted); font-size: .78rem; }
-.small-wish-option .secondary-button { min-height: 38px; padding: 0 10px; }
+.small-wish-page .modal-header h2 { font-size: 1.375rem; }
+.small-wish-options { display: grid; gap: 24px; width: min(100%, 520px); margin: 12px auto; }
+.small-wish-options h3 { margin: 0; font-size: 1.0625rem; font-weight: 500; }
+.small-wish-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.small-wish-option > img, .small-wish-option > span { grid-column: 1 / -1; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 16px; }
+.small-wish-option > span { display: grid; place-items: center; background: var(--accent-soft); font-size: 3rem; }
+.small-wish-option strong { display: block; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.small-wish-option small { display: block; color: var(--muted); font-size: .875rem; margin-top: 4px; }
+.small-wish-option .secondary-button { min-height: 44px; padding: 0 12px; }
 .small-wish-skip { justify-self: start; min-height: 28px; padding: 0 4px; }
 .wish-price-note { margin: 8px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.4; }
 .change-leader { display: grid; gap: 6px; margin-top: 8px; }

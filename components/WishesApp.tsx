@@ -3,7 +3,7 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
-import { Archive, Check, ChevronDown, ChevronRight, Ellipsis, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
+import { Archive, Check, ChevronRight, Ellipsis, ImagePlus, Pencil, Plus, Send, Sparkles, Target, Trash2, X } from "lucide-react";
 import type { Json, Tables } from "@/lib/database.types";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { useUserContext } from "@/components/UserProvider";
@@ -122,7 +122,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
   const [recommendedWishes, setRecommendedWishes] = useState<RecommendedWish[]>([]);
   const [attachedContent, setAttachedContent] = useState<Record<string, AttachedWishContent[]>>({});
   const [activeTab, setActiveTab] = useState<WishTab>("recommended");
-  const [panel, setPanel] = useState<"menu" | "values" | null>(null);
+  const [panel, setPanel] = useState<"menu" | "values" | "small" | null>(null);
   const [selectedWish, setSelectedWish] = useState<SelectedWish | null>(null);
   const [completingWish, setCompletingWish] = useState<Wish | null>(null);
   const [editingWish, setEditingWish] = useState<Wish | null>(null);
@@ -371,7 +371,7 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
   return (
     <section className="wishes-screen">
       <header className="wish-heading">
-        <h1>{t("app.nav.desires")}</h1>
+        <h1>{activeTab === "recommended" ? t("app.nav.desires") : t(`wishes.tabs.${activeTab}`)}</h1>
         {isRefreshing && wishes.length > 0 ? <span className="wish-tabs-spinner" role="status" aria-label={t("wishes.refreshing")} /> : null}
         {status !== "unauthenticated" ? (
           <button type="button" aria-label={t("wishes.tabs.label")} aria-haspopup="dialog" onClick={() => setPanel("menu")}>
@@ -379,12 +379,6 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
           </button>
         ) : null}
       </header>
-      {status !== "unauthenticated" ? (
-        <button className="wish-current-tab" type="button" aria-haspopup="dialog" onClick={() => setPanel("menu")}>
-          {t(`wishes.tabs.${activeTab}`)}
-          <ChevronDown size={16} />
-        </button>
-      ) : null}
       {active && panel === "menu" ? (
         <Sheet className="wish-menu" titleId="wish-menu-title" title={t("app.nav.desires")} closeLabel={t("app.common.close")} onClose={() => setPanel(null)}>
           <nav aria-label={t("wishes.tabs.label")}>
@@ -397,23 +391,23 @@ export default function WishesApp({ active, focusNonce = 0, focusWishId = null, 
                 {activeTab === tab ? <Check size={18} /> : null}
               </button>
             ))}
+            {status === "ready" ? (
+              <button type="button" onClick={() => setPanel("small")}>{t("wishes.dock.small")}</button>
+            ) : null}
             <button type="button" onClick={() => setPanel("values")}>{t("wishes.dock.values")}</button>
           </nav>
-          {status === "ready" ? (
-            <SmallWishOffer
-              coreBalance={Math.max(0, core?.balance ?? 0)}
-              wishes={myWishes}
-              onAdd={async (wish) => {
-                try {
-                  await createWish(smallWishToForm(wish, locale));
-                } catch (addError) {
-                  setErrorMessage(addError instanceof Error ? addError.message : t("wishes.error"));
-                } finally {
-                  setPanel(null);
-                }
-              }}
-            />
-          ) : null}
+        </Sheet>
+      ) : null}
+      {active && panel === "small" ? (
+        <Sheet fullscreen className="small-wish-page" titleId="small-wish-title" title={t("wishes.dock.small")} closeLabel={t("app.common.close")} onClose={() => setPanel(null)}>
+          <SmallWishOffer
+            coreBalance={Math.max(0, core?.balance ?? 0)}
+            wishes={myWishes}
+            onAdd={async (wish) => {
+              await createWish(smallWishToForm(wish, locale));
+              setPanel((current) => current === "small" ? null : current);
+            }}
+          />
         </Sheet>
       ) : null}
       {active && panel === "values" ? (
@@ -718,7 +712,7 @@ function smallWishToForm(wish: SmallWish, locale: AppLocale): FormState {
     title: smallWishText(wish.title, locale),
     description,
     category: wish.category,
-    imageUrl: "",
+    imageUrl: wish.imageUrl,
     targetAmount: wish.price > 0 ? String(wish.price) : "",
     targetCurrency: "USD",
     difficultyLevel: String(Math.max(1, wishLevelForPrice(wish.price))),

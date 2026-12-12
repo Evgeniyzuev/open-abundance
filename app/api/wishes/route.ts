@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
         .filter((id): id is string => Boolean(id))
     );
 
-    const recommendedWishes = (recommendedResult.data ?? []).filter((wish) => !addedRecommendedWishIds.has(wish.id));
+    const recommendedWishes = (recommendedResult.data ?? []).filter((wish) => !addedRecommendedWishIds.has(wish.id)).map(catalogWish);
 
     const wishIds = (wishesResult.data ?? []).map((wish) => wish.id);
     let attachedContent: Record<string, Array<{
@@ -286,6 +286,24 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// Keep the listing and the add-by-id flow in sync without rewriting saved wishes.
+function catalogWish<T extends { id: string }>(wish: T) {
+  switch (wish.id) {
+    case "6d352717-ad73-4f9e-b4bc-663c4f445f34":
+      return {
+        ...wish,
+        title: { ru: "Больше времени с семьёй", en: "More time with family" },
+        image_url: "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/catalog/wishes/family-dinner-adb659453733.webp"
+      };
+    case "b9100000-0000-4000-8000-000000000007":
+      return { ...wish, title: { ru: "Путешествовать по миру", en: "Travel around the world" } };
+    case "b9100000-0000-4000-8000-000000000008":
+      return { ...wish, title: { ru: "Помогать родителям", en: "Support my parents" } };
+    default:
+      return wish;
+  }
+}
+
 async function loadRecommendedWishTemplate(
   supabase: Awaited<ReturnType<typeof getAuthenticatedUser>>["supabase"],
   recommendedWishId: string
@@ -296,7 +314,7 @@ async function loadRecommendedWishTemplate(
     .eq("id", recommendedWishId)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  return data ? catalogWish(data) : null;
 }
 
 function localizedText(value: unknown, locale: AppLocale): string {

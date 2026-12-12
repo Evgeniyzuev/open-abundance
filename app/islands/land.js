@@ -223,18 +223,6 @@ export function miniature(kind, seed, distant = false) {
         kind === "garden",
       );
   }
-  for (let i = 0; i < 42 && !snow && !beach && !distant; i++) {
-    let a = rnd() * tau,
-      r = 0.68 + rnd() * 0.28;
-    rock(
-      Math.sin(a) * r,
-      0.06,
-      Math.cos(a) * r,
-      [0xff805c, 0xffde52, 0xfff6df, 0x5ba634][i % 4],
-      0.022 + rnd() * 0.027,
-      0.06,
-    );
-  }
   const g = new T.BufferGeometry();
   for (const [name, data] of Object.entries({
     position: pos,

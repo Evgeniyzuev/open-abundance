@@ -28,18 +28,6 @@ export function wildlife(scene) {
   chest.scale.setScalar(0.32);
   mesh(chest, chestBase(), painted);
   const lid = mesh(chest, chestLid(), painted, 0, 0.46, -0.3);
-  const mushroom = mushroomGeometry();
-  for (let i = 0; i < 9; i++) {
-    const a = 0.1 + i * 0.7;
-    mesh(
-      habitat,
-      mushroom,
-      painted,
-      0.83 * Math.cos(a),
-      0.02,
-      0.83 * Math.sin(a),
-    ).scale.setScalar(0.38 + (i % 3) * 0.15);
-  }
   const grass = [],
     colors = [];
   for (let i = 0; i < 1350; i++) {
@@ -79,6 +67,72 @@ export function wildlife(scene) {
     o.scale.set(r, h, d);
     return o;
   };
+  // The habitat follows the camera. Only the picked slots belong to each island.
+  const picked = new WeakMap();
+  const mushroom = mushroomGeometry();
+  const petal = color(0xff84bb),
+    pollen = color(0xffcf39);
+  const plants = [
+    [-0.78, 0.31],
+    [0.82, 0.16],
+    [0.27, 0.85],
+    [-0.23, 0.86],
+    [-0.82, -0.15],
+    [0.76, -0.34],
+  ].map(([x, z], slot) => {
+    const plant = new T.Group();
+    habitat.add(plant);
+    plant.position.set(x, 0.025, z);
+    if (slot % 2 === 0) {
+      mesh(plant, mushroom, painted).scale.setScalar(0.79);
+    } else {
+      ball(plant, green, 0, 0.077, 0, 0.014, 0.095, 0.014);
+      ball(plant, green, 0.031, 0.072, 0, 0.051, 0.022, 0.024).rotation.z =
+        0.51;
+      for (let j = 0; j < 6; j++) {
+        const a = (j * Math.PI) / 3;
+        ball(
+          plant,
+          petal,
+          0.064 * Math.cos(a),
+          0.16,
+          0.064 * Math.sin(a),
+          0.054,
+          0.031,
+          0.039,
+        ).rotation.y = -a;
+      }
+      ball(plant, pollen, 0, 0.182, 0, 0.042);
+    }
+    return plant;
+  });
+  const point = new T.Vector3();
+  function pick(ray, item, viewportHeight) {
+    let best = -1,
+      distance = Infinity;
+    plants.forEach((plant, i) => {
+      if (!plant.visible) return;
+      point.set(0, 0.14, 0).applyMatrix4(plant.matrixWorld);
+      const depth = point.distanceTo(ray.ray.origin);
+      const miss = ray.ray.distanceToPoint(point) / depth;
+      const tolerance =
+        (14 * 2 * Math.tan(T.MathUtils.degToRad(ray.camera.fov / 2))) /
+        viewportHeight;
+      if (
+        miss < distance &&
+        miss < Math.max(tolerance, (0.114 * habitat.scale.x) / depth)
+      ) {
+        best = i;
+        distance = miss;
+      }
+    });
+    if (best < 0) return false;
+    const slots = picked.get(item) ?? new Set();
+    slots.add(best);
+    picked.set(item, slots);
+    plants[best].visible = false;
+    return best % 2 === 0 ? "mushroom" : "flower";
+  }
   const slime = new T.Group(),
     frog = new T.Group();
   habitat.add(slime, frog);
@@ -172,12 +226,12 @@ export function wildlife(scene) {
   const rayTargets = [slime, frog, chest];
   return {
     texture,
-    interact(ray) {
-      if (!habitat.visible) return false;
+    interact(ray, item, viewportHeight) {
+      if (!habitat.visible || item !== previous) return false;
       const hit = ray
         .intersectObjects(rayTargets, true)
         .find(({ object }) => object.parent.visible);
-      if (!hit) return false;
+      if (!hit) return pick(ray, item, viewportHeight);
       if (hit.object.parent === chest) {
         opened = true;
         return "chest";
@@ -188,6 +242,9 @@ export function wildlife(scene) {
       habitat.visible = near;
       if (!near) return;
       if (previous !== item) {
+        plants.forEach((plant, i) => {
+          plant.visible = !picked.get(item)?.has(i);
+        });
         opened = found;
         previous = item;
         hop = -10;

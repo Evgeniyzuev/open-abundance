@@ -341,3 +341,20 @@
     bottom: calc(4px + var(--safe-bottom, env(safe-area-inset-bottom)));
   }
 }
+.archipelago .pickup {
+  position: absolute;
+  pointer-events: none;
+  color: #fff8ac;
+  text-shadow: 0 0 6px #f49b20;
+  font-size: 26px;
+  animation: island-pickup 450ms ease-out forwards;
+}
+@keyframes island-pickup {
+  from {
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  to {
+    transform: translate(-50%, -160%) scale(1.35);
+    opacity: 0;
+  }
+}

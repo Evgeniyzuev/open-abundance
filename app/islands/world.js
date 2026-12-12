@@ -17,7 +17,7 @@ const themes = [
   [
     "home",
     "Дом",
-    "Коснись сундука, лягушки или монстрика. Попробуй повернуть остров.",
+    "Собирай грибы и цветы касанием. Загляни в сундук или погладь монстрика.",
   ],
   [
     "studio",
@@ -458,7 +458,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
             : "Выбери остров, открой сундук и коснись местного жителя.";
     $(".info").scrollTop = 0;
     $(".info").innerHTML =
-      `<small>Демо · ${progress} · Сундуки ${finds.size}</small><h2>` +
+      `<small>Демо · ${progress}</small><h2>` +
       title +
       "</h2><p>" +
       hint +
@@ -557,10 +557,23 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
       ),
       camera,
     );
-    const interaction = life.interact(ray);
+    const focus = selected ?? islands[0];
+    const interaction =
+      focus.level <= level && life.interact(ray, focus, height);
     if (interaction) {
-      const island = selected ?? islands[0];
-      if (island.level > level) return;
+      const island = focus;
+      if (interaction === "mushroom" || interaction === "flower") {
+        if (!reduced) {
+          const sparkle = document.createElement("span");
+          sparkle.className = "pickup";
+          sparkle.textContent = "✦";
+          sparkle.style.left = e.clientX - rect.left + "px";
+          sparkle.style.top = e.clientY - rect.top + "px";
+          sparkle.onanimationend = () => sparkle.remove();
+          root.append(sparkle);
+        }
+        return;
+      }
       if (interaction === "friend") {
         island.met = true;
         refresh();

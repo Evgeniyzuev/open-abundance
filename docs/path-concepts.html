@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Путь · три варианта</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e8eff7;color:#132139;font:15px/1.35 Arial,sans-serif}
+main{max-width:430px;margin:auto;padding:20px 16px;background:linear-gradient(#fafcff,#edf4fc);min-height:100dvh}
+header,footer,.row,.guide{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-1px}h2{font-size:23px;line-height:1.12;letter-spacing:-.6px}
+small,.label{font-size:12px;font-weight:bold}.label{letter-spacing:1.1px;text-transform:uppercase;color:#4467b3}
+section{margin-top:14px;border-radius:24px;padding:20px;background:white;box-shadow:0 6px 24px #23437d0b}
+.pill{padding:9px 13px;background:#e1eeff;color:#1158ba;border-radius:22px;font-size:13px;font-weight:bold}
+.photo{height:252px;display:flex;flex-direction:column;justify-content:end;color:white;background:linear-gradient(transparent 30%,#100e20dd),url(../public/feed/editorial-stories/first-order.png) center 44%/cover}
+.photo h2{font-size:28px;max-width:250px;margin-top:6px}
+.sky{color:white;position:relative;overflow:hidden;background:radial-gradient(ellipse at 68% 63%,#6342af,transparent 58%),linear-gradient(120deg,#0e1c44,#203e86)}
+.sky svg{width:100%;display:block;overflow:visible}
+.sky small{color:#d9e3ff}
+.mapFirst .sky{background:radial-gradient(ellipse at 80% 55%,#6e46bb,transparent 55%),linear-gradient(#111c48,#1d3469)}
+.mapFirst .sky svg{margin:15px 0}
+.card h2{margin:12px 0 8px}.card p,.guide p{color:#53617a;line-height:1.45}
+button{color:white;background:#0968e9;font:700 16px Arial;display:block;width:100%;border:0;border-radius:16px;padding:16px;margin-top:17px;cursor:pointer}
+.guide{justify-content:start;padding:12px 16px;font-size:14px}.guide img{width:52px;height:52px;object-fit:contain}
+.mini{padding:12px;text-align:left;justify-content:start}.mini img{height:58px;width:62px;object-fit:cover;border-radius:15px}.mini strong{display:block;font-size:17px}
+.focus .card{padding:0 18px 18px;overflow:hidden}.work{height:190px;margin:0 -18px 18px;background:url(../public/challenges/scenes/first_marketplace_listing.webp) center/cover}
+footer{justify-content:center;margin-top:18px;color:#53617a;font-size:12px}
+a{color:inherit;text-decoration:none;padding:7px}a.active{color:#095ed6;font-weight:bold}
+dialog{border:none;border-radius:24px;padding:24px;max-width:min(360px,92vw);color:inherit}dialog::backdrop{background:#12183980}dialog p{margin-top:12px}
+</style>
+<main></main><dialog><h2>Снимок у окна</h2><p>Поставь чашку боком к свету. Сними её на однотонном фоне так, чтобы было видно ручку и рисунок.</p><p>Это пример шага. Прогресс в приложении не изменится.</p><button onclick="this.closest('dialog').close()">Вернуться на путь</button></dialog>
+<script>
+function render(){
+ const n=Number(location.hash.slice(1))||1
+ const root=document.querySelector('main')
+ root.className=['','wish','mapFirst','focus'][n]
+ const hero='<section class="photo"><small>МОЁ ЖЕЛАНИЕ</small><h2>Продать первую чашку</h2></section>'
+ const mini='<section class="row mini"><img alt="" src="../public/feed/editorial-stories/first-order.png"><div><small class="label">Моё желание</small><strong>Продать первую чашку</strong></div></section>'
+ const guide='<section class="guide"><img alt="" src="../public/nova-fox-robot.webp"><div><b>Нова</b><p>Для первого фото хватит телефона и дневного света.</p></div></section>'
+ const card='<section class="card">'+(n===3?'<div class="work"></div>':'')+'<div class="row"><span class="label">Сегодня · шаг 2 из 3</span><small>5 мин</small></div><h2>Сфотографируй чашку у окна</h2><p>Выбери один кадр для объявления.</p><button onclick="document.querySelector(\'dialog\').showModal()">Начать шаг　→</button></section>'
+ const tall=n===2
+ const pts=tall?[[20,182],[84,135],[171,147],[216,74],[289,48]]:[[15,76],[85,54],[149,68],[220,42],[295,29]]
+ const stars=Array.from({length:86},(_,i)=>`<circle cx="${i*113%317}" cy="${i*i*7%(tall?207:100)}" r="${i%4*.35+.3}" fill="white" opacity=".55"/>`).join('')
+ const line=(p,a)=>`<polyline points="${p.join(' ')}" fill="none" stroke="${a?'#ffcd70':'#b4b8ff'}" stroke-width="2.5" stroke-dasharray="${a?'none':'4 6'}"/>`
+ const dots=pts.map(([x,y],i)=>`<g transform="translate(${x} ${y})">${i===2?'<circle r="26" fill="#ffcc5333"/><circle r="20" fill="#ffcc5355"/><text y="-31" fill="#fff" font-size="12" font-weight="bold" text-anchor="middle">Ты здесь</text>':''}<circle r="${i===2?16:12}" fill="${i===2?'#ffda82':i<2?'#fff':'#293d7a'}" stroke="${i===2?'#fff1c1':'#cbd7ff'}"/><text y="4.5" font-size="13" text-anchor="middle" font-weight="bold" fill="${i>2?'white':'#152248'}">${i+1}</text></g>`).join('')
+ const sky=`<section class="sky"><div class="row"><b>Уровень 3</b><small>Тропа роста</small></div><svg viewBox="0 0 318 ${tall?210:103}">${stars+line(pts.slice(2),false)+line(pts.slice(0,3),true)+dots}</svg></section>`
+ root.innerHTML='<header><h1>Путь</h1><span class="pill">План дня　1 из 3</span></header>'+[null,hero+card+sky+guide,sky+mini+card+guide,card+guide+mini+sky][n]+'<footer>Макет '+['Желание','Карта','Сегодня'].map((a,i)=>`<a href="#${i+1}" class="${i+1===n?'active':''}">${a}</a>`).join('')+'</footer>'
+}
+onhashchange=render;render()
+</script></html>

@@ -1091,17 +1091,3 @@
   .trail-entry-cloud--a, .trail-entry-cloud--b, .trail-entry-hero, .trail-entry.has-news::after { animation: none; }
   .trail-scene-news, .trail-scene-toast, .trail-pack { animation: none; }
 }
-
-/* A scrollable Core trail stays fixed while the sky pans underneath. */
-.star-field { position: absolute; inset: 66px 0 0; overflow: hidden; }
-.path-levels { position: absolute; inset: 0 0 auto; text-align: center; color: #ffe2a0; background: linear-gradient(#192341, #070a1c); }
-.star-map.expanded .path-levels { padding-top: env(safe-area-inset-top); }
-.star-map.expanded .star-field { top: calc(66px + env(safe-area-inset-top)); }
-.path-level-row { position: relative; display: flex; padding: 0 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain; }
-.path-level-row button { position: relative; flex: 0 0 52px; height: 44px; padding: 0; background: transparent; color: #c6cfe9; font-size: 12px; }
-.path-level-row button:not(:last-child)::after { content: ""; position: absolute; left: 85%; width: 30%; top: 50%; border-top: 1px dashed #7786ac; }
-.path-level-row span { display: inline-grid; place-items: center; width: 36px; height: 30px; border: 1px solid #536387; border-radius: 18px; }
-.path-level-row [data-reached=true] span { color: #99f5db; border-color: #439883; }
-.path-level-row [aria-current] span { color: #302109; background: #ffda84; border-color: #fff1b7; box-shadow: 0 0 13px #ffcd5666; font-weight: 800; }
-.path-level-row [aria-pressed=true] span { outline: 1px solid white; outline-offset: 2px; }
-.path-levels output { display: block; font-size: 12px; line-height: 20px; font-weight: 600; }

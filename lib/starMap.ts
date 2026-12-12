@@ -5,7 +5,7 @@
 
 import type { TrailNode } from "./pathTrail";
 
-export type StarKind = "goal" | "task" | "call" | "mission" | "sealed" | "chest" | "wish" | "caught" | "own" | "note" | "find" | "fog";
+export type StarKind = "level" | "goal" | "task" | "call" | "mission" | "sealed" | "chest" | "wish" | "caught" | "own" | "note" | "find" | "fog";
 export type StarState = "done" | "current" | "open" | "ahead" | "fog";
 export type ClusterId = "path" | "calls" | "wishes" | "caught" | "own" | "notes";
 
@@ -35,6 +35,7 @@ export type MapItem = { id: string; title: string; done?: boolean; image?: strin
 export type StarMapInput = {
   goal: { id: string | null; title: string; image?: string | null };
   trail: TrailNode[];
+  levels?: { current: number; titles: string[] };
   wishes: MapItem[];
   caught: MapItem[];
   own: MapItem[];
@@ -98,12 +99,47 @@ export function buildStarMap(input: StarMapInput): StarMap {
     const fog = node.state === "ahead";
     return { id: node.id, kind: fog ? "fog" : "task", state: fog ? "fog" : node.state, cluster: "path", title: node.title, ref: node.ref, reward: node.reward, wallet: node.wallet ?? null, x, y, r: node.state === "current" ? 11 : 7 };
   });
-  stars.push(...pathStars);
-  for (let index = 1; index < pathStars.length; index += 1) {
-    links.push({ a: pathStars[index - 1].id, b: pathStars[index].id, bright: pathStars[index].state !== "fog" });
+  // Milestones share the quest polyline. Their state comes only from Core, never from quest order.
+  const route: Star[] = [];
+  if (input.levels) {
+    const { current, titles } = input.levels;
+    const milestones = titles.map((title, n): Star => ({
+      id: `level:${n}`, kind: "level", state: n < current ? "done" : n === current ? "current" : "ahead",
+      cluster: "path", title, ref: String(n), reward: null, x: 0, y: 0, r: 14
+    }));
+    const done = pathStars.filter(star => star.state === "done");
+    const upcoming = pathStars.filter(star => star.state !== "done");
+    // Interleave recent milestones and finished steps, ending at today's level.
+    for (let i = Math.max(done.length, current); i > 0; i--) {
+      if (i <= current) route.push(milestones[current - i]);
+      if (i <= done.length) route.push(done[done.length - i]);
+    }
+    route.push(milestones[current]);
+    if (upcoming.length) route.push(upcoming[0]);
+    if (current + 1 < milestones.length) route.push(milestones[current + 1]);
+    route.push(...upcoming.slice(1), goal);
+    const summit = route.length - 1;
+    route.push(...milestones.slice(current + 2));
+    const here = route.indexOf(milestones[current]);
+    route.forEach((star, i) => {
+      const offset = summit - i;
+      // Beyond the wish, bend around the wishes constellation above the centre.
+      star.x = offset < 0 ? 105 + Math.round(32 * Math.sin(offset)) : Math.round(70 * Math.sin(offset * 1.45));
+      if (star === milestones[current]) star.x = -65;
+      if (star === milestones[current + 1]) star.x = 78;
+      if (star === upcoming[0]) star.x = 0;
+      star.y = offset * 96 + (i <= here ? 48 : 0) - (offset < 0 ? 56 : 0);
+    });
+    stars.push(...milestones);
+  } else {
+    route.push(...pathStars, goal);
   }
-  if (pathStars.length) links.push({ a: pathStars[pathStars.length - 1].id, b: goal.id, bright: false });
-  clusters.push({ id: "path", x: 0, y: pathStars.length ? Math.max(...pathStars.map((star) => star.y)) + 34 : 120, empty: pathStars.length === 0 });
+  stars.push(...pathStars);
+  for (let index = 1; index < route.length; index++) {
+    const next = route[index];
+    links.push({ a: route[index - 1].id, b: next.id, bright: next !== goal && next.state !== "fog" && next.state !== "ahead" });
+  }
+  clusters.push({ id: "path", x: 0, y: route.length > 1 ? route[0].y + 48 : 120, empty: route.length === 1 });
 
   // The chest sits beside the current quest (or the goal).
   const current = pathStars.find((star) => star.state === "current") ?? goal;
@@ -121,7 +157,7 @@ export function buildStarMap(input: StarMapInput): StarMap {
     const angle = (CLUSTER_ANGLE[id] * Math.PI) / 180;
     // Bigger constellations sit further out, so they never reach the trail or the goal.
     const distance = CLUSTER_DISTANCE + 46 * Math.sqrt(Math.max(1, items.length));
-    const cx = Math.round(Math.cos(angle) * distance);
+    const cx = Math.round(Math.cos(angle) * distance) - (input.levels && id === "wishes" ? 120 : 0);
     const cy = Math.round(Math.sin(angle) * distance);
     const list = items.length ? items : [{ id: `fog:${id}`, kind: "fog" as const, state: "fog" as const, title: "", ref: id, reward: null, r: 8 }];
     const placed = spiral(list.map((item) => item.id), cx, cy).map((spot, index) => ({ ...list[index], cluster: id, x: spot.x, y: spot.y }));
@@ -200,6 +236,14 @@ export function startCamera(map: StarMap, width: number, height: number): Camera
     const distance = CLUSTER_DISTANCE + 46;
     return { id: `place:${id}`, kind: "fog", state: "fog", cluster: null, title: "", ref: id, reward: null, x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, r: 0 } as Star;
   });
+  // Distant levels are reached by panning. Fitting all forty would shrink the active trail to dots.
+  const level = map.stars.find(star => star.kind === "level" && star.state === "current");
+  if (level) {
+    const nearby = map.stars.filter(star => star.kind === "goal" || (star.cluster === "path" && star.y <= level.y + 192 && star.y >= 0));
+    const camera = fit(nearby);
+    const zoom = Math.min(0.85, Math.max(0.44, camera.zoom));
+    return { ...camera, zoom, y: Math.max(camera.y, level.y - (height / 2 - 48) / zoom) };
+  }
   const all = fit([...map.stars, ...places]);
   // The whole sky when it is not too small to read; otherwise the trail and the goal, with the nearest stars around.
   if (all.zoom >= 0.38) return all;

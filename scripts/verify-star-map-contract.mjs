@@ -65,4 +65,31 @@ assert.ok(keys.size >= 6, "finds vary across days");
 assert.equal(f.findState(0, null, "2026-12-01"), "locked");
 assert.equal(f.findState(1, "2026-11-30", "2026-12-01"), "ready");
 assert.equal(f.findState(0, "2026-12-01", "2026-12-01"), "opened");
+
+// Levels are tappable route nodes, independent of how many quests are visible.
+for (const current of [0, 1, 15, 39, 40]) {
+  for (const count of [0, 1, 7]) {
+    const quests = Array.from({ length: count }, (_, n) => q(String(n), n < 3 ? "completed" : n === 3 ? "accepted" : null, n));
+    const trail = buildTrail({ quests, currentQuestId: "3", calls: [], sealed: [], chestOpenable: true });
+    const map = m.buildStarMap({ goal: { id: null, title: "Wish" }, trail, wishes: items("w", 12), caught: [], own: [], notes: [],
+      levels: { current, titles: Array.from({ length: 41 }, (_, i) => String(i)) } });
+    const levels = map.stars.filter(s => s.kind === "level");
+    assert.equal(levels.length, 41);
+    assert.equal(levels.filter(s => s.state === "done").length, current);
+    assert.equal(levels[current].state, "current");
+    assert.equal(levels.filter(s => s.state === "ahead").length, 40 - current);
+    for (const point of levels) {
+      assert.ok(map.links.some(link => link.a === point.id || link.b === point.id));
+      for (const other of map.stars) if (point !== other) {
+        assert.ok(Math.hypot(point.x - other.x, point.y - other.y) > point.r + other.r, point.id + "/" + other.id);
+      }
+    }
+    for (const [w, h] of [[320, 300], [375, 460]]) {
+      const cam = m.startCamera(map, w, h);
+      const point = m.project(cam, w, h, levels[current]);
+      assert.ok(point.y > 0 && point.y < h && point.x > 0 && point.x < w);
+      assert.equal(m.hitStar(map, cam, w, h, point)?.id, levels[current].id);
+    }
+  }
+}
 console.log("star map contract ok");

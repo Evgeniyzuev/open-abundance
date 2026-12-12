@@ -10,6 +10,7 @@ import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
 import FocusToday from "@/components/FocusToday";
 import { LifeCharacter } from "@/components/LifeChoices";
+import { CORE_LEVEL_THRESHOLDS } from "@/lib/wishPrice";
 import PathStarMap from "@/components/PathStarMap";
 import Sheet from "@/components/ui/Sheet";
 import { useUserContext } from "@/components/UserProvider";
@@ -42,6 +43,7 @@ type StoredLife = { look?: LifeLook; answers?: LifeAnswers; main?: { sphere?: st
 
 /** The card's picture when a star has none: the kind's icon on its colour. */
 const KIND_ICON: Record<Star["kind"], { icon: LucideIcon; color: string }> = {
+  level: { icon: StarIcon, color: "#e0a800" },
   goal: { icon: StarIcon, color: "#e0a800" }, task: { icon: Trophy, color: "#2f8be0" }, call: { icon: Flame, color: "#f0673a" }, mission: { icon: Flame, color: "#f0673a" },
   sealed: { icon: Lock, color: "#8f5be0" }, chest: { icon: KeyRound, color: "#e0a800" }, wish: { icon: Heart, color: "#e0508f" }, caught: { icon: Sparkles, color: "#1fb58f" },
   own: { icon: BookOpen, color: "#5aa83a" }, note: { icon: NotebookPen, color: "#d49a1a" }, find: { icon: Sparkles, color: "#d9a400" }, fog: { icon: Lock, color: "#6b7396" }
@@ -81,7 +83,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   onOpenNova: () => void;
   onOpenTask: (id: string) => void;
 }) {
-  const { core, locale, money, user, wallet } = useUserContext();
+  const { core, locale, money, user, wallet, t } = useUserContext();
   const ui = (key: Parameters<typeof pathUi>[0], values?: Record<string, string | number>) => pathUi(key, locale, values);
   const [rows, setRows] = useState<PathChallenge[] | null>(null);
   const [calls, setCalls] = useState<CallsPayload | null>(null);
@@ -228,6 +230,11 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const map = useMemo(() => withQuestImages(buildStarMap({
     goal: { id: wish?.id ?? null, title: wish?.title ?? ui("chooseWish"), image: wish?.image_url ?? null },
     trail: nodes,
+    levels: {
+      current: Math.min(CORE_LEVEL_THRESHOLDS.length, Math.max(0, core?.level ?? cachedLevel ?? 0)),
+      titles: [0, ...CORE_LEVEL_THRESHOLDS].map((threshold, level) =>
+        `${t("journey.level", { level })} · ${threshold.toLocaleString(locale)} Core`)
+    },
     wishes: mapData?.wishes ?? [],
     caught: mapData?.caught ?? [],
     own: mapData?.own ?? [],
@@ -236,7 +243,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   }), rows)
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [nodes, mapData, rows, wish?.id, wish?.title, wish?.image_url, locale, find?.key, findNow]);
+  , [core?.level, cachedLevel, t, nodes, mapData, rows, wish?.id, wish?.title, wish?.image_url, locale, find?.key, findNow]);
   const mapLabels = useMemo(() => {
     const labels: Record<string, string> = { aria: ui("mapAria") };
     for (const id of ["path", "calls", "wishes", "caught", "own", "notes"] as const) {
@@ -332,7 +339,6 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         {/* The sky at once; the map as soon as the trail is known (quests + Core level, or the last map from the device).
             Calls, wishes, posts and notes light up when they arrive, without moving the view. */}
         {rows === null || (!core && cachedLevel === null) ? <div className="star-map star-map-sky" aria-busy="true" /> : <PathStarMap
-          level={core?.level ?? cachedLevel ?? 0}
           map={map}
           labels={mapLabels}
           ui={{ zoomIn: ui("zoomIn"), zoomOut: ui("zoomOut"), reset: ui("resetView"), expand: ui("expandMap"), collapse: ui("collapseMap"), explored: (n, m) => ui("explored", { n, m }) }}
@@ -377,14 +383,14 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
       ) : null}
 
       {selected ? (
-        <Sheet backCloses title={ui(starKind(selected))} closeLabel="×" onClose={() => setSelected(null)}>
+        <Sheet backCloses title={selected.kind === "level" ? t("wallet.core") : ui(starKind(selected))} closeLabel="×" onClose={() => setSelected(null)}>
           <div className="path-props">
             {/* eslint-disable-next-line @next/next/no-img-element -- wish covers come from any host the person chose */}
             {selected.image ? <img className="path-props-cover" alt="" src={selected.image} /> : (() => {
               const { icon: Icon, color } = KIND_ICON[selected.kind];
               return <span className="path-props-thumb" style={{ background: color }} aria-hidden="true"><Icon size={30} /></span>;
             })()}
-            {["task", "call", "mission", "sealed", "chest", "fog"].includes(selected.kind) ? <span className="path-eyebrow">{ui(`state.${selected.state}` as Parameters<typeof pathUi>[0])}</span> : null}
+            {["level", "task", "call", "mission", "sealed", "chest", "fog"].includes(selected.kind) ? <span className="path-eyebrow">{ui(`state.${selected.state}` as Parameters<typeof pathUi>[0])}</span> : null}
             <strong>{starTitle(selected)}</strong>
             {selected.reward ? <span className="path-chip">{ui("reward", { amount: money.format(selected.reward) })}</span> : null}
             {selected.wallet && selected.state !== "done" ? <span className="path-chip path-chip-wallet">{ui("walletReward", { amount: money.format(selected.wallet) })}</span> : null}
@@ -396,7 +402,11 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
                 </div>
               ) : <p className="path-find-hint">{ui(findNow === "ready" ? "findReady" : "findLocked")}</p>
             ) : null}
-            {selected.kind === "find" ? (findNow !== "opened" ? (
+            {selected.kind === "level" ? (
+              <button className="challenge-primary-action" type="button" onClick={() => { setSelected(null); onOpenCore(); }}>
+                {t("wallet.core")}<ArrowRight size={17} />
+              </button>
+            ) : selected.kind === "find" ? (findNow !== "opened" ? (
               <button className="challenge-primary-action" type="button" onClick={() => actStar(selected)}>
                 {ui(starAction(selected))}<ArrowRight size={17} />
               </button>

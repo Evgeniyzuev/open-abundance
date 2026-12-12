@@ -2,7 +2,6 @@
 
 import { Compass, Maximize2, Minimize2, Minus, Plus, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import PathLevels from "@/components/PathLevels";
 import { HERO_STEP_KEY } from "@/lib/dailyFind";
 import { useHistoryLayer } from "@/lib/historyLayer";
 import { panBy, project, rotateAt, startCamera, zoomAt, hitStar, type Camera, type Star, type StarKind, type StarMap } from "@/lib/starMap";
@@ -12,6 +11,7 @@ import { WALLET_AIM_MIN } from "@/lib/pathTrail";
 // star to open it. Drawn on a canvas, always as a night sky; still frame when the person prefers reduced motion.
 
 const COLOR: Record<StarKind, string> = {
+  level: "#ffdb80",
   goal: "#ffd66b",
   task: "#7cc4ff",
   call: "#ff8a5c",
@@ -28,7 +28,6 @@ const COLOR: Record<StarKind, string> = {
 const CLUSTER_COLOR: Record<string, string> = { path: "#7cc4ff", calls: "#ff8a5c", wishes: "#ff8fc8", caught: "#7ef0d0", own: "#a8f07e", notes: "#ffe08a" };
 
 type Props = {
-  level: number;
   map: StarMap;
   labels: Record<string, string>;
   ui: { zoomIn: string; zoomOut: string; reset: string; expand: string; collapse: string; explored: (visited: number, total: number) => string };
@@ -50,9 +49,9 @@ function readVisited(): Set<string> {
 }
 
 /** Stars that count for exploration: everything lit, not the fog and not the goal. */
-const explorable = (star: Star) => star.kind !== "fog" && star.kind !== "goal" && star.kind !== "find";
+const explorable = (star: Star) => star.kind !== "level" && star.kind !== "fog" && star.kind !== "goal" && star.kind !== "find";
 
-export default function PathStarMap({ level, map, labels, ui, hero, onSelect }: Props) {
+export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -263,6 +262,30 @@ export default function PathStarMap({ level, map, labels, ui, hero, onSelect }: 
     for (const star of map.stars) {
       const spot = project(camera, width, height, star);
       if (spot.x < -40 || spot.y < -40 || spot.x > width + 40 || spot.y > height + 40) continue;
+      if (star.kind === "level") {
+        const current = star.state === "current";
+        const tint = current ? "#ffda84" : star.state === "done" ? "#84ebce" : "#b8c5ed";
+        const r = Math.max(8, Math.min(20, 23 * camera.zoom)) + (current ? 2 : 0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(spot.x, spot.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = current ? tint : "#101832";
+        ctx.strokeStyle = tint;
+        ctx.lineWidth = current ? 2 : 1.25;
+        ctx.shadowColor = tint;
+        ctx.shadowBlur = current ? 14 : 4;
+        if (star.state === "ahead") ctx.setLineDash([3, 3]);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = current ? "#372100" : tint;
+        ctx.font = `bold ${Math.min(15, r + 1)}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(star.ref, spot.x, spot.y);
+        ctx.restore();
+        continue;
+      }
       const color = COLOR[star.kind];
       const pulse = star.state === "current" || (star.kind === "find" && star.state === "open") ? 1 + 0.18 * Math.sin(time / 400) : 1;
       const radius = Math.max(2.5, star.r * Math.min(1.6, Math.max(0.6, camera.zoom))) * pulse;
@@ -515,9 +538,7 @@ export default function PathStarMap({ level, map, labels, ui, hero, onSelect }: 
   }
 
   return (
-    <div className={expanded ? "star-map expanded" : "star-map"}>
-      <PathLevels key={level} current={level} />
-      <div className="star-field" ref={boxRef}>
+    <div className={expanded ? "star-map expanded" : "star-map"} ref={boxRef}>
       <canvas
         ref={canvasRef}
         style={{ width: size.width, height: size.height }}
@@ -533,7 +554,6 @@ export default function PathStarMap({ level, map, labels, ui, hero, onSelect }: 
         onKeyDown={onKeyDown}
       />
       {hero ? <div className="star-map-hero" ref={heroRef} aria-hidden="true">{hero}</div> : null}
-      </div>
       <div className="star-map-tools">
         {explorableStars.length ? <span className="star-map-explored" role="status" aria-label={ui.explored(visitedCount, explorableStars.length)} title={ui.explored(visitedCount, explorableStars.length)}><Sparkles size={12} aria-hidden="true" /> {visitedCount}/{explorableStars.length}</span> : null}
         <button type="button" aria-label={ui.zoomIn} onClick={() => step(1.3)}><Plus size={18} /></button>

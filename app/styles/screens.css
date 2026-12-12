@@ -2220,3 +2220,11 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .community-page a { text-decoration: none; }
 .community-row { align-items: center; }
 .community-row > .community-badge { margin: 8px 0 8px 10px; }
+
+.pack-screen h1 { margin: 0 12px; font-size: 1.3rem; }
+.pack-screen .results-grid { gap: 8px; padding: 0 8px; grid-template-columns: repeat(auto-fill, minmax(min(28%, 120px), 1fr)); }
+.pack-screen .results-item-tile { aspect-ratio: 4 / 5; border-radius: 16px; }
+.pack-screen .results-item-image { padding-bottom: 20%; gap: 3px; }
+.pack-screen .results-item-image svg { filter: drop-shadow(0 5px 5px #12112b55); }
+.pack-screen .results-item-tile strong { font-size: .79rem; text-align: center; }
+.pack-status { position: absolute; z-index: 1; inset: 3px 4px auto; color: white; font-size: .65rem; background: #080e25ad; text-align: center; border-radius: 12px; }

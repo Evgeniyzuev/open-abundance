@@ -332,6 +332,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         {/* The sky at once; the map as soon as the trail is known (quests + Core level, or the last map from the device).
             Calls, wishes, posts and notes light up when they arrive, without moving the view. */}
         {rows === null || (!core && cachedLevel === null) ? <div className="star-map star-map-sky" aria-busy="true" /> : <PathStarMap
+          level={core?.level ?? cachedLevel ?? 0}
           map={map}
           labels={mapLabels}
           ui={{ zoomIn: ui("zoomIn"), zoomOut: ui("zoomOut"), reset: ui("resetView"), expand: ui("expandMap"), collapse: ui("collapseMap"), explored: (n, m) => ui("explored", { n, m }) }}

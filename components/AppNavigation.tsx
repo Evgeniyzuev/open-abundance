@@ -9,7 +9,7 @@ import HumanityCard from "@/components/HumanityCard";
 import PayRequestEntry from "@/components/PayRequestEntry";
 import ArtifactWatcher from "@/components/ArtifactWatcher";
 import ReferralRewardNotice from "@/components/ReferralRewardNotice";
-import { Backpack, BookOpen, CheckSquare, CircleUserRound, Footprints, FileText, Hammer, Flame, Heart, HelpCircle, House, Map, MoreHorizontal, MessageCircle, Newspaper, Rocket, Route, ShoppingBag, Sparkles, Trophy, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
+import { Backpack, BookOpen, CheckSquare, CircleUserRound, Compass, FileText, Hammer, Flame, Heart, HelpCircle, House, Map, MoreHorizontal, MessageCircle, Newspaper, Rocket, Route, ShoppingBag, Sparkles, Trophy, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ChallengeTab as ChallengeListTab } from "@/components/ChallengesApp";
 
@@ -61,7 +61,7 @@ const WishesApp = dynamic(() => import("@/components/WishesApp"), { ssr: false, 
 
 type MainTabId = "home" | "goals" | "challenges" | "wallet" | "people";
 type HomeTabId = "home" | "ideas";
-type GoalTabId = "desires" | "notes" | "checks" | "map" | "results";
+type GoalTabId = "desires" | "notes" | "checks" | "map" | "results" | "backpack";
 type WalletTabId = "wallet" | "core" | "market" | "p2p";
 type SocialTabId = "feed" | "people" | "blog" | "teams" | "profile" | "create";
 type TFunction = (key: MessageKey, values?: Record<string, string | number>) => string;
@@ -111,6 +111,7 @@ const goalTabs: GoalTab[] = [
   { id: "notes", titleKey: "app.nav.notes", icon: FileText },
   { id: "checks", titleKey: "app.nav.checks", icon: CheckSquare },
   { id: "map", titleKey: "app.nav.map", icon: Map },
+  { id: "backpack", titleKey: "app.nav.backpack", icon: Backpack },
   { id: "results", titleKey: "app.nav.results", icon: TrendingUp }
 ];
 
@@ -135,26 +136,22 @@ const socialTabs: TopTab[] = [
   { id: "profile", titleKey: "profile.title", icon: UserRound }
 ];
 
-// «Один путь» (founder 2026-11-27, docs/PATH_EXPERIENCE.md): four places instead of five tabs. Each top tab still opens
+// «Один путь» (founder 2026-11-27, docs/PATH_EXPERIENCE.md): five places. Each top tab still opens
 // an existing screen ("main.sub"), so ?view= links and every screen stay as they were; /?path=0 brings the old tabs back.
-type PlaceId = "path" | "trails" | "nova" | "stock";
+type PlaceId = "path" | "trails" | "nova" | "stock" | "community";
 type PlaceTab = { id: string; titleKey: MessageKey; icon: LucideIcon };
 const places: Array<{ id: PlaceId; titleKey: MessageKey; icon: LucideIcon; tabs: PlaceTab[] }> = [
   { id: "path", titleKey: "app.nav.path", icon: Route, tabs: [
     { id: "home.home", titleKey: "app.nav.path", icon: Route },
     { id: "goals.desires", titleKey: "app.nav.desires", icon: Heart },
     { id: "challenges.challenges", titleKey: "challenges.tabs.challenges", icon: Trophy },
-    { id: "challenges.calls", titleKey: "challenges.tabs.calls", icon: Flame },
-    { id: "goals.map", titleKey: "app.nav.map", icon: Map }
+    { id: "challenges.calls", titleKey: "challenges.tabs.calls", icon: Flame }
   ] },
-  { id: "trails", titleKey: "app.nav.trails", icon: Footprints, tabs: [
+  { id: "trails", titleKey: "app.nav.trails", icon: Compass, tabs: [
     { id: "people.feed", titleKey: "social.feed.title", icon: Newspaper },
     { id: "people.create", titleKey: "app.nav.create", icon: Hammer },
     { id: "people.blog", titleKey: "social.blog.title", icon: BookOpen },
-    { id: "people.people", titleKey: "social.people.title", icon: UserRound },
-    { id: "people.teams", titleKey: "social.teams.title", icon: Users },
     { id: "challenges.projects", titleKey: "challenges.tabs.projects", icon: Rocket },
-    { id: "people.profile", titleKey: "profile.title", icon: CircleUserRound }
   ] },
   { id: "nova", titleKey: "app.nav.nova", icon: Sparkles, tabs: [
     { id: "home.ideas", titleKey: "app.nav.novaChat", icon: MessageCircle },
@@ -164,9 +161,15 @@ const places: Array<{ id: PlaceId; titleKey: MessageKey; icon: LucideIcon; tabs:
   ] },
   { id: "stock", titleKey: "app.nav.stock", icon: Backpack, tabs: [
     { id: "wallet.core", titleKey: "wallet.core", icon: CoreSeedIcon },
+    { id: "goals.backpack", titleKey: "app.nav.backpack", icon: Backpack },
     { id: "wallet.wallet", titleKey: "app.nav.wallet", icon: Wallet },
     { id: "wallet.market", titleKey: "app.nav.market", icon: ShoppingBag },
     { id: "wallet.p2p", titleKey: "app.nav.p2p", icon: Wallet }
+  ] },
+  { id: "community", titleKey: "social.people.title", icon: Users, tabs: [
+    { id: "people.people", titleKey: "social.people.section.contacts", icon: UserRound },
+    { id: "people.teams", titleKey: "social.teams.title", icon: Users },
+    { id: "people.profile", titleKey: "profile.title", icon: CircleUserRound }
   ] }
 ];
 
@@ -631,7 +634,7 @@ export default function AppNavigation() {
   const showWishes = activeMainTab === "goals" && activeGoalTab === "desires";
   const showChecks = activeMainTab === "goals" && activeGoalTab === "checks";
   const showMap = activeMainTab === "goals" && activeGoalTab === "map";
-  const showResults = activeMainTab === "goals" && activeGoalTab === "results";
+  const showResults = activeMainTab === "goals" && (activeGoalTab === "results" || activeGoalTab === "backpack");
   const showChallenges = activeMainTab === "challenges";
   const showWallet = activeMainTab === "wallet";
   const showPeople = activeMainTab === "people";
@@ -941,7 +944,7 @@ export default function AppNavigation() {
             onOpenBlog={() => { setActiveSocialTab("blog"); setActiveMainTab("people"); }}
           />
         </KeepAliveView>
-        {showResults ? <ResultsApp /> : null}
+        {showResults ? <ResultsApp key={activeGoalTab} backpack={activeGoalTab === "backpack"} onOpenBackpack={() => openScreen("goals.backpack")} /> : null}
         {showChallenges && activeChallengeTab === "calls" ? <WordCallsApp active /> : null}
         <KeepAliveView active={showChallenges && activeChallengeTab !== "calls"} visited={visitedServerViews.challenges}>
           <ChallengesApp
@@ -1110,7 +1113,7 @@ type BottomTabBarProps = {
   unreadToday: boolean;
   onExpand: () => void;
   onTabChange: (tab: MainTabId) => void;
-  /** «Один путь»: four places instead of the five main tabs. */
+  /** «Один путь»: five places. */
   placeItems?: Array<{ id: string; titleKey: MessageKey; icon: LucideIcon; unread: boolean }>;
   activePlace?: string;
   onPlace?: (place: string) => void;
@@ -1360,7 +1363,7 @@ function isHomeTabId(value: string | undefined): value is HomeTabId {
 }
 
 function isGoalTabId(value: string | undefined): value is GoalTabId {
-  return value === "desires" || value === "notes" || value === "checks" || value === "map" || value === "results";
+  return value === "desires" || value === "notes" || value === "checks" || value === "map" || value === "results" || value === "backpack";
 }
 
 function isWalletTabId(value: string | undefined): value is WalletTabId {

@@ -2,6 +2,7 @@
 
 import { Compass, Maximize2, Minimize2, Minus, Plus, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import PathLevels from "@/components/PathLevels";
 import { HERO_STEP_KEY } from "@/lib/dailyFind";
 import { useHistoryLayer } from "@/lib/historyLayer";
 import { panBy, project, rotateAt, startCamera, zoomAt, hitStar, type Camera, type Star, type StarKind, type StarMap } from "@/lib/starMap";
@@ -27,6 +28,7 @@ const COLOR: Record<StarKind, string> = {
 const CLUSTER_COLOR: Record<string, string> = { path: "#7cc4ff", calls: "#ff8a5c", wishes: "#ff8fc8", caught: "#7ef0d0", own: "#a8f07e", notes: "#ffe08a" };
 
 type Props = {
+  level: number;
   map: StarMap;
   labels: Record<string, string>;
   ui: { zoomIn: string; zoomOut: string; reset: string; expand: string; collapse: string; explored: (visited: number, total: number) => string };
@@ -50,7 +52,7 @@ function readVisited(): Set<string> {
 /** Stars that count for exploration: everything lit, not the fog and not the goal. */
 const explorable = (star: Star) => star.kind !== "fog" && star.kind !== "goal" && star.kind !== "find";
 
-export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) {
+export default function PathStarMap({ level, map, labels, ui, hero, onSelect }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -513,7 +515,9 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
   }
 
   return (
-    <div className={expanded ? "star-map expanded" : "star-map"} ref={boxRef}>
+    <div className={expanded ? "star-map expanded" : "star-map"}>
+      <PathLevels key={level} current={level} />
+      <div className="star-field" ref={boxRef}>
       <canvas
         ref={canvasRef}
         style={{ width: size.width, height: size.height }}
@@ -529,6 +533,7 @@ export default function PathStarMap({ map, labels, ui, hero, onSelect }: Props) 
         onKeyDown={onKeyDown}
       />
       {hero ? <div className="star-map-hero" ref={heroRef} aria-hidden="true">{hero}</div> : null}
+      </div>
       <div className="star-map-tools">
         {explorableStars.length ? <span className="star-map-explored" role="status" aria-label={ui.explored(visitedCount, explorableStars.length)} title={ui.explored(visitedCount, explorableStars.length)}><Sparkles size={12} aria-hidden="true" /> {visitedCount}/{explorableStars.length}</span> : null}
         <button type="button" aria-label={ui.zoomIn} onClick={() => step(1.3)}><Plus size={18} /></button>

@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const { supabase, user, error } = await getAuthenticatedUser(request);
     if (error || !user) return NextResponse.json({ error }, { status: 401, headers: NO_STORE_HEADERS });
 
-    const [{ data: artifacts, error: artifactsError }, { data: listed }] = await Promise.all([
+    const [{ data: artifacts, error: artifactsError }, { data: listed, error: listedError }, collection] = await Promise.all([
       supabase
         .from("user_artifacts")
         .select("id,title,description,rarity,metadata,artifact_type,created_at")
@@ -35,13 +35,26 @@ export async function GET(request: NextRequest) {
         .from("marketplace_listings")
         .select("artifact_id")
         .eq("seller_user_id", user.id)
-        .in("status", ["draft", "active", "reserved"])
+        .in("status", ["draft", "active", "reserved"]),
+      request.nextUrl.searchParams.has("collection")
+        ? supabase.from("user_artifacts")
+            .select("id,title,rarity,artifact_type,metadata->>item_key,metadata->>glyph")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false })
+        : null
     ]);
     if (artifactsError) return NextResponse.json({ error: artifactsError.message }, { status: 500, headers: NO_STORE_HEADERS });
 
+    if (listedError || collection?.error) return NextResponse.json({ error: "Inventory unavailable" }, { status: 500, headers: NO_STORE_HEADERS });
     const listedIds = new Set((listed ?? []).map((row) => row.artifact_id));
+    const items = (artifacts ?? []).filter((artifact) => !listedIds.has(artifact.id));
+    const available = new Set(items.map((item) => item.id));
+    const displayOnly = collection?.data?.filter((item) => !available.has(item.id))
+      .map(({ item_key, glyph, ...item }) => ({
+        ...item, metadata: { item_key, glyph }, readOnly: listedIds.has(item.id) ? "listed" : "locked"
+      }));
     return NextResponse.json(
-      { items: (artifacts ?? []).filter((artifact) => !listedIds.has(artifact.id)) },
+      { items, displayOnly },
       { headers: NO_STORE_HEADERS }
     );
   } catch (routeError) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, X } from "lucide-react";
+import { Backpack, BookOpen, X } from "lucide-react";
 import { useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import AchievementsPanel from "@/components/AchievementsPanel";
@@ -13,15 +13,24 @@ import { formatAdaptiveMoney } from "@/lib/moneyFormat";
 const TARGET_CORE = 1_000_000;
 const MAX_LEVEL = 20;
 
-export default function ResultsApp() {
-  const { locale, t } = useUserContext();
+export default function ResultsApp({ backpack, onOpenBackpack }: { backpack: boolean; onOpenBackpack: () => void }) {
+  const { locale, t, user } = useUserContext();
   const [introOpen, setIntroOpen] = useState(false);
   const targetLabel = formatAdaptiveMoney(TARGET_CORE, locale);
 
-  return (
+  if (!backpack) return (
     <section className="results-screen">
       <FutureBoard />
-      <section className="results-inventory-section">
+      <button type="button" className="secondary-button" onClick={onOpenBackpack}>
+        <Backpack size={18} /> {t("app.nav.backpack")}
+      </button>
+    </section>
+  );
+
+  return (
+    <section className="results-screen pack-screen">
+      <h1>{t("app.nav.backpack")}</h1>
+      <section key={user?.id} className="results-inventory-section">
         <SacredInventory>
           <button className="results-item-tile" type="button" onClick={() => setIntroOpen(true)}>
             <span className="results-item-image" aria-hidden="true">

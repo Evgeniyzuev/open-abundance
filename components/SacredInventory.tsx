@@ -9,10 +9,10 @@ import { useUserContext } from "@/components/UserProvider";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { nextSacredRarity } from "@/lib/sacredItems";
 
-type OwnedItem = { id: string; title: string; description: string | null; rarity: string; artifact_type?: string; metadata: { glyph?: string; item_key?: string } | null };
+type OwnedItem = { readOnly?: "listed" | "locked"; id: string; title: string; description: string | null; rarity: string; artifact_type?: string; metadata: { glyph?: string; item_key?: string } | null };
 
 /** Core garden items are collectibles: they stay out of the contract (only the sacred items of the shop merge). */
-const canMergeItem = (item: OwnedItem) => item.artifact_type !== "core_item";
+const canMergeItem = (item: OwnedItem) => !item.readOnly && item.artifact_type !== "core_item";
 
 async function sendJson(path: string, body: Record<string, unknown>) {
   const response = await fetchWithSupabaseAuth(path, {
@@ -30,7 +30,8 @@ async function sendJson(path: string, body: Record<string, unknown>) {
  * Tap an item to read it and put it on sale; Contract mode merges two items of one rarity into the next one.
  */
 export default function SacredInventory({ children }: { children?: ReactNode }) {
-  const { t } = useUserContext();
+  const { t, user } = useUserContext();
+  const [failed, setFailed] = useState(false);
   const [items, setItems] = useState<OwnedItem[]>([]);
   const [opened, setOpened] = useState<OwnedItem | null>(null);
   const [price, setPrice] = useState("");
@@ -41,15 +42,18 @@ export default function SacredInventory({ children }: { children?: ReactNode }) 
 
   const load = useCallback(async () => {
     try {
-      const response = await fetchWithSupabaseAuth(`/api/shop/merge?ts=${Date.now()}`, { cache: "no-store" }, { authRequired: true });
-      const payload = await response.json() as { items?: OwnedItem[]; error?: string };
-      if (response.ok && !payload.error) setItems(payload.items ?? []);
+      const response = await fetchWithSupabaseAuth(`/api/shop/merge?collection=1&ts=${Date.now()}`, { cache: "no-store" }, { authRequired: true });
+      const payload = await response.json() as { items?: OwnedItem[]; displayOnly?: OwnedItem[]; error?: string };
+      if (!response.ok || payload.error) throw new Error();
+      setItems([...(payload.items ?? []), ...(payload.displayOnly ?? [])]);
+      setFailed(false);
     } catch {
-      // Only the intro tile is shown when items cannot be loaded.
+      setItems([]);
+      setFailed(true);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (user) void load(); }, [load, user]);
 
   async function run(action: () => Promise<void>, doneText: string) {
     setBusy(true);
@@ -90,6 +94,7 @@ export default function SacredInventory({ children }: { children?: ReactNode }) 
 
   return (
     <>
+      {failed ? <button className="secondary-button" type="button" onClick={() => void load()}>{t("app.common.retry")}</button> : null}
       {message ? <p className={message.error ? "finance-error" : undefined}>{message.text}</p> : null}
       <div className="results-grid">
         {children}
@@ -105,6 +110,7 @@ export default function SacredInventory({ children }: { children?: ReactNode }) 
             onClick={() => tap(item)}
           >
             <span className="results-item-image" aria-hidden="true"><SacredItemIcon itemKey={item.metadata?.item_key} fallback={item.metadata?.glyph ?? item.title.slice(0, 1)} size={64} /></span>
+            {item.readOnly ? <small className="pack-status">{t(item.readOnly === "listed" ? "pack.listed" : "pack.locked")}</small> : null}
             <strong>{item.title}</strong>
           </button>
         ))}
@@ -130,10 +136,12 @@ export default function SacredInventory({ children }: { children?: ReactNode }) 
               <h1>{opened.title}</h1>
               {opened.description ? <p>{opened.description}</p> : null}
               {opened.artifact_type === "core_item" ? <p className="results-item-note">{t("shop.coreItemNote")}</p> : null}
+              {opened.readOnly ? <p>{t(opened.readOnly === "listed" ? "pack.listed" : "pack.locked")}</p> : <>
               <input inputMode="decimal" value={price} placeholder={t("market.price")} aria-label={t("market.price")} onChange={(event) => setPrice(event.target.value)} />
               <button className="challenge-primary-action" type="button" disabled={busy || !price.trim()} onClick={() => sell(opened)}>
                 {busy ? t("app.common.loading") : t("market.sell")}
               </button>
+              </>}
             </div>
         </Sheet>
       ) : null}

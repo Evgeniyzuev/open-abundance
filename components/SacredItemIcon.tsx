@@ -1,4 +1,8 @@
-// One line-art style for every sacred item: 64x64 box, currentColor strokes, no fills except star dots.
+"use client";
+
+import { useState } from "react";
+
+// Illustrated collectibles, with the original vector artwork as an offline fallback.
 // Icons are keyed by the catalog item key (lib/sacredItems.ts); unknown keys fall back to the text glyph.
 
 type Star = [number, number];
@@ -45,10 +49,17 @@ const PATHS: Record<string, string[]> = {
 };
 
 export default function SacredItemIcon({ itemKey, fallback, size = 56, x, y }: { itemKey?: string | null; fallback?: string; size?: number; x?: number; y?: number }) {
+  const [failed, setFailed] = useState("");
   const key = itemKey ?? "";
   const zodiac = key.startsWith("zodiac_") ? ZODIAC[key.slice(7)] : undefined;
   const paths = PATHS[key];
   if (!zodiac && !paths) return fallback ? <i style={{ fontStyle: "normal", fontSize: size * 0.8, lineHeight: 1 }}>{fallback}</i> : null;
+
+  if (failed !== key && (Object.hasOwn(PATHS, key) || (key.startsWith("zodiac_") && Object.hasOwn(ZODIAC, key.slice(7))))) {
+    return <svg x={x} y={y} width={size} height={size} aria-hidden="true">
+      <image href={`/items/${key}.webp`} width={size} height={size} onError={() => setFailed(key)} />
+    </svg>;
+  }
 
   return (
     <svg x={x} y={y} width={size} height={size} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

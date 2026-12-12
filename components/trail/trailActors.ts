@@ -361,7 +361,7 @@ export function buildNova(kit: Kit, pickables: THREE.Object3D[], imageUrl: strin
 
 type SlimeFeature = "sprout" | "horns" | "ears" | "none";
 
-function slimeGeometry(): THREE.BufferGeometry {
+export function slimeGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.SphereGeometry(0.34, 28, 18);
   const positions = geometry.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < positions.count; i += 1) {
@@ -628,7 +628,7 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
 
 const BIRD_COLORS = ["#ffffff", "#ffd9e4", "#cfe4ff", "#ffe9a8", "#e9f6ff"];
 
-function birdBodyGeometry(): THREE.BufferGeometry {
+export function birdBodyGeometry(): THREE.BufferGeometry {
   return merge([
     part(new THREE.SphereGeometry(0.09, 10, 8), "#ffffff", matrixAt(0, 0, 0, 0.85, 0.8, 1.45), 0),
     part(new THREE.SphereGeometry(0.06, 8, 6), "#ffffff", matrixAt(0, 0.045, 0.13), 0),
@@ -639,7 +639,7 @@ function birdBodyGeometry(): THREE.BufferGeometry {
   ]);
 }
 
-function birdWingGeometry(): THREE.BufferGeometry {
+export function birdWingGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   const positions = new Float32Array([
     0, 0, 0.09, 0, 0, -0.09, 0.2, 0.01, -0.06,
@@ -655,7 +655,7 @@ function birdWingGeometry(): THREE.BufferGeometry {
 
 type BirdRig = { group: THREE.Group; wingL: THREE.Mesh; wingR: THREE.Mesh; body: THREE.Mesh };
 
-function makeBird(bodyGeometry: THREE.BufferGeometry, wingGeometry: THREE.BufferGeometry, color: string, scale: number): BirdRig {
+export function makeBird(bodyGeometry: THREE.BufferGeometry, wingGeometry: THREE.BufferGeometry, color: string, scale: number): BirdRig {
   const group = new THREE.Group();
   const material = new THREE.MeshLambertMaterial({ color, vertexColors: true, side: THREE.DoubleSide });
   const body = new THREE.Mesh(bodyGeometry, material);
@@ -789,7 +789,7 @@ export function buildBirds(kit: Kit) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Butterflies and air
 
-function butterflyTexture(): THREE.CanvasTexture {
+export function butterflyTexture(): THREE.CanvasTexture {
   return textures.canvasTexture(128, 128, (c, w) => {
     c.translate(w / 2, w / 2);
     c.lineWidth = 3;

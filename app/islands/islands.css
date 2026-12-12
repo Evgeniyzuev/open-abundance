@@ -89,6 +89,7 @@
   font-size: 23px;
 }
 .archipelago .dock {
+  z-index: 2;
   position: absolute;
   bottom: calc(12px + var(--safe-bottom, env(safe-area-inset-bottom)));
   left: 50%;
@@ -175,6 +176,7 @@
   background: #ffab21;
 }
 .archipelago .markers {
+  z-index: 0;
   position: absolute;
   inset: 0;
   pointer-events: none;

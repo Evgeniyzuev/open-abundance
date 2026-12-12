@@ -48,6 +48,23 @@ export function miniature(kind, seed) {
     );
   }
   cyl(0, -0.075, 0, beach ? 0xffd989 : 0x91bd47, 1.04, 0.17, 1, 24);
+  // A mottled meadow and shadows under larger props, baked into the static mesh.
+  for (let i = 0; i < 70 && !beach; i++) {
+    const a = tau * rnd(),
+      r = 0.93 * Math.sqrt(rnd());
+    cyl(
+      r * Math.sin(a),
+      0.011 + rnd() * 0.002,
+      r * Math.cos(a),
+      [0x91bd47, 0x9aca4b, 0x87b93b, 0xafd451][i % 4],
+      0.045 + rnd() * 0.093,
+      0.002,
+      undefined,
+      7,
+    );
+  }
+  const shadow = (x, z, r) => cyl(x, 0.016, z, 0x729f3e, r, 0.003);
+
   for (let i = 0; i < 32; i++) {
     const a = (tau * i) / 32,
       x = 0.965 * Math.cos(a),
@@ -66,6 +83,7 @@ export function miniature(kind, seed) {
         rock(x, -0.11 - j * 0.084, z, 0x439552, 0.08 - j * 0.013, 0.075);
   }
   function tree(x, z, s, pink = false) {
+    shadow(x + 0.04, z + 0.04, 0.2 * s);
     cyl(x, 0.21 * s, z, wood, 0.04 * s, 0.42 * s);
     for (let i = 0; i < 4; i++)
       rock(
@@ -80,6 +98,7 @@ export function miniature(kind, seed) {
       );
   }
   function house(x, z, s) {
+    shadow(x + 0.04, z + 0.01, 0.43 * s);
     box(x, 0.24 * s, z, cream, 0.7 * s, 0.48 * s, 0.56 * s);
     for (const sign of [-1, 1]) {
       box(

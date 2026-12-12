@@ -937,7 +937,7 @@ export function buildGate(kit: Kit, options: GateOptions, pickables: THREE.Objec
 // ---------------------------------------------------------------------------------------------------------------------
 // Chests: ornaments, except the one chest of the day
 
-function chestBase(): THREE.BufferGeometry {
+export function chestBase(): THREE.BufferGeometry {
   return merge([
     part(new THREE.BoxGeometry(0.92, 0.46, 0.6), "#b4733f", matrixAt(0, 0.23, 0), 0.22, 401),
     part(new THREE.BoxGeometry(0.98, 0.07, 0.66), "#6e4528", matrixAt(0, 0.035, 0), 0.1, 402),
@@ -948,7 +948,7 @@ function chestBase(): THREE.BufferGeometry {
   ]);
 }
 
-function chestLid(): THREE.BufferGeometry {
+export function chestLid(): THREE.BufferGeometry {
   const dome = new THREE.CylinderGeometry(0.3, 0.3, 0.92, 18, 1, false, -Math.PI / 2, Math.PI);
   dome.rotateZ(Math.PI / 2);
   dome.rotateX(-Math.PI / 2);

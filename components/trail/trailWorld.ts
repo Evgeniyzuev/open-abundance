@@ -386,7 +386,7 @@ function tuftGeometry(): THREE.BufferGeometry {
   return merge(blades);
 }
 
-function mushroomGeometry(): THREE.BufferGeometry {
+export function mushroomGeometry(): THREE.BufferGeometry {
   const parts = [
     part(new THREE.CylinderGeometry(0.035, 0.05, 0.14, 6), "#f4ecdc", matrixAt(0, 0.07, 0), 0.1, 40),
     part(new THREE.SphereGeometry(0.11, 8, 5, 0, TAU, 0, Math.PI / 2), "#e0453b", matrixAt(0, 0.13, 0, 1, 0.8, 1), 0.2, 41)

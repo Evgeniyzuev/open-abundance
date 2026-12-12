@@ -2,7 +2,8 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { miniature } from "./land";
 
-import { sea, band, reach } from "./sea";
+import { settlement } from "./settlement";
+import { sea, band, worldRadius } from "./sea";
 import { wildlife } from "./wildlife";
 
 const themes = [
@@ -54,9 +55,9 @@ export function mountIslands(root) {
     return;
   }
   root.innerHTML = `<div class="markers"></div>
- <header><b class="glass">Острова</b><button class="glass" data-home aria-label="Вернуться к Ядру"><span class="sun"></span><span id="rank"></span></button></header>
+ <header><b class="glass">Острова</b><button class="glass" data-night aria-label="Ночной режим" aria-pressed="false">☾</button><button class="glass" data-home aria-label="Вернуться к Ядру"><span class="sun"></span><span id="rank"></span></button></header>
  <aside><button class="glass" data-reset aria-label="Вся карта" title="Вся карта">⛶</button><div class="zoom glass"><button aria-label="Приблизить" data-in>+</button><button aria-label="Отдалить" data-out>−</button></div></aside>
- <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Ядро</b><input type="range" min="1" max="20" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><button class="next"></button></section>`;
+ <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Уровень</b><input type="range" min="1" max="20" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><div class="range"><b>Достижения</b><input type="range" min="0" max="30" value="4" data-done aria-label="Достижения"><b id="completed"></b></div><button class="next"></button></section>`;
   const $ = (s) => root.querySelector(s),
     canvas = renderer.domElement;
   root.prepend(canvas);
@@ -70,7 +71,8 @@ export function mountIslands(root) {
   controls.maxPolarAngle = 1.38;
   controls.minDistance = 4.5;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  scene.add(new T.HemisphereLight(0xfff9ee, 0xb7adcf, 1.55));
+  const ambient = new T.HemisphereLight(0xfff9ee, 0xb7adcf, 1.55);
+  scene.add(ambient);
   const light = new T.DirectionalLight(0xffe6bc, 2.1);
   light.position.set(-6, 10, 5);
   scene.add(light);
@@ -189,9 +191,14 @@ export function mountIslands(root) {
         falls.add(drop);
       }
     }
-    if (!shapes.has(kind)) shapes.set(kind, miniature(kind, i + 42));
+    if (!shapes.has(kind))
+      shapes.set(kind, {
+        near: miniature(kind, i + 42),
+        far: miniature(kind, i + 42, true),
+      });
+    const shape = shapes.get(kind);
     const body = new T.Mesh(
-      shapes.get(kind),
+      shape.near,
       new T.MeshStandardMaterial({
         vertexColors: true,
         flatShading: true,
@@ -201,7 +208,7 @@ export function mountIslands(root) {
     body.scale.setScalar(size);
     group.add(body);
     const shade = new T.Mesh(
-      body.geometry,
+      shape.far,
       new T.MeshBasicMaterial({
         color: 0x42618a,
         transparent: true,
@@ -233,6 +240,7 @@ export function mountIslands(root) {
       desc,
       group,
       body,
+      shape,
       shade,
       clouds,
       pin,
@@ -245,26 +253,27 @@ export function mountIslands(root) {
     pin.onclick = () => choose(entry);
     return entry;
   });
-  // A plank bridge connects the home island to the first workshop.
-  const bridge = new T.Group();
-  scene.add(bridge);
-  bridge.rotation.y = (133 * Math.PI) / 180;
-  const plank = new T.BoxGeometry(0.61, 0.07, 0.17),
-    wood = new T.MeshLambertMaterial({ color: 0xc78145 });
-  for (let i = 0; i < 8; i++) {
-    const m = new T.Mesh(plank, wood);
-    m.position.set(
-      0,
-      homeY -
-        ((homeY - islands[1].elevation) * i) / 7 -
-        0.09 * Math.sin((i * Math.PI) / 7),
-      2.12 + i * 0.16,
-    );
-    bridge.add(m);
-  }
+  const develop = settlement(scene, islands);
+  let done = 4,
+    night = false;
+  $("[data-night]").onclick = () => {
+    night = !night;
+    root.classList.toggle("dark", night);
+    $("[data-night]").setAttribute("aria-pressed", String(night));
+    $("[data-night]").textContent = night ? "☀" : "☾";
+    ambient.color.set(night ? 0x8cacff : 0xfff9ee);
+    ambient.intensity = night ? 0.9 : 1.55;
+    light.color.set(night ? 0xcad3ff : 0xffe6bc);
+    light.intensity = night ? 0.58 : 2.1;
+    lamp.intensity = night ? 2.3 : 0.86;
+  };
+  $("[data-done]").oninput = (e) => {
+    done = +e.target.value;
+    refresh();
+  };
   const finds = new Set();
   let level = 1,
-    radius = reach(level),
+    radius = worldRadius(level),
     selected = null,
     flight = null,
     frame,
@@ -306,11 +315,11 @@ export function mountIslands(root) {
     );
     camera.updateProjectionMatrix();
     fit = 1 / Math.min(camera.aspect * 0.35, 0.245);
-    controls.maxDistance = fit * reach(20) * 1.6;
+    controls.maxDistance = fit * worldRadius(20) * 1.6;
   }
   function overview() {
     controls.minDistance = 4.5;
-    move(vec(0, 0, 0), fit * reach(level) * 1.14, true);
+    move(vec(0, 0, 0), fit * worldRadius(level) * 1.14, true);
   }
   function choose(item) {
     selected = item;
@@ -323,7 +332,8 @@ export function mountIslands(root) {
   }
   function refresh() {
     const count = islands.filter((x) => x.level > 0 && x.level <= level).length;
-    $("#rank").textContent = "Уровень " + level;
+    $("#rank").textContent = "Радиус " + level;
+    $("#completed").textContent = done + " / 30";
     $("#num").textContent = level + " / 20";
     $("input").value = level;
     const locked = selected && selected.level > level;
@@ -333,13 +343,27 @@ export function mountIslands(root) {
         ? "Остров в тумане"
         : selected.name
       : "Открыто · " + count + " из " + (islands.length - 1);
+    const progress =
+      done >= 30
+        ? "Берега объединены"
+        : done >= 21
+          ? "Дом с мансардой"
+          : done >= 10
+            ? "Расширение берегов"
+            : done >= 8
+              ? "Пристройка к дому"
+              : done >= 2
+                ? "Первые мосты"
+                : done
+                  ? "Фонари"
+                  : "Начало пути";
     const hint = selected
       ? locked
         ? "Свет Ядра достигнет острова на уровне " + selected.level + "."
         : selected.desc
-      : "Коснись острова или поверни карту. Два пальца меняют масштаб.";
+      : "Коснись острова. Уровень расширяет свет, достижения обустраивают берега.";
     $(".info").innerHTML =
-      `<small>ДЕМО　·　Сундуки ${finds.size} / ${islands.length}</small><h2>` +
+      `<small>Демо · ${progress} · Сундуки ${finds.size}</small><h2>` +
       title +
       "</h2><p>" +
       hint +
@@ -357,7 +381,7 @@ export function mountIslands(root) {
       : selected
         ? "К обзору островов"
         : upcoming
-          ? "Радиус ×2 · уровень " + upcoming.level
+          ? "Расширить свет · уровень " + upcoming.level
           : "Начать заново";
     for (const item of islands) {
       const hidden = item.level > level;
@@ -378,7 +402,7 @@ export function mountIslands(root) {
   function change(n) {
     level = n;
     refresh();
-    if (!selected) move(vec(0, 0, 0), fit * reach(level) * 1.14);
+    if (!selected) move(vec(0, 0, 0), fit * worldRadius(level) * 1.14);
   }
   $("input").oninput = (e) => change(+e.target.value);
   $(".next").onclick = () => {
@@ -476,32 +500,41 @@ export function mountIslands(root) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     scene.fog ||= new T.Fog(0xcce7ff, 1, 10);
+    scene.fog.color.set(night ? 0x263957 : 0xcce7ff);
     scene.fog.near = dist * 1.16;
     scene.fog.far = dist * 2.25;
     // Let the wave spread before the camera has finished backing away.
-    radius += (reach(level) - radius) * (reduced ? 1 : 1 - Math.exp(-dt * 8));
+    radius +=
+      (worldRadius(level) - radius) * (reduced ? 1 : 1 - Math.exp(-dt * 8));
     ring.scale.setScalar(radius);
     ring.position.y = radius * 0.002;
     const t = reduced ? 0 : time / 1000;
     const focus = selected ?? islands[0];
     const extent = Math.max(dist * 6, controls.target.length() + dist * 3);
-    ocean.update(t, radius, extent);
+    ocean.update(t, radius, extent, night ? 1 : 0);
     life.update(
       focus,
       t,
       focus.r <= radius && dist < focus.size * 14,
       finds.has(focus),
     );
-    core.scale.setScalar(Math.max(1, dist * 0.018));
-    core.position.y = homeY + 1.33 + 0.085 * Math.sin(t * 2);
+    const growth = radius / worldRadius(1);
+    const top = develop(growth, done, night ? 1 : 0, dist);
+    const orb = 0.68 + growth * 0.044;
+    core.scale.setScalar(orb);
+    core.position.y = top + 0.28 + 0.54 * orb + 0.065 * Math.sin(t * 2);
     orbit.rotation.y = t * 0.66;
-    bridge.visible = radius >= islands[1].r;
+    halo.scale.setScalar(Math.max(2.65, (dist * 0.032) / orb));
     const reserved = [];
     for (const item of islands) {
       const { group, body, shade, pin, clouds, r } = item;
       const relative = group.position.distanceTo(controls.target) / dist;
       group.visible =
         relative < 1.6 &&
+        r <
+          Math.max(radius, controls.target.length()) +
+            worldRadius(2) +
+            item.size &&
         item.size / dist > 0.003 &&
         (r === 0 || item.size < dist * 0.53);
       if (!group.visible) {
@@ -514,12 +547,14 @@ export function mountIslands(root) {
         0.45,
       );
       item.surf.visible = reveal > 0.5;
-      item.falls.visible = reveal > 0.5 && item.size / dist > 0.017;
+      item.falls.visible = reveal > 0.5 && item.size / dist > 0.026;
       if (item.falls.visible)
         item.falls.children.slice(5).forEach((drop, j) => {
           const h = item.elevation / item.size;
           drop.position.y = -h * ((t * 1.55 + j * 0.37) % 1) ** 2;
         });
+      body.geometry =
+        item.size / dist < 0.025 ? item.shape.far : item.shape.near;
       body.visible = reveal > 0.5;
       shade.visible = !body.visible;
       clouds.forEach((s) => {
@@ -533,7 +568,11 @@ export function mountIslands(root) {
         y = ((1 - anchor.y) * height) / 2 - (item.level <= level ? 14 : 0);
       const hide =
         !item.level ||
-        item.size / dist < 0.009 ||
+        (item.level <= level &&
+          level > 5 &&
+          item.level < level - 2 &&
+          dist > worldRadius(level) * 3) ||
+        item.size / dist < 0.006 ||
         (item.level <= level && selected !== null) ||
         (item.level <= level && item.size / dist < 0.018) ||
         anchor.z > 1 ||
@@ -565,6 +604,10 @@ export function mountIslands(root) {
       o.geometry?.dispose();
       o.material?.dispose();
     });
+    for (const shape of shapes.values()) {
+      shape.near.dispose();
+      shape.far.dispose();
+    }
     life.texture.dispose();
     soft.dispose();
     renderer.dispose();

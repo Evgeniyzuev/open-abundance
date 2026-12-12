@@ -217,3 +217,67 @@
     font-size: 12px;
   }
 }
+.archipelago header button[data-night] {
+  font-size: 21px;
+  padding: 4px 10px;
+  margin-left: auto;
+}
+.archipelago .range b:first-child {
+  width: 93px;
+  font-size: 13px;
+}
+.archipelago .range b:last-child {
+  width: 47px;
+  text-align: right;
+  font-size: 13px;
+}
+.archipelago .range input {
+  flex: 1;
+  min-width: 0;
+}
+.archipelago .range input[data-done] {
+  accent-color: #248665;
+}
+.archipelago .next {
+  margin-top: 5px;
+}
+.archipelago.dark {
+  background: linear-gradient(#121a41, #524287);
+}
+.archipelago.dark .glass {
+  background: #102545ea;
+  border-color: #aec6ff55;
+  color: #f6f7ff;
+}
+.archipelago.dark :is(p, small) {
+  color: #c4d7f8;
+}
+.archipelago.dark .next {
+  background: #3778ec;
+}
+.archipelago .dock {
+  max-height: 49dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-height: 650px) {
+  .archipelago .dock {
+    padding: 10px 14px;
+  }
+  .archipelago h2 {
+    font-size: 17px;
+    margin: 2px 0;
+  }
+  .archipelago p {
+    font-size: 12px;
+    margin: 3px 0;
+  }
+  .archipelago .range input {
+    height: 25px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .archipelago .dock {
+    max-height: calc(100dvh - 82px);
+  }
+}

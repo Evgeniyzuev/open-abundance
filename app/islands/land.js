@@ -1,7 +1,7 @@
 import * as T from "three";
 
 // Static miniatures share one vertex-coloured mesh per island.
-export function miniature(kind, seed) {
+export function miniature(kind, seed, distant = false) {
   let pos = [],
     rgb = [],
     norm = [];
@@ -20,7 +20,18 @@ export function miniature(kind, seed) {
     g.dispose();
   }
   const rock = (x, y, z, c, r, h = r, d = r) =>
-    add(new T.DodecahedronGeometry(1), x, y, z, c, r, h, d, 0, rnd() * tau);
+    add(
+      distant ? new T.OctahedronGeometry(1) : new T.DodecahedronGeometry(1),
+      x,
+      y,
+      z,
+      c,
+      r,
+      h,
+      d,
+      0,
+      rnd() * tau,
+    );
   const box = (x, y, z, c, w, h, d, angle = 0) =>
     add(new T.BoxGeometry(), x, y, z, c, w, h, d, 0, 0, angle);
   const cyl = (x, y, z, c, r, h, b = r, n = 12) =>
@@ -33,7 +44,7 @@ export function miniature(kind, seed) {
   const beach = kind === "beach";
   cyl(0, -0.55, 0, 0x80625b, 1, 0.95, 0.45);
   cyl(0, -1.03, 0, 0x57495d, 0.5, 0.5, 0.12);
-  for (let i = 0; i < 21; i++) {
+  for (let i = 0; i < 21 && !distant; i++) {
     const a = (tau * i) / 21,
       r = 0.79,
       depth = 0.35 + rnd() * 0.52;
@@ -49,7 +60,7 @@ export function miniature(kind, seed) {
   }
   cyl(0, -0.075, 0, beach ? 0xffd989 : 0x91bd47, 1.04, 0.17, 1, 24);
   // A mottled meadow and shadows under larger props, baked into the static mesh.
-  for (let i = 0; i < 70 && !beach; i++) {
+  for (let i = 0; i < 70 && !beach && !distant; i++) {
     const a = tau * rnd(),
       r = 0.93 * Math.sqrt(rnd());
     cyl(
@@ -65,7 +76,7 @@ export function miniature(kind, seed) {
   }
   const shadow = (x, z, r) => cyl(x, 0.016, z, 0x729f3e, r, 0.003);
 
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 32 && !distant; i++) {
     const a = (tau * i) / 32,
       x = 0.965 * Math.cos(a),
       z = 0.965 * Math.sin(a);
@@ -243,7 +254,7 @@ export function miniature(kind, seed) {
         kind === "garden",
       );
   }
-  for (let i = 0; i < 42 && !beach; i++) {
+  for (let i = 0; i < 42 && !beach && !distant; i++) {
     let a = rnd() * tau,
       r = 0.68 + rnd() * 0.28;
     rock(

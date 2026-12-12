@@ -1,22 +1,23 @@
 import * as T from "three";
 
-// Distances measured in map units. Each annulus has 6 disks occupying about 1/4 of its area.
-export const reach = (level) => 5.5 * 2 ** (level - 1);
+// Logical radius is the level. Model coordinates use 5.5 Three.js units per map unit.
+export const UNIT = 5.5;
+export const reach = (level) => level;
+export const worldRadius = (level) => reach(level) * UNIT;
 export function band(level, slot) {
-  const radius = reach(level);
-  const angle =
-    ((133 +
-      60 * slot +
-      30 * ((level - 1) % 2) +
-      9 * Math.floor((level - 1) / 2)) *
-      Math.PI) /
-    180;
-  const r = radius * (0.75 + 0.032 * Math.sin(level * 73 + slot * 5));
-  return {
-    angle,
-    r,
-    size: radius * (0.166 + 0.019 * Math.cos(slot * 2.7 + level)),
-  };
+  const angle = ((133 + slot * 60 + (level - 1) * 23) * Math.PI) / 180;
+  const r =
+    UNIT *
+    (level -
+      (level === 1 ? 0.25 : 0.5) +
+      0.035 * Math.sin(level * 73 + slot * 5));
+  // Size the six islands by the area of the annulus. Unlock by centre, not coastline.
+  const size =
+    UNIT *
+    Math.sqrt((2 * level - 1) / 24) *
+    (level === 1 ? 0.83 : 1) *
+    (1 + 0.075 * Math.cos(slot * 2.7 + level));
+  return { angle, r, size };
 }
 
 export function sea(scene) {
@@ -24,6 +25,7 @@ export function sea(scene) {
     time: { value: 0 },
     range: { value: 1 },
     scale: { value: 1 },
+    night: { value: 0 },
   };
   const vertexShader = `
  varying vec2 coord;
@@ -37,7 +39,7 @@ export function sea(scene) {
       uniforms,
       vertexShader,
       fragmentShader: `
- uniform float time,range,scale;
+ uniform float time,range,scale,night;
  varying vec2 coord;
  void main(){
   vec2 p=coord*scale;
@@ -52,6 +54,7 @@ export function sea(scene) {
   water=mix(water,vec3(.45,.61,.77)+depth*.12,veil);
   water+=caustic*.22+.015*w;
   water=mix(water,vec3(.86,.95,1.),smoothstep(.15,.83,length(coord)));
+  water=mix(water,water*vec3(.18,.31,.52)+vec3(.025,.025,.11)+caustic*.12,night);
   gl_FragColor=vec4(water,1.);
  }`,
     }),
@@ -64,19 +67,20 @@ export function sea(scene) {
     transparent: true,
     depthWrite: false,
     fragmentShader: `
- uniform float time;
+ uniform float time,night;
  varying vec2 coord;
  void main(){
   float a=atan(coord.y,coord.x);
   float r=length(coord)+.018*sin(9.*a+time)+.012*cos(15.*a);
   float foam=1.-smoothstep(.003,.019,abs(r-.73-.016*sin(time*1.7+a*3.)));
   vec3 c=mix(vec3(.13,.96,.88),vec3(1.),foam*.84);
-  gl_FragColor=vec4(c,(1.-smoothstep(.65,1.,r))*.92);
+  gl_FragColor=vec4(c*(1.-night*.5),(1.-smoothstep(.65,1.,r))*.92);
  }`,
   });
   return {
     coast,
-    update(t, radius, extent) {
+    update(t, radius, extent, night) {
+      uniforms.night.value = night;
       ocean.scale.setScalar(extent);
       uniforms.scale.value = extent;
       uniforms.range.value = radius;

@@ -1,5 +1,7 @@
 // English UI dictionary and the source of MessageKey. Loaded on demand by loadMessages() in lib/i18n.ts.
 const en = {
+  "nova.cafe": "Alina at the café",
+  "nova.still": "Only the still portrait is available",
   "journey.today": "Today",
   "journey.continueWish": "Continue my path",
   "journey.growth": "Growth",

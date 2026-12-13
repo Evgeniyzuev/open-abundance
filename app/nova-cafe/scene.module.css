@@ -1,0 +1,46 @@
+.cafe {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 30% 25%, #704b39, #211512 80%);
+  color: #fff9ee;
+}
+.frame {
+  position: relative;
+  height: 100%;
+  width: min(100vw, 82dvh);
+  overflow: hidden;
+  box-shadow: 0 0 80px #15070566;
+}
+.art {
+  position: absolute;
+  inset: 0;
+  background: url(/characters/alina/calm.webp) center 20% / cover;
+  touch-action: pinch-zoom;
+}
+.art canvas { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.cafe header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 36px;
+  background: linear-gradient(#1a0b0699, transparent);
+  pointer-events: none;
+}
+.cafe h1 { flex: 1; margin: 0; font-size: 17px; color: inherit; text-shadow: 0 1px 5px #27120888; }
+.cafe button {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #fff4;
+  background: #27110766;
+  backdrop-filter: blur(12px);
+  color: inherit;
+  cursor: pointer;
+}

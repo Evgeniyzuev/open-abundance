@@ -1,5 +1,7 @@
 // Russian UI dictionary. Loaded on demand by loadMessages() in lib/i18n.ts.
 const ru: Record<string, string> = {
+  "nova.cafe": "Алина в кафе",
+  "nova.still": "Доступен только портрет",
   "journey.today": "Сегодня",
   "journey.continueWish": "Продолжить путь",
   "journey.growth": "Рост",

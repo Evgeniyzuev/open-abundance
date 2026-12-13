@@ -23,6 +23,11 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
     mesh.castShadow = true;
     mesh.frustumCulled = false;
   });
+  // The model's own knitted cap and jacket are painted into the mesh: a hat from the backpack hides the cap (its vertices are
+  // folded into the head), a top from the backpack repaints the jacket.
+  let body: THREE.SkinnedMesh | null = null;
+  model.traverse((child) => { if ((child as THREE.SkinnedMesh).isSkinnedMesh) body = child as THREE.SkinnedMesh; });
+  const parts = body ? findParts(body) : null;
   const group = new THREE.Group();
   group.add(model);
   const hit = hitArea(new THREE.CylinderGeometry(0.45, 0.45, 1.3, 10), { kind: "hero" });
@@ -67,6 +72,7 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
   const idle = mixer.clipAction(source.animations.find((a) => a.name === "Idle")!).play();
   const walk = mixer.clipAction(source.animations.find((a) => a.name === "Walk")!).play();
   walk.timeScale = WALK_RATE;
+  const carriedPose = carryArm.quaternion.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -CARRY_RAISE));
   let carrying = false;
   let carry = 0;
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -85,6 +91,7 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
         held = object;
       }
       carrying = next.hand !== null;
+      if (parts) { setCapHidden(parts, Boolean(next.hat)); setJacket(parts, next.top?.color ?? null); }
       drop(hat);
       hat = null;
       if (next.hat) {
@@ -102,9 +109,11 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
       mixer.update(dt);
       carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 8);
       // What the two loops do not have: a raised arm with something in it, a jump, a crouch and a wave.
-      carryArm.quaternion.premultiply(spin.setFromAxisAngle(AXIS_X, -CARRY_RAISE * carry - pose.jump * 2.4));
+      // Something in the hand: the arm holds one raised pose and does not swing with the walk.
+      carryArm.quaternion.slerp(carriedPose, carry);
+      carryArm.quaternion.premultiply(spin.setFromAxisAngle(AXIS_X, -pose.jump * 2.4));
       waveArm.quaternion.premultiply(spin.setFromAxisAngle(AXIS_X, -pose.jump * 2.4));
-      if (pose.wave > 0) waveArm.quaternion.premultiply(spin.setFromAxisAngle(AXIS_Z, pose.wave * (Math.PI * 0.78 + Math.sin(time * 11) * 0.22)));
+      if (pose.wave > 0) waveArm.quaternion.premultiply(spin.setFromAxisAngle(AXIS_Z, pose.wave * (Math.PI * 0.78 + Math.sin(time * 6) * 0.1)));
       model.scale.set(SCALE, SCALE * (1 - pose.crouch * 0.12 + pose.jump * 0.05), SCALE);
       if (blobMesh) {
         blobMesh.position.y = 0.04 - pose.lift;
@@ -119,3 +128,50 @@ function SkeletonCloneSafe(root: THREE.Group): THREE.Group {
   return cloneSkinned(root) as THREE.Group;
 }
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+
+type Parts = { mesh: THREE.SkinnedMesh; cap: number[]; jacket: number[]; shade: number[]; home: Float32Array; paint: Float32Array; centre: THREE.Vector3 };
+
+/** The cap (orange, high on the Head bone) and the jacket (teal, on the Coat, Arm and Sleeve bones) are found by their painted colours. */
+function findParts(mesh: THREE.SkinnedMesh): Parts | null {
+  const geometry = mesh.geometry.clone();
+  mesh.geometry = geometry;
+  const { position, color, skinIndex } = geometry.attributes as Record<string, THREE.BufferAttribute>;
+  if (!position || !color || !skinIndex) return null;
+  const names = mesh.skeleton.bones.map((bone) => bone.name);
+  const cap: number[] = [];
+  const jacket: number[] = [];
+  const shade: number[] = [];
+  const centre = new THREE.Vector3();
+  let heads = 0;
+  for (let i = 0; i < position.count; i += 1) {
+    const bone = names[skinIndex.getX(i)];
+    const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)];
+    if (bone === "Head") {
+      if ((position.getY(i) > 1.55 && r >= 0.8 && g > 0.15 && g < 0.7 && b <= 0.15)) cap.push(i);
+      else { centre.add(new THREE.Vector3(position.getX(i), position.getY(i), position.getZ(i))); heads += 1; }
+    } else if (/^(Coat|ArmL|ArmR|SleeveL|SleeveR)$/.test(bone) && r < 0.05 && g > 0.1 && g < 0.3 && b > g && b - g < 0.06) { jacket.push(i); shade.push(g > 0.2 ? 1 : 0.55); }
+  }
+  if (heads) centre.divideScalar(heads);
+  // Attributes may be stored as normalised integers: always go through get/set, never the raw array.
+  const read = (attribute: THREE.BufferAttribute) => { const out = new Float32Array(attribute.count * 3); for (let i = 0; i < attribute.count; i += 1) { out[i * 3] = attribute.getX(i); out[i * 3 + 1] = attribute.getY(i); out[i * 3 + 2] = attribute.getZ(i); } return out; };
+  return { mesh, cap, jacket, shade, home: read(position), paint: read(color), centre };
+}
+
+function setCapHidden(parts: Parts, hidden: boolean) {
+  const position = parts.mesh.geometry.attributes.position;
+  for (const i of parts.cap) {
+    if (hidden) position.setXYZ(i, parts.centre.x, parts.centre.y, parts.centre.z);
+    else position.setXYZ(i, parts.home[i * 3], parts.home[i * 3 + 1], parts.home[i * 3 + 2]);
+  }
+  position.needsUpdate = true;
+}
+
+function setJacket(parts: Parts, hex: string | null) {
+  const color = parts.mesh.geometry.attributes.color;
+  const paint = hex ? new THREE.Color(hex) : null;
+  parts.jacket.forEach((i, n) => {
+    if (paint) color.setXYZ(i, paint.r * parts.shade[n], paint.g * parts.shade[n], paint.b * parts.shade[n]);
+    else color.setXYZ(i, parts.paint[i * 3], parts.paint[i * 3 + 1], parts.paint[i * 3 + 2]);
+  });
+  color.needsUpdate = true;
+}

@@ -8,6 +8,7 @@
 | Что проверяем у первых участников? | [Самостоятельный путь пользователя](SELF_SERVE_PRODUCT_EXPERIMENT.md). Отдельно ведётся [пилот](PILOT_30_DAY_PLAN.md) |
 | Как связаны история, желание и действие? | [Путь желания](WISH_JOURNEY_CORE_LOOP_PLAN.md), [план желаний](WISHES_IMPLEMENTATION_PLAN.md), [путь заданий](QUEST_PATH_PLAN.md) |
 | Чьё это реалити? | [Сезон ИИ и наставничество](mentors/README.md), [личный день участника](GROWTH_REALITY_PLAN.md), [системная серия Abundance](REALITY_FEED_SYSTEM_STORIES_PLAN.md) |
+| Как связать острова, Тропу, Образ будущего и Нову? | [Общий 3D-движок и генерация ассетов](WORLD_ENGINE_PLAN.md), [механики островов](PATH_EXPERIENCE.md), [аватары](CHARACTERS_AND_AVATARS.md) |
 | Что может помнить Нова? | [Память и контекст](AI_CONTEXT_MEMORY_ARCHITECTURE.md), [принципы ИИ](AI_CONSTITUTION.md) |
 | Как люди работают вместе? | [Круг роста](TEAMS_GROWTH_CIRCLE_PLAN.md), [сообщество](COMMUNITY_NETWORKING_PLAN.md), [координация](COORDINATION_LAYER_PLAN.md) |
 | Как провести проверку и эксплуатацию? | [Правила](DEVELOPMENT_RULES.md), [база данных](DATABASE.md), [медиа](MEDIA_STORAGE_PLAN.md), [ежедневная процедура](DAILY_PROCEDURE.md) |

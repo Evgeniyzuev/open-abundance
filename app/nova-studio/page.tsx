@@ -1,0 +1,253 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Music2,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+  PersonStanding,
+  ScanFace,
+  Waves,
+  Heart,
+  Smile,
+  Zap,
+  Star,
+  Eye,
+} from "lucide-react";
+import { studio } from "./stage";
+import { demoAudio } from "./sound";
+import type { Routine } from "@/lib/world/performance";
+import "./studio.css";
+
+export default function NovaStudio() {
+  const mount = useRef<HTMLDivElement>(null),
+    audio = useRef<HTMLAudioElement>(null),
+    file = useRef<HTMLInputElement>(null);
+  const scene = useRef<ReturnType<typeof studio>>();
+  const [en, setEn] = useState(false);
+  const [mode, setMode] = useState<Routine>("portrait"),
+    [look, setLook] = useState(false);
+  const [playing, setPlaying] = useState(false),
+    [muted, setMuted] = useState(false),
+    [moving, setMoving] = useState(true);
+  const [track, setTrack] = useState(""),
+    [tempo, setTempo] = useState(120);
+  const [failed, setFailed] = useState(false),
+    [error, setError] = useState(false);
+  useEffect(() => {
+    setEn(new URLSearchParams(location.search).get("lang") === "en");
+    setMoving(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    try {
+      scene.current = studio(mount.current!, audio.current!, () =>
+        setFailed(true),
+      );
+    } catch {
+      setFailed(true);
+    }
+    return () => {
+      scene.current?.dispose();
+      scene.current = undefined;
+    };
+  }, []);
+  useEffect(() => {
+    scene.current?.configure(mode, look, tempo, moving);
+  }, [mode, look, tempo, moving]);
+  const t = (ru: string, eng: string) => (en ? eng : ru);
+  async function toggle() {
+    if (!audio.current || !scene.current) return;
+    if (!audio.current.paused) {
+      audio.current.pause();
+      return;
+    }
+    setError(false);
+    try {
+      if (!audio.current.getAttribute("src"))
+        scene.current.load(demoAudio(), true);
+      await scene.current.play();
+    } catch {
+      setError(true);
+    }
+  }
+  function changeTrack(f?: File) {
+    setError(false);
+    setTrack(f?.name ?? "");
+    setTempo(120);
+    scene.current?.load(f ?? demoAudio(), !f);
+  }
+  return (
+    <main className="ns" lang={en ? "en" : "ru"} data-look={look}>
+      <header>
+        <button
+          aria-label={t("Назад", "Back")}
+          onClick={() => {
+            if (document.referrer.startsWith(location.origin + "/"))
+              history.back();
+            else location.assign("/");
+          }}
+        >
+          <ArrowLeft />
+        </button>
+        <div>
+          <small>OPEN ABUNDANCE</small>
+          <h1>{t("Студия Новы", "Nova Studio")}</h1>
+        </div>
+        <button
+          aria-label={t("Звук", "Sound")}
+          aria-pressed={!muted}
+          onClick={() => {
+            scene.current?.mute(!muted);
+            setMuted(!muted);
+          }}
+        >
+          {muted ? <VolumeX /> : <Volume2 />}
+        </button>
+      </header>
+      <div className="ns-stage">
+        <div className="ns-orbit" />
+        <div className="ns-world" ref={mount} />
+        {failed ? (
+          <div className="ns-fallback">
+            <div />
+            {t("Для сцены нужен WebGL 2", "This stage needs WebGL 2")}
+          </div>
+        ) : null}
+        <div className="ns-looks">
+          {[false, true].map((v, i) => (
+            <button
+              key={i}
+              aria-pressed={look === v}
+              onClick={() => setLook(v)}
+            >
+              {i ? t("Неон", "Neon") : t("Алина", "Alina")}
+            </button>
+          ))}
+        </div>
+      </div>
+      <section className="ns-console">
+        <div className="ns-reactions">
+          {(
+            [
+              ["smile", Heart, "Радость", "Joy"],
+              ["wink", Eye, "Подмигнуть", "Wink"],
+              ["wow", Star, "Удивление", "Surprise"],
+              ["focus", Zap, "Вызов", "Focus"],
+              ["laugh", Smile, "Смех", "Laugh"],
+            ] as const
+          ).map(([m, I, ru, eng]) => (
+            <button key={m} onClick={() => scene.current?.react(m)}>
+              <I size={19} />
+              {t(ru, eng)}
+            </button>
+          ))}
+        </div>
+        <div className="ns-modes">
+          {(
+            [
+              ["portrait", ScanFace, "Липсинк", "Lip sync"],
+              ["groove", PersonStanding, "Кач", "Groove"],
+              ["wave", Waves, "Волна", "Wave"],
+            ] as const
+          ).map(([m, I, ru, eng]) => (
+            <button
+              key={m}
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+            >
+              <I size={17} />
+              {t(ru, eng)}
+            </button>
+          ))}
+        </div>
+        <audio
+          loop
+          ref={audio}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onError={() => setError(true)}
+        />
+        <div className="ns-track">
+          <button
+            className="ns-play"
+            disabled={failed}
+            aria-label={playing ? t("Пауза", "Pause") : t("Играть", "Play")}
+            onClick={toggle}
+          >
+            {playing ? (
+              <Pause fill="currentColor" />
+            ) : (
+              <Play fill="currentColor" />
+            )}
+          </button>
+          <div>
+            <strong>{track || "Nova · Daylight"}</strong>
+            <small>
+              {track
+                ? t("Липсинк по звуку", "Audio reactive")
+                : t("Демо · 120 BPM", "Demo · 120 BPM")}
+            </small>
+          </div>
+          {track ? (
+            <button
+              aria-label={t("Вернуть демо", "Restore demo")}
+              onClick={() => changeTrack()}
+            >
+              <RotateCcw size={18} />
+            </button>
+          ) : null}
+          <button onClick={() => file.current?.click()}>
+            <Music2 size={17} />
+            {t("Мой трек", "My track")}
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept="audio/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) changeTrack(f);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {track ? (
+          <label className="ns-tempo">
+            {tempo} BPM
+            <input
+              aria-label="BPM"
+              type="range"
+              min="60"
+              max="190"
+              value={tempo}
+              onChange={(e) => setTempo(Number(e.target.value))}
+            />
+          </label>
+        ) : null}
+        {error ? (
+          <small role="alert">
+            {t(
+              "Не удалось воспроизвести. Выберите другой аудиофайл.",
+              "Playback failed. Try another audio file.",
+            )}
+          </small>
+        ) : null}
+        <footer>
+          <small>
+            {t("Музыка остаётся на устройстве", "Music stays on your device")}
+          </small>
+          <label>
+            <input
+              type="checkbox"
+              checked={moving}
+              onChange={(e) => setMoving(e.target.checked)}
+            />
+            {t("Движение", "Motion")}
+          </label>
+        </footer>
+      </section>
+    </main>
+  );
+}

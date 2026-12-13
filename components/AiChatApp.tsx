@@ -955,6 +955,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
           <div className="ai-chat-settings-section ai-chat-character">
             <strong>{personaUi.title}</strong>
             <small>{personaUi.description}</small>
+            <a className="ai-chat-openrouter-link" href={locale === "ru" ? "/nova-studio" : "/nova-studio?lang=en"}>{locale === "ru" ? "Студия Новы · 3D, мимика и танцы" : "Nova Studio · 3D, expressions and dance"}</a>
             <div className="ai-chat-character-grid" role="radiogroup" aria-label={personaUi.title}>
               {(["nova", "alina", "mark", "own"] as CharacterKey[]).map((key) => {
                 const view = characterView(key === "own" ? { key: "own", own: { ...ownDraft, name: ownDraft.name || personaUi.own } } : { key }, locale);

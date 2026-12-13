@@ -1,6 +1,7 @@
 // node --experimental-strip-types scripts/verify-world-engine.mjs
 import assert from "node:assert/strict";
 import * as T from "three";
+import { performancePose, syllable, voiceShape } from "../lib/world/performance.ts";
 import { encounter, frogPose } from "../lib/world/wildlife.ts";
 import { skyLight } from "../lib/world/skyLight.ts";
 import { springWater, waterLight } from "../lib/world/water.ts";
@@ -164,3 +165,28 @@ assert.ok(frogPose(2.22).height > 0);
 assert.equal(frogPose(3.2).away, 0);
 assert.equal(frogPose(3.2).height, 0);
 console.log("Wildlife approach, dive, recovery and replay OK");
+
+// A change of appearance never changes the beat. Both feet must not leave the floor together.
+for (const mode of ["portrait", "groove", "wave"]) {
+  for (let frame=0; frame<480; frame++) {
+    const beat=frame/30;
+    const pose=performancePose(beat,mode);
+    assert.ok(pose.left.lift * pose.right.lift === 0);
+    assert.ok(Math.abs(pose.hip) <= .16);
+    assert.equal(pose.left.lift,performancePose(beat,mode,"wow").left.lift);
+    for(const v of Object.values(pose.left)) assert.ok(Number.isFinite(v));
+    const {open,round}=syllable(beat);
+    assert.ok(open>=0 && open<=1 && round>=0 && round<=1);
+  }
+}
+assert.equal(performancePose(0,"portrait","wink").wink,1);
+assert.notEqual(performancePose(1,"groove").left.elbow,performancePose(1,"wave").left.elbow);
+assert.equal(syllable(.2).open,1);
+assert.equal(syllable(.72).open,0);
+assert.equal(syllable(16.2).open,1);
+const bins = new Uint8Array(512);
+bins[2]=255;
+assert.equal(voiceShape(bins,47).open,0,"bass alone");
+bins[11]=230;bins[36]=195;
+assert.ok(voiceShape(bins,47).open>.8);
+console.log("Studio: scored vowels, voice bands, gestures and foot contact OK");

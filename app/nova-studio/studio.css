@@ -1,0 +1,289 @@
+.ns {
+  --accent: #6144e7;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(220px, 1fr) auto;
+  overflow: auto;
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    #fff5eb 0%,
+    #e6deff 44%,
+    #b1b8fd 100%
+  );
+  color: #2c234c;
+  font:
+    500 15px/1.3 system-ui,
+    sans-serif;
+  isolation: isolate;
+  color-scheme: light;
+}
+.ns[data-look="true"] {
+  --accent: #b31a72;
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    #fff1c9,
+    #ffcae8 43%,
+    #ba97fc
+  );
+}
+.ns * {
+  box-sizing: border-box;
+}
+.ns button {
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  color: inherit;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 22px;
+  background: #ffffffa8;
+}
+.ns button:active {
+  transform: scale(0.96);
+}
+.ns button:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.ns header,
+.ns-console {
+  width: min(100%, 520px);
+  justify-self: center;
+  z-index: 2;
+}
+.ns header,
+.ns footer,
+.ns-track,
+.ns-modes,
+.ns-reactions,
+.ns-tempo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ns header {
+  text-align: center;
+  padding: calc(var(--safe-top, env(safe-area-inset-top)) + 10px) 16px 0;
+}
+.ns header button {
+  width: 44px;
+}
+.ns h1 {
+  font: 800 21px/1.25 system-ui;
+  margin: 2px 0;
+  letter-spacing: -0.7px;
+  color: inherit;
+}
+.ns small {
+  font-size: 12px;
+  color: #625b7a;
+}
+.ns header small {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+.ns-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ns-orbit {
+  position: absolute;
+  width: min(78vw, 65vh);
+  aspect-ratio: 1;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 30px #ffffff38,
+    0 0 0 80px #ffffff21;
+}
+.ns-orbit:before,
+.ns-orbit:after {
+  content: "✦";
+  position: absolute;
+  color: white;
+  font-size: 52px;
+  top: 8%;
+  left: 5%;
+  text-shadow: 0 0 25px #ffae67;
+}
+.ns-orbit:after {
+  left: 92%;
+  top: 58%;
+  font-size: 34px;
+}
+.ns-world,
+.ns-fallback {
+  position: absolute;
+  inset: 0 0 41px;
+}
+.ns-fallback {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 12px;
+}
+.ns-fallback div {
+  background: url(/characters/alina-face.webp) center/cover;
+  width: min(32vh, 200px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin: auto;
+}
+.ns-looks {
+  position: absolute;
+  bottom: 6px;
+  padding: 3px;
+  border-radius: 30px;
+  background: #37215d20;
+  display: flex;
+}
+.ns-looks button {
+  background: transparent;
+  min-height: 34px;
+  font-size: 13px;
+  padding: 0 21px;
+}
+.ns-looks button[aria-pressed="true"] {
+  background: white;
+  color: var(--accent);
+}
+.ns-console {
+  padding: 10px 16px
+    calc(10px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  background: #fffafef2;
+  box-shadow: 0 -8px 40px #55209210;
+  border-radius: 30px 30px 0 0;
+}
+.ns-reactions button {
+  background: transparent;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 4px;
+  padding: 4px 0;
+  flex: 1;
+}
+.ns-reactions svg {
+  color: var(--accent);
+}
+.ns-modes {
+  padding: 4px;
+  background: #eeeaf6;
+  border-radius: 20px;
+  margin: 12px 0;
+  gap: 2px;
+}
+.ns-modes button {
+  background: transparent;
+  flex: 1;
+  font-size: 13px;
+  padding: 0 5px;
+}
+.ns-modes button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 3px 8px #2c234c13;
+  color: var(--accent);
+}
+.ns-track {
+  gap: 9px;
+}
+.ns-track > div {
+  flex: 1;
+  min-width: 0;
+}
+.ns-track strong {
+  white-space: nowrap;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.ns-track button {
+  background: #eee9ff;
+  color: var(--accent);
+  font-size: 13px;
+}
+.ns button.ns-play {
+  background: var(--accent);
+  color: white;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+.ns footer {
+  margin: 12px 3px 0;
+}
+.ns footer label,
+.ns-tempo {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ns input {
+  accent-color: var(--accent);
+}
+.ns input[hidden],
+.ns audio {
+  display: none;
+}
+.ns input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+.ns-tempo {
+  margin-top: 8px;
+  gap: 15px;
+}
+.ns-tempo input {
+  flex: 1;
+}
+@media (max-width: 365px) {
+  .ns-console {
+    padding-inline: 7px;
+  }
+  .ns-reactions button,
+  .ns footer small {
+    font-size: 10px;
+  }
+  .ns-track {
+    gap: 5px;
+  }
+}
+@media (min-width: 820px) and (min-height: 550px) {
+  .ns {
+    grid-template-columns: 1fr 390px;
+    grid-template-rows: auto 1fr;
+    padding: 4vh 5vw;
+    gap: 12px;
+  }
+  .ns-stage {
+    grid-row: 1/3;
+    grid-column: 1;
+  }
+  .ns header,
+  .ns-console {
+    grid-column: 2;
+  }
+  .ns-console {
+    align-self: center;
+    border-radius: 30px;
+    padding: 24px;
+  }
+  .ns-modes {
+    margin: 22px 0;
+  }
+  .ns header {
+    align-self: end;
+    margin-top: 12vh;
+  }
+}

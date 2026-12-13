@@ -1,6 +1,7 @@
 // node --experimental-strip-types scripts/verify-world-engine.mjs
 import assert from "node:assert/strict";
 import * as T from "three";
+import { encounter, frogPose } from "../lib/world/wildlife.ts";
 import { skyLight } from "../lib/world/skyLight.ts";
 import { springWater, waterLight } from "../lib/world/water.ts";
 import { sea } from "../app/islands/sea.js";
@@ -145,3 +146,21 @@ assert.equal(sky.sun.intensity, day);
 disposeScene(pools);
 disposeScene(oceanScene, [ocean.coast]);
 console.log("Shared water and day/night lighting OK");
+
+const react = encounter(2.85, 3.2);
+assert.equal(react(0, Infinity), 3.2);
+assert.equal(react(0.1, 2.5), 0);
+assert.equal(react(0.5, 2, true), 0.5, "a tap cannot interrupt a dive");
+assert.equal(react(4, 2), 3.2);
+react(1, 3);
+assert.equal(react(1, 2.5), 3.2, "hovering at the edge does not restart the reaction");
+assert.equal(react(0, 2.5, true), 0, "a deliberate tap can replay it");
+react(4, Infinity);
+assert.equal(react(0.2, 2.3), 0, "a new approach after leaving");
+assert.ok(frogPose(0.16).crouch > 0.8);
+assert.ok(frogPose(0.45).height > 0.25);
+assert.ok(frogPose(1).height < -0.6 && frogPose(1).ripple > 0);
+assert.ok(frogPose(2.22).height > 0);
+assert.equal(frogPose(3.2).away, 0);
+assert.equal(frogPose(3.2).height, 0);
+console.log("Wildlife approach, dive, recovery and replay OK");

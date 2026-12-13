@@ -1,3 +1,4 @@
+import { encounter } from "@/lib/world/wildlife";
 import * as THREE from "three";
 import { biomeFor, trailTraits, isFreeAt, mulberry32, type Spot } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
@@ -833,7 +834,7 @@ export function buildButterflies(kit: Kit) {
   const palette = ["#ffb0d6", "#ffe066", "#9fd8ff", "#ffa66b", "#c9a8ff", "#ffffff"];
   const rng = mulberry32(8800);
   const flyTiers = nearTiers(kit, 4);
-  type Fly = { sprite: THREE.Sprite; tier: number; home: Spot; a: number; b: number; c: number; phase: number; radius: number; height: number; flap: number };
+  type Fly = { react: ReturnType<typeof encounter>; sprite: THREE.Sprite; tier: number; home: Spot; a: number; b: number; c: number; phase: number; radius: number; height: number; flap: number };
   const flies: Fly[] = [];
   for (let i = 0; i < quality.butterflies; i += 1) {
     const tier = flyTiers[i % Math.max(1, flyTiers.length)] ?? 0;
@@ -842,15 +843,19 @@ export function buildButterflies(kit: Kit) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: palette[i % palette.length], transparent: true, depthWrite: false }));
     sprite.scale.set(0.34, 0.34, 1);
     kit.scene.add(sprite);
-    flies.push({ sprite, tier, home: spot, a: 0.35 + rng() * 0.4, b: 0.6 + rng() * 0.5, c: 0.3 + rng() * 0.4, phase: rng() * TAU, radius: 0.9 + rng() * 1.1, height: 0.55 + rng() * 0.6, flap: 12 + rng() * 5 });
+    flies.push({ react: encounter(1.7, 2.4), sprite, tier, home: spot, a: 0.35 + rng() * 0.4, b: 0.6 + rng() * 0.5, c: 0.3 + rng() * 0.4, phase: rng() * TAU, radius: 0.9 + rng() * 1.1, height: 0.55 + rng() * 0.6, flap: 12 + rng() * 5 });
   }
-  kit.updaters.push((_dt, time) => {
-    const calm = quality.reduced ? 0.35 : 1;
+  kit.updaters.push((dt, time, frame) => {
     for (const fly of flies) {
-      const t = time * calm + fly.phase;
+      const t = (quality.reduced ? 0 : time) + fly.phase;
       const y = layout.tiers[fly.tier].tier.y;
-      fly.sprite.position.set(fly.home.x + Math.sin(t * fly.a) * fly.radius, y + fly.height + Math.sin(t * fly.b) * 0.28, fly.home.z + Math.cos(t * fly.c) * fly.radius);
-      fly.sprite.scale.x = 0.34 * (0.3 + 0.7 * Math.abs(Math.cos(time * fly.flap + fly.phase)));
+      const x = fly.home.x + Math.sin(t * fly.a) * fly.radius;
+      const z = fly.home.z + Math.cos(t * fly.c) * fly.radius;
+      const distance = frame.heroTier === fly.tier ? Math.hypot(x - frame.hero.x, z - frame.hero.z) : Infinity;
+      const age = quality.reduced ? 2.4 : fly.react(dt, distance);
+      const lift = Math.sin(Math.PI * Math.sqrt(age / 2.4));
+      fly.sprite.position.set(x, y + fly.height + Math.sin(t * fly.b) * 0.28 + lift * 1.25, z);
+      fly.sprite.scale.x = quality.reduced ? 0.34 : 0.34 * (0.3 + 0.7 * Math.abs(Math.cos(time * fly.flap + fly.phase)));
     }
   });
 }

@@ -702,7 +702,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const beforeBrook = new THREE.Vector3();
   const visitBrook = () => {
     if (!brook || dressing || farewell) return;
-    if (!atBrook) {
+    const approaching = !atBrook;
+    if (approaching) {
       beforeBrook.copy(camera.position).sub(controls.target);
       if (overview || returning) beforeBrook.setLength(storedDistance);
       setOverview(false);
@@ -716,7 +717,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       cine.offset.set(0, 5, aspectOf() < 0.9 ? 10.5 : 6);
       cine.holdUntil = time + 1.8;
     }
-    brook.greet();
+    brook.greet(approaching);
     options.onSelect({ kind: "brook" });
     playUiSound("action");
   };

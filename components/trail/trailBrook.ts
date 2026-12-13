@@ -1,3 +1,4 @@
+import { encounter, frogPose } from "@/lib/world/wildlife";
 import { springWater } from "@/lib/world/water";
 import * as T from "three";
 import { brookSpot, trailTraits } from "@/lib/trailScene";
@@ -53,7 +54,45 @@ export function buildBrook(kit: Kit, pickables: T.Object3D[], owner: string, ope
   }
   oval("#57dafa", 0, 0.48, -1.23, 0.36, 0.55, 0.16);
   for (let i = -2; i <= 2; i++) oval("#e6ffff", i * 0.17, 0.23, -1.09, 0.16, 0.12, 0.14);
+  // The lily belongs to the static bank. Only the frog and its splash move.
+  oval("#31874d", -0.57, 0.145, 0.82, 0.45, 0.036, 0.41);
+  oval("#83ce47", -0.57, 0.163, 0.82, 0.43, 0.031, 0.39);
   group();
+  oval("#469c39", 0, 0.15, 0, 0.27, 0.18, 0.22);
+  oval("#fff3b1", 0, 0.14, 0.1, 0.2, 0.135, 0.15);
+  oval("#87d940", 0, 0.29, 0.03, 0.31, 0.17, 0.23);
+  for (const side of [-1, 1]) {
+    oval("#56af35", side * 0.23, 0.09, -0.07, 0.13, 0.09, 0.17);
+    oval("#bada47", side * 0.15, 0.045, 0.18, 0.085, 0.04, 0.11);
+    oval("#73c439", side * 0.16, 0.42, 0.075, 0.125, 0.13, 0.12);
+    oval("#fff9d6", side * 0.16, 0.43, 0.14, 0.105, 0.11, 0.09);
+    oval("#222840", side * 0.16, 0.44, 0.195, 0.069, 0.08, 0.062);
+    oval("#ffffff", side * 0.16 - 0.02, 0.475, 0.246, 0.023, 0.023, 0.02);
+    oval("#ffac80", side * 0.18, 0.285, 0.212, 0.048, 0.025, 0.024);
+  }
+  oval("#39482e", 0, 0.27, 0.258, 0.073, 0.012, 0.01);
+  const frog = group();
+  const react = encounter(2.85, 3.2);
+  let diveDelay = Infinity;
+  const splash = new T.Mesh(new T.RingGeometry(0.91, 1, 28),
+    new T.MeshBasicMaterial({ color: 0xe7ffff, transparent: true, depthWrite: false }));
+  splash.rotation.x = -Math.PI / 2;
+  splash.position.set(0.33, 0.14, 0.78);
+  root.add(splash);
+  kit.updaters.push((dt, time, frame) => {
+    const distance = frame.heroTier === kit.focus ? Math.hypot(frame.hero.x - x, frame.hero.z - z) : Infinity;
+    diveDelay -= dt;
+    const pending = diveDelay !== Infinity;
+    const age = kit.quality.reduced ? 3.2 : react(dt, pending && diveDelay > 0 ? Infinity : distance, diveDelay <= 0);
+    if (diveDelay <= 0) diveDelay = Infinity;
+    const { away, height, crouch, ripple } = frogPose(age);
+    frog.position.set(-0.57 + 0.9 * away, 0.19 + height, 0.82 - 0.04 * away);
+    frog.rotation.y = age < 1.85 ? Math.min(1, age * 5) * 1.48 : -1.48 * Math.min(1, Math.max(0, (2.6 - age) * 4));
+    frog.scale.y = 1 - crouch * 0.35 + (kit.quality.reduced ? 0 : 0.04 * Math.sin(time * 3));
+    splash.visible = ripple > 0 && ripple < 1;
+    splash.scale.setScalar(0.12 + ripple * 0.45);
+    splash.material.opacity = 0.92 * (1 - ripple);
+  });
   for (let i = -1; i <= 1; i++) {
     pieces.push(part(cylinder, "#907f79", matrixAt(i * 0.72, 0.18, 0, 0.32, 0.15, 0.37, i), 0.15));
     oval("#fff1c8", i * 0.72, 0.33, 0, 0.31, 0.025, 0.36);
@@ -146,7 +185,9 @@ export function buildBrook(kit: Kit, pickables: T.Object3D[], owner: string, ope
     x,
     z,
     y: tier.y,
-    greet: () => {
+    greet: (approaching = false) => {
+      // Let the camera reach the bank before the first dive. Taps at the bank react immediately.
+      diveDelay = approaching ? 1.25 : 0;
       if (open && !kit.quality.reduced && elapsed > 2.1) elapsed = 0;
     }
   };

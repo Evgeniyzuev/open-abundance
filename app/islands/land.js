@@ -1,3 +1,4 @@
+import { pineGeometry } from "../../lib/world/vegetation.ts";
 import * as T from "three";
 
 // Static miniatures share one vertex-coloured mesh per island.
@@ -117,31 +118,13 @@ export function miniature(kind, seed, distant = false) {
       );
   }
   function pine(x, z, h, frost = false) {
-    cyl(x, 0.14 * h, z, wood, 0.036 * h, 0.28 * h);
-    for (let i = 0; i < 3; i++) {
-      const radius = h * (0.28 - i * 0.048);
-      cyl(
-        x,
-        (0.39 + 0.21 * i) * h,
-        z,
-        [0x1d6659, 0x218274, 0x46a578][i],
-        0.01,
-        0.5 * h,
-        radius,
-        8,
-      );
-      if (frost)
-        cyl(
-          x,
-          (0.46 + 0.21 * i) * h,
-          z,
-          0xe9f9ff,
-          0,
-          0.39 * h,
-          0.83 * radius,
-          8,
-        );
-    }
+    // Bake the shared asset into the island, keeping one draw call.
+    const tree = pineGeometry(distant, frost);
+    tree.scale(h, h, h).translate(x, 0, z);
+    pos.push(...tree.attributes.position.array);
+    norm.push(...tree.attributes.normal.array);
+    rgb.push(...tree.attributes.color.array);
+    tree.dispose();
   }
   if (kind === "home") {
     for (let i = 0; i < 32; i++) {

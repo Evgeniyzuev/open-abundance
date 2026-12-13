@@ -1,3 +1,4 @@
+import { grassField, pineGeometry } from "@/lib/world/vegetation";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
@@ -131,21 +132,7 @@ export function makeInstanced(geometry: THREE.BufferGeometry, material: THREE.Ma
   return mesh;
 }
 
-export function disposeScene(root: THREE.Object3D) {
-  const textureKeys = ["map", "alphaMap", "emissiveMap", "bumpMap", "normalMap"] as const;
-  root.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    mesh.geometry?.dispose?.();
-    const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-    for (const item of Array.isArray(material) ? material : material ? [material] : []) {
-      for (const key of textureKeys) ((item as unknown as Record<string, THREE.Texture | null>)[key])?.dispose?.();
-      const uniforms = (item as THREE.ShaderMaterial).uniforms;
-      if (uniforms) for (const uniform of Object.values(uniforms)) if (uniform.value instanceof THREE.Texture) uniform.value.dispose();
-      item.dispose();
-    }
-    (object as THREE.InstancedMesh).dispose?.();
-  });
-}
+export { disposeScene } from "@/lib/world/resources";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Terraces
@@ -333,15 +320,6 @@ function treeGeometry(): THREE.BufferGeometry {
   ]);
 }
 
-function pineGeometry(): THREE.BufferGeometry {
-  return merge([
-    part(new THREE.CylinderGeometry(0.08, 0.14, 0.7, 6), "#5d4128", matrixAt(0, 0.35, 0), 0.2, 6),
-    part(new THREE.ConeGeometry(0.78, 1.1, 7), "#2f8a52", matrixAt(0, 1.05, 0), 0.3, 7),
-    part(new THREE.ConeGeometry(0.6, 1, 7), "#37a05c", matrixAt(0, 1.75, 0), 0.3, 8),
-    part(new THREE.ConeGeometry(0.4, 0.9, 7), "#42b369", matrixAt(0, 2.4, 0), 0.3, 9)
-  ]);
-}
-
 function bushGeometry(): THREE.BufferGeometry {
   return merge([
     part(new THREE.IcosahedronGeometry(0.34, 1), "#4c9e46", matrixAt(0, 0.28, 0, 1, 0.8, 1), 0.3, 10),
@@ -366,24 +344,6 @@ function rockGeometry(): THREE.BufferGeometry {
   }
   geometry.computeVertexNormals();
   return merge([part(geometry, "#bdb6ab", matrixAt(0, 0.22, 0, 1, 0.75, 1), 0.35, 13)]);
-}
-
-function tuftGeometry(): THREE.BufferGeometry {
-  const blades: THREE.BufferGeometry[] = [];
-  const rand = mulberry32(17);
-  for (let i = 0; i < 4; i += 1) {
-    const blade = new THREE.ConeGeometry(0.05, 0.42 + rand() * 0.18, 4);
-    blade.translate(0, 0.21, 0);
-    const base = part(blade, "#8fd46a", matrixAt((rand() - 0.5) * 0.12, 0, (rand() - 0.5) * 0.12, 1, 1, 1, rand() * 3, (rand() - 0.5) * 0.5, (rand() - 0.5) * 0.5), 0.3, 20 + i);
-    const positions = base.attributes.position as THREE.BufferAttribute;
-    const colors = base.attributes.color as THREE.BufferAttribute;
-    for (let v = 0; v < positions.count; v += 1) {
-      const k = 0.55 + clamp01(positions.getY(v) / 0.5) * 0.7;
-      colors.setXYZ(v, colors.getX(v) * k, colors.getY(v) * k, colors.getZ(v) * k);
-    }
-    blades.push(base);
-  }
-  return merge(blades);
 }
 
 export function mushroomGeometry(): THREE.BufferGeometry {
@@ -538,10 +498,17 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
   const soft = new THREE.MeshLambertMaterial({ vertexColors: true });
   const add = (mesh: THREE.InstancedMesh | null) => { if (mesh) scene.add(mesh); };
   add(makeInstanced(treeGeometry(), foliage, bag.round, { cast: true }));
-  add(makeInstanced(pineGeometry(), foliage, bag.pine, { cast: true }));
+  if (bag.pine.length) {
+    const pine = pineGeometry(quality.tier === "low").scale(2.85, 2.85, 2.85);
+    add(makeInstanced(pine, foliage, bag.pine, { cast: true }));
+  }
   add(makeInstanced(bushGeometry(), foliage, bag.bush, { cast: true }));
   add(makeInstanced(rockGeometry(), foliage, bag.rock, { cast: true }));
-  add(makeInstanced(tuftGeometry(), soft, bag.tuft, { receive: true }));
+  if (bag.tuft.length) {
+    const grass = grassField(bag.tuft, quality.tier === "low", quality.reduced);
+    add(grass.mesh);
+    kit.updaters.push((_dt, time, frame) => grass.update(time, frame.hero));
+  }
   add(makeInstanced(new THREE.CylinderGeometry(0.012, 0.014, 0.22, 4).translate(0, 0.11, 0), new THREE.MeshLambertMaterial({ color: "#4f9b45" }), bag.stem));
   add(makeInstanced(new THREE.SphereGeometry(0.065, 6, 4), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: new THREE.Color("#ffffff"), emissiveIntensity: 0.12 }), bag.head));
   add(makeInstanced(mushroomGeometry(), soft, bag.mushroom, { cast: true }));

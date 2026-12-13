@@ -1,7 +1,7 @@
 import { buildBrook } from "./trailBrook";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { coreSceneQuality } from "@/lib/coreScene";
+import { resolutionGovernor, worldQuality, startWorldLoop } from "@/lib/world/runtime";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
   HERO_R, clampWalk, dropSpots, freeSpot, launchLanding, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
@@ -98,9 +98,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const { host, steps, look, userId, chestOpenable, gate, ready, homeTier, current: currentIndex } = options;
   const farewell = options.farewell ?? null;
   const count = steps.length;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  const nav = navigator as unknown as { deviceMemory?: number; connection?: { saveData?: boolean } };
-  const base = coreSceneQuality({ cores: navigator.hardwareConcurrency ?? 4, memory: nav.deviceMemory ?? 4, saveData: Boolean(nav.connection?.saveData), reduced, width: window.innerWidth });
+  const base = worldQuality();
+  const { reduced } = base;
   const forced = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search).get("q") : null;
   const tierName = forced === "low" || forced === "mid" || forced === "high" ? forced : base.tier;
   const quality = trailQuality({ tier: tierName, pixelRatio: base.pixelRatio }, reduced);
@@ -847,38 +846,27 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       camera.updateProjectionMatrix();
       renderer.setSize(host.clientWidth, host.clientHeight);
     }
-    syncRunning();
+    loop.sync();
   };
   const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
   resizeObserver?.observe(host);
   window.addEventListener("resize", onResize);
 
-  const onLost = (event: Event) => { event.preventDefault(); stopped = true; running = false; cancelAnimationFrame(frameId); options.onFatal(); };
+  const onLost = (event: Event) => { event.preventDefault(); loop.dispose(); options.onFatal(); };
   renderer.domElement.addEventListener("webglcontextlost", onLost);
 
   trackProductEvent(farewell ? "trail_farewell_started" : "trail_scene_opened", farewell ? { level: options.level, tiers: layout.count } : { done: doneCount, total: count, tiers: layout.count, level: options.level, quality: quality.tier });
 
   // The loop.
-  let frameId = 0;
-  let last = performance.now();
   let time = 0;
-  let running = true;
-  // Disposed or the graphics context is lost: nothing brings it back to life.
-  let stopped = false;
   let firstFrame = true;
   const cameraTarget = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   const fog = scene.fog instanceof THREE.Fog ? scene.fog : null;
   let fogScale = 1;
 
-  const tick = () => {
-    if (!running) return;
-    frameId = requestAnimationFrame(tick);
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    time += dt;
-
+  const tick = (dt: number, elapsed: number) => {
+    time = elapsed;
     for (const pad of pads) if (pad !== chargingPad) pad.charge = Math.max(0, pad.charge - dt * 2.5);
 
     if (finale) {
@@ -1054,20 +1042,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     if (leg?.kind === "walk" && leg.step !== undefined) touchStone(leg.step);
     startNext();
   }
-  tick();
-
-  /** Draws only while the page is in view and the scene has a size: a hidden trail costs nothing. */
-  function syncRunning() {
-    if (stopped) return;
-    const should = !document.hidden && !hiddenLayout();
-    if (should === running) return;
-    running = should;
-    if (should) {
-      last = performance.now();
-      tick();
-    } else cancelAnimationFrame(frameId);
-  }
-  document.addEventListener("visibilitychange", syncRunning);
+  const sample = resolutionGovernor(renderer.getPixelRatio(), (ratio) => renderer.setPixelRatio(ratio));
+  const loop = startWorldLoop(host, tick, { sample });
 
   return {
     goToCurrent,
@@ -1085,19 +1061,15 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
           options.onFound(pickup.find);
         }
       }
-      stopped = true;
-      running = false;
-      cancelAnimationFrame(frameId);
+      loop.dispose();
       window.clearTimeout(startTimer);
-      document.removeEventListener("visibilitychange", syncRunning);
       window.removeEventListener("resize", onResize);
       resizeObserver?.disconnect();
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointerup", onUp);
       renderer.domElement.removeEventListener("webglcontextlost", onLost);
       controls.dispose();
-      disposeScene(scene);
-      blob?.dispose();
+      disposeScene(scene, blob ? [blob] : []);
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

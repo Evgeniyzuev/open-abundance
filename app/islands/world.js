@@ -1,3 +1,5 @@
+import { disposeScene } from "../../lib/world/resources";
+import { resolutionGovernor, startWorldLoop, worldQuality } from "../../lib/world/runtime";
 import { personalMap } from "./personal";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -74,9 +76,10 @@ export function mountIslands(
   const exit = onExit
     ? '<button class="glass" data-exit aria-label="Вернуться на Путь">‹ Путь</button>'
     : '<b class="glass">Острова</b>';
+  const { tier, pixelRatio, reduced } = worldQuality();
   let renderer;
   try {
-    renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    renderer = new T.WebGLRenderer({ antialias: tier !== "low", alpha: true });
   } catch {
     root.innerHTML = `<header>${exit}</header><section class="dock glass">Для карты нужен WebGL 2. Открой страницу в Safari или Chrome с аппаратным ускорением.</section>`;
     if (onExit) root.querySelector("[data-exit]").onclick = onExit;
@@ -90,6 +93,7 @@ export function mountIslands(
     canvas = renderer.domElement;
   if (onExit) $("[data-exit]").onclick = onExit;
   root.prepend(canvas);
+  renderer.setPixelRatio(Math.min(pixelRatio, 1.8));
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.1, 180);
   const controls = new OrbitControls(camera, canvas);
@@ -99,7 +103,6 @@ export function mountIslands(
   controls.minPolarAngle = 0.1;
   controls.maxPolarAngle = 1.38;
   controls.minDistance = 4.5;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ambient = new T.HemisphereLight(0xfff9ee, 0xb7adcf, 1.55);
   scene.add(ambient);
   const light = new T.DirectionalLight(0xffe6bc, 2.1);
@@ -134,7 +137,7 @@ export function mountIslands(
     return s;
   }
   const ocean = sea(scene),
-    life = wildlife(scene);
+    life = wildlife(scene, tier === "low", reduced);
   const shore = new T.PlaneGeometry(2, 2);
   const shapes = new Map();
   const waterfall = new T.BoxGeometry(1, 1, 1);
@@ -357,7 +360,6 @@ export function mountIslands(
     radius = worldRadius(Math.max(0.55, level)),
     selected = null,
     flight = null,
-    frame,
     width,
     height,
     dockTop,
@@ -420,7 +422,6 @@ export function mountIslands(
     width = root.clientWidth;
     dockTop = $(".dock").offsetTop;
     height = root.clientHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
     renderer.setSize(width, height);
     camera.aspect = width / height;
     const fraction = Math.min(0.38, $(".dock").offsetHeight / height);
@@ -671,16 +672,13 @@ export function mountIslands(
   refresh();
   camera.position.set(0, 0.7, 0.714).multiplyScalar(fit * radius * 1.14);
   const watch = new ResizeObserver(() => {
+    loop.sync();
+    if (!root.clientWidth || !root.clientHeight) return;
     resize();
     if (!selected) overview();
   });
   watch.observe(root);
-  let last = 0;
-  function animate(time) {
-    frame = requestAnimationFrame(animate);
-    if (time - last < 30) return;
-    const dt = Math.min(0.1, (time - last) / 1000);
-    last = time;
+  function animate(dt, elapsed) {
     const ease = reduced
       ? 1
       : 1 -
@@ -715,7 +713,7 @@ export function mountIslands(
     darkness.value = night ? 1 : 0;
     ring.scale.setScalar(radius);
     ring.position.y = radius * 0.002;
-    const t = reduced ? 0 : time / 1000;
+    const t = reduced ? 0 : elapsed;
     const focus = selected ?? islands[0];
     const extent = Math.max(dist * 6, controls.target.length() + dist * 3);
     ocean.update(t, radius, extent, night ? 1 : 0);
@@ -806,23 +804,17 @@ export function mountIslands(
     personal?.draw(camera, width, height, dockTop);
     renderer.render(scene, camera);
   }
-  frame = requestAnimationFrame(animate);
+  const sample = resolutionGovernor(renderer.getPixelRatio(), (ratio) => renderer.setPixelRatio(ratio));
+  const loop = startWorldLoop(root, animate, { minInterval: 30, maxDelta: 0.1, sample });
   return () => {
-    cancelAnimationFrame(frame);
+    loop.dispose();
     watch.disconnect();
     window.visualViewport?.removeEventListener("resize", fitViewport);
     window.visualViewport?.removeEventListener("scroll", fitViewport);
     controls.dispose();
-    scene.traverse((o) => {
-      o.geometry?.dispose();
-      o.material?.dispose();
-    });
-    for (const shape of shapes.values()) {
-      shape.near.dispose();
-      shape.far.dispose();
-    }
-    life.texture.dispose();
-    soft.dispose();
+    const spare = [life.texture, soft];
+    for (const shape of shapes.values()) spare.push(shape.near, shape.far);
+    disposeScene(scene, spare);
     renderer.dispose();
     root.replaceChildren();
   };

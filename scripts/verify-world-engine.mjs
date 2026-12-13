@@ -1,0 +1,115 @@
+// node --experimental-strip-types scripts/verify-world-engine.mjs
+import assert from "node:assert/strict";
+import * as T from "three";
+import { startWorldLoop, resolutionGovernor } from "../lib/world/runtime.ts";
+import { disposeScene } from "../lib/world/resources.ts";
+import { pineGeometry, grassField } from "../lib/world/vegetation.ts";
+import { miniature } from "../app/islands/land.js";
+
+const dimensions = (geometry) => {
+  geometry.computeBoundingBox();
+  assert.ok(geometry.attributes.position.array.every(Number.isFinite));
+  assert.equal(geometry.attributes.position.count, geometry.attributes.color.count);
+  assert.equal(geometry.attributes.position.count, geometry.attributes.normal.count);
+  return geometry.boundingBox;
+};
+for (const snow of [false, true]) {
+  const full = pineGeometry(false, snow);
+  const low = pineGeometry(true, snow);
+  assert.ok(full.attributes.position.count > low.attributes.position.count);
+  assert.deepEqual(full.attributes.position.array, pineGeometry(false, snow).attributes.position.array);
+  assert.ok(Math.abs(dimensions(full).max.y - dimensions(low).max.y) < 0.001);
+  for (const distant of [false, true]) {
+    const island = miniature(snow ? "stars" : "studio", 42, distant);
+    assert.ok(dimensions(island).max.y > 0.8);
+  }
+}
+const patches = Array.from({ length: 100 }, (_, i) => ({ x: i, y: 0, z: i, ry: i }));
+const field = grassField(patches, false, false);
+const still = grassField(patches, true, true);
+assert.equal(field.mesh.count, patches.length);
+assert.ok(dimensions(field.mesh.geometry).min.y === 0);
+assert.ok(still.mesh.geometry.attributes.position.count < field.mesh.geometry.attributes.position.count);
+const compile = (material) => {
+  const shader = { uniforms: {}, vertexShader: T.ShaderLib.lambert.vertexShader };
+  material.onBeforeCompile(shader);
+  return shader;
+};
+const shader = compile(field.mesh.material);
+assert.match(shader.vertexShader, /instanceMatrix/);
+assert.ok(!compile(still.mesh.material).vertexShader.includes("windTime"));
+field.update(2, new T.Vector3(1, 2, 3));
+assert.equal(shader.uniforms.windTime.value, 2);
+assert.deepEqual(shader.uniforms.walker.value.toArray(), [1, 2, 3]);
+
+// Same assets referenced by many nodes and the inactive LOD list must be freed once.
+const scene = new T.Scene();
+const texture = new T.Texture();
+const mat = new T.MeshBasicMaterial({ map: texture });
+const geo = new T.BoxGeometry();
+scene.add(new T.Mesh(geo, mat), new T.Mesh(geo, [mat, mat]), field.mesh);
+let freed = 0;
+for (const item of [geo, mat, texture, field.mesh, field.mesh.material, field.mesh.geometry]) {
+  item.addEventListener("dispose", () => freed++);
+}
+disposeScene(scene, [geo, texture]);
+assert.equal(freed, 6);
+
+const changes = [];
+const sample = resolutionGovernor(1.75, (ratio) => changes.push(ratio));
+for (let i = 0; i < 120; i++) sample(50);
+assert.deepEqual(changes, [1.5, 1.25, 1]);
+for (let i = 0; i < 150; i++) sample(20);
+sample(5000);
+for (let i = 0; i < 399; i++) sample(20);
+assert.equal(changes.at(-1), 1);
+sample(20);
+assert.equal(changes.at(-1), 1.25);
+for (let i = 0; i < 1500; i++) sample(20);
+assert.equal(changes.at(-1), 1.75);
+
+// A virtual display clock avoids timing-sensitive browser assertions.
+const host = { clientWidth: 390, clientHeight: 844 },
+  draws = [],
+  pending = new Map();
+globalThis.document = Object.assign(new EventTarget(), { hidden: false });
+let sequence = 0;
+globalThis.requestAnimationFrame = (fn) => {
+  pending.set(++sequence, fn);
+  return sequence;
+};
+globalThis.cancelAnimationFrame = (id) => pending.delete(id);
+function tick(now) {
+  assert.equal(pending.size, 1);
+  const [[id, fn]] = pending;
+  pending.delete(id);
+  fn(now);
+}
+const loop = startWorldLoop(host, (dt, t) => draws.push([dt, t]), { minInterval: 30 });
+loop.sync();
+tick(0);
+tick(16);
+tick(32);
+assert.deepEqual(draws, [
+  [0, 0],
+  [0.032, 0.032]
+]);
+document.hidden = true;
+document.dispatchEvent(new Event("visibilitychange"));
+assert.equal(pending.size, 0);
+document.hidden = false;
+document.dispatchEvent(new Event("visibilitychange"));
+tick(30000);
+assert.deepEqual(draws.at(-1), [0, 0.032]);
+tick(30200);
+assert.equal(draws.at(-1)[0], 0.05);
+host.clientWidth = 0;
+loop.sync();
+assert.equal(pending.size, 0);
+host.clientWidth = 390;
+loop.sync();
+tick(40000);
+loop.dispose();
+loop.sync();
+assert.equal(pending.size, 0);
+console.log("World engine OK: clock, adaptive resolution, disposal, grass and both pine LODs.");

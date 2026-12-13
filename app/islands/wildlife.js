@@ -1,3 +1,4 @@
+import { grassField } from "../../lib/world/vegetation";
 import * as T from "three";
 import {
   birdBodyGeometry,
@@ -10,7 +11,7 @@ import { chestBase, chestLid } from "../../components/trail/trailProps";
 import { mushroomGeometry } from "../../components/trail/trailWorld";
 
 // One detailed foreground habitat, moved to the island under inspection.
-export function wildlife(scene) {
+export function wildlife(scene, light, reduced) {
   const habitat = new T.Group();
   scene.add(habitat);
   const painted = new T.MeshLambertMaterial({ vertexColors: true });
@@ -28,36 +29,18 @@ export function wildlife(scene) {
   chest.scale.setScalar(0.32);
   mesh(chest, chestBase(), painted);
   const lid = mesh(chest, chestLid(), painted, 0, 0.46, -0.3);
-  const grass = [],
-    colors = [];
-  for (let i = 0; i < 1350; i++) {
+  const patches = [];
+  for (let i = 0; i < (light ? 360 : 680); i++) {
     const a = i * 2.39996,
       r = 0.5 + (0.47 * ((i * 731) % 997)) / 997,
       x = r * Math.sin(a),
       z = r * Math.cos(a);
     if (Math.abs(x) < 0.14 && z > 0) continue;
-    const h = 0.025 + 0.052 * (0.5 + 0.5 * Math.sin(i * 12.7));
-    grass.push(
-      x - 0.009,
-      0.012,
-      z,
-      x + 0.009,
-      0.012,
-      z,
-      x + 0.012 * Math.sin(i),
-      h,
-      z + 0.014,
-    );
-    colors.push(0.07, 0.28, 0.035, 0.18, 0.45, 0.05, 0.69, 0.88, 0.18);
+    patches.push({ x, y: 0.012, z, s: 0.115 + 0.045 * Math.sin(i * 12.7), ry: i * 1.7 });
   }
-  const blades = new T.BufferGeometry();
-  blades.setAttribute("position", new T.Float32BufferAttribute(grass, 3));
-  blades.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  const meadow = mesh(
-    habitat,
-    blades,
-    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
-  );
+  const grass = grassField(patches, light, reduced);
+  const meadow = grass.mesh;
+  habitat.add(meadow);
   const sphere = new T.SphereGeometry(1, 12, 8),
     dark = color(0x28213d),
     white = color(0xffffff),
@@ -271,6 +254,7 @@ export function wildlife(scene) {
         0.05 +
         0.018 * Math.sin(t * 3) +
         0.24 * Math.max(0, 1 - (t - hop) * 1.8);
+      if (meadow.visible) grass.update(t, slime.position);
       frog.position.y =
         0.07 +
         0.14 * Math.max(0, Math.sin(t * 2) - 0.76) * 4 +

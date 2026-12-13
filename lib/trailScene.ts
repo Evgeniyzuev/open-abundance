@@ -544,6 +544,14 @@ export function trailLevel(level: number, balance: number): number {
   return Math.max(given, levelForCore(Math.max(0, Number.isFinite(balance) ? balance : 0)));
 }
 
+/** Never construct a personal scene from an unresolved profile or another account's snapshot. */
+export function worldCore(userId: string | null, core: { user_id: string; balance: number | string; level: number | string } | null) {
+  if (!userId || core?.user_id !== userId || core.balance == null || String(core.balance).trim() === "") return null;
+  const balance = Number(core.balance);
+  if (!Number.isFinite(balance) || balance < 0) return null;
+  return { level: trailLevel(Number(core.level), balance), balance };
+}
+
 export type LevelPlan = {
   /** The Core level the mountain stands for. */
   level: number;
@@ -717,7 +725,9 @@ const TEXT = {
     brookFriend: "Первое желание выбрано! Твой новый друг нашёл свиток за ручьём.",
     brookUnroll: "Развернуть свиток",
     brookMap: "Тропа за ручьём",
+    brookGoal: "Какой шаг к желанию «{title}» сделаешь сегодня?",
     brookNext: "Какой маленький шаг к желанию ты сделаешь сегодня?",
+    brookOpen: "Открыть желание",
     brookWishes: "К желаниям",
     brookCrossed: "Переправа открыта",
     title: "Тропа роста",
@@ -779,6 +789,7 @@ const TEXT = {
     entryNewLevel: "Новый уровень!",
     entryGo: "Открыть",
     entryLoading: "Открываю…",
+    retry: "Повторить",
     entryFailed: "Не получилось открыть тропу. Попробуй ещё раз.",
     chestTitle: "Сундук дня",
     chestNote: "Награда дня уже ждёт.",
@@ -808,7 +819,9 @@ const TEXT = {
     brookFriend: "First wish chosen! Your new friend found a scroll across the brook.",
     brookUnroll: "Unroll scroll",
     brookMap: "Beyond the brook",
+    brookGoal: "What step towards “{title}” will you take today?",
     brookNext: "What small step towards your wish will you take today?",
+    brookOpen: "Open wish",
     brookWishes: "View wishes",
     brookCrossed: "Crossing open",
     title: "Growth trail",
@@ -870,6 +883,7 @@ const TEXT = {
     entryNewLevel: "A new level!",
     entryGo: "Open",
     entryLoading: "Opening…",
+    retry: "Retry",
     entryFailed: "Could not open the trail. Try again.",
     chestTitle: "Chest of the day",
     chestNote: "Today's reward is waiting.",

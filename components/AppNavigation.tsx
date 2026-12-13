@@ -956,7 +956,7 @@ export default function AppNavigation() {
             onChallengesViewed={markChallengesSeen}
             onTodayViewed={markTodaySeen}
             onOpenFeedDrafts={openFeedDrafts}
-            onOpenWishes={() => openScreen("goals.desires")}
+            onOpenWishes={id => id ? openWishJourney(id) : openScreen("goals.desires")}
             onOpenCore={openCore}
             onOpenNova={() => { setVisitedHomeViews((current) => ({ ...current, ideas: true })); setActiveHomeTab("ideas"); setActiveMainTab("home"); }}
             todayUnread={todayUnread}

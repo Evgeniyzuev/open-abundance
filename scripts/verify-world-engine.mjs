@@ -1,6 +1,9 @@
 // node --experimental-strip-types scripts/verify-world-engine.mjs
 import assert from "node:assert/strict";
 import * as T from "three";
+import { skyLight } from "../lib/world/skyLight.ts";
+import { springWater, waterLight } from "../lib/world/water.ts";
+import { sea } from "../app/islands/sea.js";
 import { startWorldLoop, resolutionGovernor } from "../lib/world/runtime.ts";
 import { disposeScene } from "../lib/world/resources.ts";
 import { pineGeometry, grassField } from "../lib/world/vegetation.ts";
@@ -113,3 +116,32 @@ loop.dispose();
 loop.sync();
 assert.equal(pending.size, 0);
 console.log("World engine OK: clock, adaptive resolution, disposal, grass and both pine LODs.");
+
+// Both views use the same highlight model without an offscreen render pass.
+const pools = new T.Scene();
+const spring = springWater(1.39, 1.54, 0.71);
+const pond = springWater(1.7, 1.7, 0.95);
+pools.add(spring, pond);
+spring.material.uniforms.time.value = 3;
+assert.equal(pond.material.uniforms.time.value, 0);
+assert.ok(spring.material.fragmentShader.includes(waterLight));
+assert.equal(spring.material.transparent, false);
+assert.equal(spring.material.fog, true);
+const valley = skyLight(pools, "valley");
+const oceanScene = new T.Scene();
+const ocean = sea(oceanScene);
+const sky = skyLight(oceanScene, "sea");
+const surface = oceanScene.children.find(node => node.isMesh);
+assert.ok(surface.material.fragmentShader.includes(waterLight));
+const day = sky.sun.intensity;
+sky.setNight(true);
+ocean.update(2, 33, 155, 1);
+assert.ok(sky.sun.intensity < day);
+assert.equal(valley.sun.intensity, 2.7);
+assert.equal(surface.material.uniforms.night.value, 1);
+assert.equal(surface.material.uniforms.range.value, 33);
+sky.setNight(false);
+assert.equal(sky.sun.intensity, day);
+disposeScene(pools);
+disposeScene(oceanScene, [ocean.coast]);
+console.log("Shared water and day/night lighting OK");

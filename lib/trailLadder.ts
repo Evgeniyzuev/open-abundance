@@ -71,7 +71,7 @@ export function questRowsFromApi(rows: ApiQuest[], locale: string): TrailQuestRo
     title: row.title?.[locale] ?? row.title?.en ?? "",
     status: row.user_challenge_status ?? null,
     active: Boolean(row.user_challenge_active),
-    placement: row.quest_placement ?? null,
+    placement: row.quest_placement ?? (row.user_challenge_active ? "active" : null),
     difficulty: Number(row.difficulty_level ?? 1) || 1,
     pathOrder: row.path_order ?? null,
     sortOrder: Number(row.sort_order ?? 0) || 0,
@@ -154,7 +154,7 @@ export function buildLadder(input: { quests: TrailQuestRow[]; level: number; bal
     return { need, ready: ready[step], progress };
   });
 
-  const rows = input.quests.filter((row) => !row.permanent);
+  const rows = input.quests.filter((row) => !row.permanent || row.placement === "active");
   const path = rows.filter((row) => row.pathOrder !== null).sort((a, b) => (a.pathOrder ?? 0) - (b.pathOrder ?? 0) || a.sortOrder - b.sortOrder);
   const sides = rows.filter((row) => row.pathOrder === null);
 
@@ -183,6 +183,8 @@ export function buildLadder(input: { quests: TrailQuestRow[]; level: number; bal
   const roadAll = path.map((row, index) => ({ row, index, state: stateOf(row) }));
   const roadLive = roadAll.filter(({ state }) => state === "current" || state === "open");
   const roadRecent = roadAll.filter(({ row, state }) => state === "done" && finishedLately(row, now)).slice(-2);
+  // An explicitly selected quest may follow more accepted steps than the terrace can fit.
+  roadLive.sort((a, b) => Number(b.state === "current") - Number(a.state === "current"));
   const road = [...roadLive.slice(0, cap.road), ...roadRecent].slice(0, cap.road).sort((a, b) => a.index - b.index).map(({ row, state, index }) => make(row, state, "path", index + 1));
 
   // Other tasks: the one the person is on, the taken ones, then the ones the server offers now.
@@ -244,10 +246,13 @@ export function padTagsFor(ladder: Ladder, locale: string, balance: number): Tra
  * lights up and a new level is walked through its gate; when it is the same, the scene just goes on.
  */
 export function ladderSignature(ladder: Ladder, chestOpenable: boolean): string {
-  return [
-    ladder.brook ? [ladder.brook.id, ladder.brook.state, ladder.brook.taken, ladder.brook.canTake].join(":") : "",
-    ladder.level, ladder.count, ladder.homeTier, ladder.current, ladder.hidden, ladder.beyond, ladder.top ? 1 : 0, chestOpenable ? 1 : 0,
-    ladder.ready.map((ok) => (ok ? 1 : 0)).join(""),
-    ladder.steps.map((step) => `${step.id}:${step.state}${step.taken ? "t" : ""}${step.canTake ? "c" : ""}`).join(",")
-  ].join("|");
+  return JSON.stringify([
+    ladder.level, ladder.count, ladder.homeTier, ladder.current, ladder.hidden, ladder.beyond,
+    ladder.top, chestOpenable, ladder.ready, ladder.steps, ladder.brook
+  ]);
+}
+
+/** WebGL signs are baked on mount. A change to the displayed amount also invalidates them. */
+export function trailSceneKey(ladder: Ladder, chestOpenable: boolean, balance: number, locale: string) {
+  return `${locale}:${trailMoney(balance, "down")}:${ladderSignature(ladder, chestOpenable)}`;
 }

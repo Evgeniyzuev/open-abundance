@@ -1,3 +1,4 @@
+import { springWater } from "@/lib/world/water";
 import * as T from "three";
 import { brookSpot, trailTraits } from "@/lib/trailScene";
 import { hitArea } from "./trailProps";
@@ -31,8 +32,9 @@ export function buildBrook(kit: Kit, pickables: T.Object3D[], owner: string, ope
 
   // A spring trickles down a mossy outcrop into the pool.
   oval("#e2bd82", 0, 0.02, 0, 1.56, 0.09, 1.65);
-  oval("#71f0df", 0, 0.095, 0, 1.39, 0.05, 1.54);
-  oval("#24aace", 0, 0.12, 0, 1.2, 0.06, 1.4);
+  const water = springWater(1.39, 1.54, 0.71);
+  water.position.y = 0.12;
+  root.add(water);
   for (const side of [-1, 1]) {
     for (let n = 0; n < 3; n++) {
       const px = side * (0.46 + n * 0.36),
@@ -120,6 +122,7 @@ export function buildBrook(kit: Kit, pickables: T.Object3D[], owner: string, ope
   let elapsed = Infinity;
   kit.updaters.push((dt, time) => {
     elapsed += dt;
+    water.material.uniforms.time.value = kit.quality.reduced ? 0 : time;
     const t = kit.quality.reduced ? 0 : time * (1.9 + hue);
     const progress = Math.min(1, elapsed / 2.1);
     const hop = Math.abs(Math.sin(progress * Math.PI * 4));

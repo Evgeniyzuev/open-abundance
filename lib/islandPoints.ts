@@ -6,6 +6,12 @@ export type IslandWish = {
   level: number;
   done: boolean;
 };
+/** /api/path/map returns newest first. Only show a local favourite if the live list still contains it. */
+export function trailWish(wishes: IslandWish[], primaryId?: string) {
+  const active = wishes.filter(wish => !wish.done && wish.title.trim());
+  return active.find(wish => wish.id === primaryId) ?? active[0] ?? null;
+}
+
 export type IslandPoint = IslandWish & {
   kind: "wish" | "task";
   active?: boolean;

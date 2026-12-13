@@ -1,3 +1,5 @@
+import { springWater } from "@/lib/world/water";
+import { skyLight } from "@/lib/world/skyLight";
 import { grassField, pineGeometry } from "@/lib/world/vegetation";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -614,10 +616,8 @@ export function buildPond(kit: Kit): Pond | null {
   rim.rotation.x = -Math.PI / 2;
   rim.position.y = 0.012;
   rim.receiveShadow = true;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(radius, 40), new THREE.MeshStandardMaterial({ color: "#58c8ff", emissive: new THREE.Color("#1c78b8"), emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.92 }));
-  water.rotation.x = -Math.PI / 2;
+  const water = springWater(radius, radius, 0.95);
   water.position.y = 0.035;
-  water.receiveShadow = true;
   group.add(rim, water);
   const lilyMaterial = new THREE.MeshLambertMaterial({ color: "#58b04a" });
   const lilies: THREE.Mesh[] = [];
@@ -664,6 +664,8 @@ export function buildPond(kit: Kit): Pond | null {
   }
   kit.scene.add(group);
   kit.updaters.push((_dt, time) => {
+    if (kit.quality.reduced) return;
+    water.material.uniforms.time.value = time;
     fallTexture.offset.y = -time * 0.9;
     sparkles.forEach((sparkle, i) => { sparkle.material.opacity = 0.3 + Math.max(0, Math.sin(time * 3 + i * 2.1)) * 0.7; });
     lilies.forEach((lily, i) => { lily.position.y = 0.045 + Math.sin(time * 1.4 + i) * 0.006; });
@@ -865,8 +867,7 @@ export type Lights = { sun: THREE.DirectionalLight };
 
 export function buildLights(kit: Kit): Lights {
   const { scene, quality } = kit;
-  const hemisphere = new THREE.HemisphereLight("#d4e6ff", "#8b7cb6", 1.35);
-  const sun = new THREE.DirectionalLight("#fff0d4", 2.7);
+  const { sun } = skyLight(scene, "valley");
   const offset = new THREE.Vector3(-13, 22, 12);
   if (quality.shadowMap) {
     sun.castShadow = true;
@@ -884,7 +885,7 @@ export function buildLights(kit: Kit): Lights {
   }
   const rim = new THREE.DirectionalLight("#a8c8ff", 0.8);
   rim.position.set(12, 8, -22);
-  scene.add(hemisphere, sun, sun.target, rim);
+  scene.add(rim);
   kit.updaters.push((_dt, _time, frame) => {
     sun.target.position.copy(frame.hero);
     sun.position.copy(frame.hero).add(offset);

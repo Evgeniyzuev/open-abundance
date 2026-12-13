@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import {
   brookSpot, trailTraits, DROP_REACH, MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, dropSpots, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
-  planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailFarewell, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise
+  planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailFarewell, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise, worldCore
 } from "../lib/trailScene.ts";
-import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
+import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor, trailSceneKey } from "../lib/trailLadder.ts";
 import { TRAIL_MARK_KEY, TRAIL_PARK_LIMIT_MS, decideTrail, newTrailId, readTrailMark, trailMarked } from "../lib/trailReturn.ts";
 import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
 
@@ -582,3 +582,32 @@ assert.equal(new Set(Array.from({ length: 60 }, (_, i) => trailTraits("guest" + 
   assert.equal(make([{...old,id:"another",verification_logic:"other"}]).brook,null);
 }
 console.log("Brook encounters and expanded terraces ok");
+
+// A slow context used to leave a $0 mountain under a $76.38 header.
+{
+  const owner = "viewer";
+  assert.equal(worldCore(owner, null), null);
+  assert.equal(worldCore(owner, { user_id: "other", level: 2, balance: 5 }), null);
+  assert.equal(worldCore(owner, { user_id: owner, level: 0, balance: "" }), null);
+  const empty = worldCore(owner, { user_id: owner, level: 0, balance: 0 });
+  assert.deepEqual(empty, { level: 0, balance: 0 });
+  const live = worldCore(owner, { user_id: owner, level: 0, balance: "76.38" });
+  assert.deepEqual(live, { level: 6, balance: 76.38 });
+  const quests = Array.from({ length: 10 }, (_, i) => row(String(i), {
+    pathOrder: i + 1, status: "accepted", placement: i === 9 ? "active" : "accepted"
+  }));
+  const ladder = buildLadder({ ...live, quests });
+  assert.equal(ladder.steps[ladder.current].id, "9", "the active task always fits");
+  assert.deepEqual([ladder.level, ladder.homeTier, ladder.count, ladder.gate.level, ladder.gate.need], [6, 1, 6, 7, 128]);
+  const tags = padTagsFor(ladder, "ru", live.balance);
+  assert.equal(tags[0].ready, true);
+  assert.equal(tags[1].title, "$80.64");
+  assert.ok(tags[1].sub.includes("$76.38"));
+  const key = (data, tasks = quests) => trailSceneKey(buildLadder({ ...data, quests: tasks }), false, data.balance, "ru");
+  assert.notEqual(key(empty), key(live));
+  assert.equal(key(live), key({ ...live, balance: 76.381 }));
+  assert.notEqual(key(live), key({ ...live, balance: 76.39 }));
+  assert.notEqual(key(live), key(live, quests.slice(0, -1)));
+  assert.notEqual(key(live), key(live, quests.map(q => ({...q, reward: 9}))));
+}
+console.log("Live Core, signs and crowded quest terraces OK");

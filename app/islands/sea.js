@@ -1,3 +1,4 @@
+import { waterLight } from "../../lib/world/water.ts";
 import * as T from "three";
 
 // Logical radius is the level. Model coordinates use 5.5 Three.js units per map unit.
@@ -58,6 +59,7 @@ export function sea(scene) {
       uniforms,
       vertexShader,
       fragmentShader: `
+ ${waterLight}
  uniform float time,range,scale,night;
  varying vec2 coord;
  void main(){
@@ -65,15 +67,13 @@ export function sea(scene) {
   float d=length(p);
   vec2 q=coord*310.;
   float t=time*.52;
-  float w=sin(q.x*.47+q.y*2.+t+sin(q.y*.65))+sin(q.y*3.1-q.x*.54-t)+cos(q.x*.7+q.y+t);
-  float caustic=smoothstep(2.42,2.95,w);
   float depth=.5+.24*sin(.35*q.x+.15*q.y+t*.5)+.19*cos(.49*q.y+t*.3);
   vec3 water=mix(vec3(.035,.38,.68),vec3(.07,.77,.82),depth);
   float veil=smoothstep(.94,1.08,d/range);
   water=mix(water,vec3(.45,.61,.77)+depth*.12,veil);
-  water+=caustic*.22+.015*w;
   water=mix(water,vec3(.86,.95,1.),smoothstep(.15,.83,length(coord)));
-  water=mix(water,water*vec3(.18,.31,.52)+vec3(.025,.025,.11)+caustic*.12,night);
+  water=mix(water,water*vec3(.18,.31,.52)+vec3(.025,.025,.11),night);
+  water+=waterLight(q,time,night)*(1.-.85*veil);
   gl_FragColor=vec4(water,1.);
  }`,
     }),

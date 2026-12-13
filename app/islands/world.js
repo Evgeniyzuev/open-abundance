@@ -1,3 +1,4 @@
+import { skyLight } from "../../lib/world/skyLight";
 import { disposeScene } from "../../lib/world/resources";
 import { resolutionGovernor, startWorldLoop, worldQuality } from "../../lib/world/runtime";
 import { personalMap } from "./personal";
@@ -103,11 +104,7 @@ export function mountIslands(
   controls.minPolarAngle = 0.1;
   controls.maxPolarAngle = 1.38;
   controls.minDistance = 4.5;
-  const ambient = new T.HemisphereLight(0xfff9ee, 0xb7adcf, 1.55);
-  scene.add(ambient);
-  const light = new T.DirectionalLight(0xffe6bc, 2.1);
-  light.position.set(-6, 10, 5);
-  scene.add(light);
+  const sky = skyLight(scene, "sea");
   function glowTexture() {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
@@ -347,10 +344,7 @@ export function mountIslands(
     root.classList.toggle("dark", night);
     $("[data-night]").setAttribute("aria-pressed", String(night));
     $("[data-night]").textContent = night ? "☀" : "☾";
-    ambient.color.set(night ? 0x8cacff : 0xfff9ee);
-    ambient.intensity = night ? 0.9 : 1.55;
-    light.color.set(night ? 0xcad3ff : 0xffe6bc);
-    light.intensity = night ? 0.58 : 2.1;
+    sky.setNight(night);
     refresh();
   };
   const finds = new Set();

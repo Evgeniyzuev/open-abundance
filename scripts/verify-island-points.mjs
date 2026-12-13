@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { islandPoints } from "../lib/islandPoints.ts";
+import { islandPoints, trailWish } from "../lib/islandPoints.ts";
 import { arrange } from "../app/islands/personal.js";
 import { band, slots, worldRadius } from "../app/islands/sea.js";
 
@@ -33,3 +33,9 @@ for (const { level, slot, items } of groups) {
   assert.ok(worldRadius(level - 1) < r && r <= worldRadius(level));
 }
 console.log("Island goals OK", flattened.length, "points across levels 0–40");
+
+const targets = [{ ...wishes[0], done: true }, wishes[1], wishes[2]];
+assert.equal(trailWish(targets, "2").id, "2", "prefer active favourite");
+assert.equal(trailWish(targets, "0").id, "1", "skip completed favourite");
+assert.equal(trailWish(targets, "gone").id, "1", "skip deleted favourite");
+assert.equal(trailWish([targets[0]]), null);

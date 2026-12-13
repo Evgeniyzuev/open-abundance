@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
 import TrailScene3D from "@/components/TrailScene3D";
 import { useTrailReturn } from "@/components/trail/useTrailReturn";
@@ -9,9 +9,18 @@ import Sheet from "@/components/ui/Sheet";
 import { useUserContext } from "@/components/UserProvider";
 import { LIFE_STORAGE, type LifeLook } from "@/lib/lifeChoices";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
-import { buildLadder, ladderSignature, questRowsFromApi, type ApiQuest } from "@/lib/trailLadder";
-import { TRAIL_PARK_LIMIT_MS, TRAIL_RETURN_SETTLE_MS } from "@/lib/trailReturn";
-import { trailUi } from "@/lib/trailScene";
+import { buildLadder, trailSceneKey, questRowsFromApi, type ApiQuest } from "@/lib/trailLadder";
+import { TRAIL_PARK_LIMIT_MS } from "@/lib/trailReturn";
+import { readPrimaryWish } from "@/lib/wishJourney";
+import { trailWish, type IslandWish } from "@/lib/islandPoints";
+import { trailUi, worldCore } from "@/lib/trailScene";
+
+// A parked scene should not allocate another WebGL context or record a level as seen.
+// On return the new key includes every change that arrived while away, regardless of delay.
+const TrailView = memo(function TrailView(props: ComponentProps<typeof TrailScene3D>) {
+  const { ladder, chestOpenable, balance, locale } = props;
+  return <TrailScene3D key={trailSceneKey(ladder, chestOpenable, balance, locale)} {...props} />;
+}, (previous, next) => previous.shown === false && next.shown === false);
 
 function readLook(): LifeLook {
   try {
@@ -35,61 +44,71 @@ function readLook(): LifeLook {
  * again on coming back, so the new stone lights up and a new level is walked through its gate. A trail nobody came back to is
  * dropped after TRAIL_PARK_LIMIT_MS.
  */
-export default function TrailSceneHost({ quests, viewActive = true, onClose, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenCore, onOpenNova, onTaken }: {
+export default function TrailSceneHost({ quests, wishes, viewActive = true, onClose, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenCore, onOpenNova, onTaken }: {
   /** The quests the screen already has: without them the host asks the server. */
   quests?: ApiQuest[] | null;
+  wishes?: IslandWish[] | null;
   /** The screen the trail was opened from is the one in view (false while the person is on another tab). */
   viewActive?: boolean;
   onClose: () => void;
   onOpenChallenge: (id: string) => void;
   /** The list of all tasks. */
   onOpenTasks: () => void;
-  onOpenWishes: () => void;
+  onOpenWishes: (wishId?: string) => void;
   onOpenCore: () => void;
   onOpenNova?: () => void;
   /** A task was taken from the mountain: the screen asks for its list again. */
   onTaken?: () => void;
 }) {
-  const { core, locale, user } = useUserContext();
+  const { core, locale, user, refreshUserData } = useUserContext();
+  const userId = user?.id ?? null;
+  const progress = worldCore(userId, core);
   const [fetched, setFetched] = useState<ApiQuest[] | null>(null);
-  const [viewerLevel, setViewerLevel] = useState<number | null>(null);
+  const [fetchedWishes, setFetchedWishes] = useState<IslandWish[]>([]);
   const [failed, setFailed] = useState(false);
   const [sceneOpen, setSceneOpen] = useState(true);
   const [chestSheet, setChestSheet] = useState(false);
-  // Changes when the scene has to be built again (see below).
-  const [sceneKey, setSceneKey] = useState(0);
-  // Counts the comings back into view: the tasks are asked again each time (when this host asks for them itself).
   const [returns, setReturns] = useState(0);
-  // The core and the chest are given a moment to arrive; after it the mountain is built from what there is.
+  // Only the optional daily chest may time out. A real zero balance is valid, a missing profile is not.
   const [waited, setWaited] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
   const { state: chest, reload: reloadChest } = useChestState(0);
   const look = useMemo(readLook, []);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const rows = quests ?? fetched;
   const { shown, leave, back } = useTrailReturn({ viewActive, onClose });
-  // Until when (ms) a change of the mountain builds the scene again after the trail came back into view (see below).
-  const settleUntil = useRef(0);
 
   useEffect(() => {
-    if (quests || !user) return;
+    if (quests || !userId) return;
     let alive = true;
+    setFailed(false);
     void fetchWithSupabaseAuth(`/api/challenges?auth=required&ts=${Date.now()}`, { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { challenges?: ApiQuest[]; viewerLevel?: number } | null) => {
+      .then((payload: { challenges?: ApiQuest[]; viewerUserId?: string } | null) => {
         if (!alive) return;
-        if (!payload) { setFailed(true); return; }
-        if (typeof payload.viewerLevel === "number") setViewerLevel(payload.viewerLevel);
-        setFetched(payload.challenges ?? []);
+        if (payload?.viewerUserId !== userId || !Array.isArray(payload.challenges)) { setFailed(true); return; }
+        setFetched(payload.challenges);
       })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [quests, user, returns]);
+  }, [quests, userId, returns]);
+
+  useEffect(() => {
+    if (wishes !== undefined || !userId) return;
+    let alive = true;
+    void fetchWithSupabaseAuth("/api/path/map?part=wishes", { cache: "no-store" }, { authRequired: true })
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (alive && Array.isArray(payload?.islandWishes)) setFetchedWishes(payload.islandWishes); })
+      .catch(() => { /* The scroll can still ask a general question. */ });
+    return () => { alive = false; };
+  }, [wishes, userId, returns]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setWaited(true), 1500);
-    return () => window.clearTimeout(timer);
-  }, []);
+    const timeout = window.setTimeout(() => setTimedOut(true), 15000);
+    return () => { window.clearTimeout(timer); window.clearTimeout(timeout); };
+  }, [returns]);
 
   // The host lives while the scene or the chest sheet is open.
   useEffect(() => {
@@ -103,17 +122,12 @@ export default function TrailSceneHost({ quests, viewActive = true, onClose, onO
     return () => window.clearTimeout(timer);
   }, [shown]);
 
-  // The chest sheet opens over the scene. When it closes the day's chest may have been opened (and the Core has grown), so the
-  // chest is read again and, if that changed what the scene shows, the mountain is built again (see below).
-  const [chestChecks, setChestChecks] = useState(0);
   const closeChest = useCallback(() => {
     setChestSheet(false);
-    void reloadChest().finally(() => setChestChecks((count) => count + 1));
+    void reloadChest();
   }, [reloadChest]);
 
   const takeTask = useCallback(async (id: string): Promise<boolean> => {
-    // The person is playing on the scene: what a task taken here changes is shown by the scene itself.
-    settleUntil.current = 0;
     const response = await fetchWithSupabaseAuth("/api/challenges/accept", {
       method: "POST",
       cache: "no-store",
@@ -126,59 +140,42 @@ export default function TrailSceneHost({ quests, viewActive = true, onClose, onO
     return true;
   }, [onTaken]);
 
-  const level = core?.level ?? viewerLevel ?? 0;
-  const balance = core?.balance ?? 0;
-  const ladder = useMemo(() => (rows ? buildLadder({ quests: questRowsFromApi(rows, locale), level, balance }) : null), [rows, locale, level, balance]);
-  const ready = ladder !== null && ((core !== null && chest !== null) || waited);
-
-  // What the scene was built from. It is built again when the mountain has changed while nobody was looking at it: on coming
-  // back to a waiting scene (the answers to the tasks and the chest asked again at that moment count for a few seconds), and
-  // when the chest sheet closes. Other changes while the person is on the scene are shown by the scene.
+  const level = progress?.level;
+  const balance = progress?.balance;
+  const ladder = useMemo(() => rows && level !== undefined && balance !== undefined
+    ? buildLadder({ quests: questRowsFromApi(rows, locale), level, balance }) : null, [rows, locale, level, balance]);
   const chestOpenable = Boolean(chest?.openable);
-  const signature = ladder ? ladderSignature(ladder, chestOpenable) : null;
-  const built = useRef<{ signature: string; crossed: boolean } | null>(null);
-  const crossed = ladder?.brook?.state === "done";
-  const scene = sceneOpen && ready && ladder !== null;
-  useEffect(() => {
-    if (scene && signature !== null) built.current = { crossed, signature };
-    // The signature of the moment the scene was built: later changes are looked at only when it comes back into view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene, sceneKey]);
+  const [primaryId, setPrimaryId] = useState(() => readPrimaryWish(userId)?.id);
+  const wish = trailWish(wishes ?? fetchedWishes, primaryId);
   const wasShown = useRef(shown);
-  const checkedChests = useRef(0);
   useEffect(() => {
     const returned = shown && !wasShown.current;
     wasShown.current = shown;
     if (returned) {
-      settleUntil.current = Date.now() + TRAIL_RETURN_SETTLE_MS;
+      setPrimaryId(readPrimaryWish(userId)?.id);
       setReturns((count) => count + 1);
       void reloadChest();
+      void refreshUserData();
     }
-    const chestClosed = chestChecks !== checkedChests.current;
-    checkedChests.current = chestChecks;
-    const watching = returned || chestClosed || (shown && Date.now() < settleUntil.current);
-    if (!scene || signature === null || !built.current || built.current.signature === signature) return;
-    // A slow quest refresh can arrive after the short return window.
-    if (!watching && !(shown && crossed && !built.current.crossed)) return;
-    setSceneKey((key) => key + 1);
-  }, [shown, scene, signature, chestChecks, reloadChest, crossed]);
+  }, [shown, reloadChest, refreshUserData, userId]);
 
   return (
     <>
-      {sceneOpen && ready && ladder ? (
-        <TrailScene3D
-          key={`${user?.id}:${sceneKey}`}
+      {sceneOpen && ladder && balance !== undefined && (chest !== null || waited) ? (
+        <TrailView
+          key={userId}
           ladder={ladder}
           balance={balance}
+          wishTitle={wish?.title}
           look={look}
-          userId={user?.id ?? null}
+          userId={userId}
           locale={locale}
           chestOpenable={chestOpenable}
           shown={shown}
           covered={chestSheet}
           onTake={takeTask}
           onOpenChallenge={onOpenChallenge}
-          onOpenWishes={onOpenWishes}
+          onOpenWishes={() => onOpenWishes(wish?.id)}
           onOpenTasks={onOpenTasks}
           onOpenChest={() => setChestSheet(true)}
           onOpenCore={onOpenCore}
@@ -189,7 +186,16 @@ export default function TrailSceneHost({ quests, viewActive = true, onClose, onO
         />
       ) : sceneOpen ? (
         <div className="trail-scene trail-scene--waiting" role="dialog" aria-modal="true" aria-label={trailUi("title", locale)} hidden={!shown}>
-          <p>{failed ? trailUi("entryFailed", locale) : trailUi("entryLoading", locale)}</p>
+          {failed || timedOut ? (
+            <div className="trail-scene-nogl">
+              <p>{trailUi("entryFailed", locale)}</p>
+              <button type="button" onClick={() => {
+                setTimedOut(false);
+                setReturns(count => count + 1);
+                void refreshUserData();
+              }}>{trailUi("retry", locale)}</button>
+            </div>
+          ) : <p>{trailUi("entryLoading", locale)}</p>}
           <button type="button" className="trail-scene-close" aria-label={trailUi("close", locale)} onClick={() => setSceneOpen(false)}><X size={22} /></button>
         </div>
       ) : null}

@@ -26,11 +26,12 @@ import { coreForLevel } from "@/lib/wishPrice";
  * the system Back brings it back (lib/trailReturn.ts). The backpack (lib/trailPack.ts) is the cosmetic side of the scene:
  * things lie on the steps and wait in the little chests, the hero picks them up and puts them on or takes them in his hand.
  */
-export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
+export default function TrailScene3D({ ladder, balance, wishTitle, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
   ladder: Ladder;
   /** The Core balance (dollars), live: the top line and the signs show how far the Core has come. */
   balance: number;
+  wishTitle?: string;
   look: Look;
   userId: string | null;
   locale: string;
@@ -66,8 +67,8 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
   const edgeSwipe = useEdgeSwipeBack(() => onBack?.());
-  // The scene is built once per opening, from the mountain of that moment: the indices of the stones stay put.
-  const [main] = useState(() => ladder);
+  // The host changes the React key when the mountain or its baked signs change.
+  const main = ladder;
   // A level-up since the last visit: the mountain of the old level comes first (nothing to see for reduced motion).
   const [farewell] = useState<Ladder | null>(() => {
     if (typeof window === "undefined") return null;
@@ -213,7 +214,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
       started.dispose();
       engine.current = null;
     };
-    // The mountain does not change while the scene is open: only the farewell mountain is replaced by the new one.
+    // The scene key covers all baked data. Only the farewell swaps mountains inside one mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
@@ -436,8 +437,8 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
                     <path d="M260 12l18 18m0 -18l-18 18" stroke="#db5540" strokeWidth="5" strokeLinecap="round"/>
                     <path d="M22 12L9 38h26zM56 30L41 58h30zM225 5l-12 24h24z" fill="#409669"/>
                   </svg>
-                  <span>{ui("brookNext")}</span>
-                  <button type="button" onClick={() => { onLeave(); onOpenWishes(); }}>{ui("brookWishes")}</button>
+                  <span>{wishTitle ? ui("brookGoal", { title: wishTitle }) : ui("brookNext")}</span>
+                  <button type="button" onClick={() => { onLeave(); onOpenWishes(); }}>{ui(wishTitle ? "brookOpen" : "brookWishes")}</button>
                 </>
               ) : (
                 <>

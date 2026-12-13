@@ -19,13 +19,6 @@ export type TrailMark = { id: string; at: "scene" | "exit" };
 /** A parked trail that nobody came back to is dropped from memory after this long (the next opening builds it again). */
 export const TRAIL_PARK_LIMIT_MS = 12 * 60 * 1000;
 
-/**
- * A trail that comes back into view shows what it had at once. The tasks and the chest are asked again at that moment, and
- * their answers arrive a moment later: for this long after coming back, an answer that changes what the scene shows builds
- * it again (a task done while away lights its stone).
- */
-export const TRAIL_RETURN_SETTLE_MS = 6000;
-
 export function readTrailMark(state: unknown): TrailMark | null {
   const raw = (state as Record<string, unknown> | null | undefined)?.[TRAIL_MARK_KEY];
   if (!raw || typeof raw !== "object") return null;

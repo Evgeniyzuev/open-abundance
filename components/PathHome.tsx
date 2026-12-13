@@ -22,7 +22,7 @@ import { FIND_OPENED_KEY, findState, pickFind } from "@/lib/dailyFind";
 import { buildTrail, nextTrailStep, nextWalletStep, pathUi, type TrailNode } from "@/lib/pathTrail";
 import { buildStarMap, type MapItem, type Star, type StarMap } from "@/lib/starMap";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { trailUi } from "@/lib/trailScene";
+import { trailUi, worldCore } from "@/lib/trailScene";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { calculateWishJourney, PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, type PrimaryWishSummary } from "@/lib/wishJourney";
 
@@ -97,6 +97,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const [islandOwner, setIslandOwner] = useState<string | null>(null);
   const points = useMemo(() => islandPoints(mapData?.islandWishes ?? [], rows ?? []), [rows, mapData]);
   const [trailOpen, setTrailOpen] = useState(false);
+  const taskTakenOnTrail = useRef(false);
   const router = useRouter();
   const { state: chest } = useChestState(refreshNonce);
   // «Звезда дня»: today's find, opened after any task done today.
@@ -118,6 +119,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   // The last map stays on the device: the next visit draws it at once and the fresh data replaces it quietly.
   const cacheKey = userId ? `oa.starMap.cache:${userId}` : null;
   const [cachedLevel, setCachedLevel] = useState<number | null>(null);
+  const liveCore = worldCore(userId, core);
+  const mapLevel = liveCore?.level ?? cachedLevel ?? 0;
   useEffect(() => {
     if (!cacheKey) return;
     try {
@@ -137,7 +140,11 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const fetchSeq = useRef({ next: 0, rows: -1, calls: -1, map: -1 });
   const lastFetch = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   useEffect(() => {
-    if (!active || !userId) return;
+    if (!active || !userId) {
+      // A quick trip to a task or wish can change both lists inside the startup debounce.
+      lastFetch.current = { key: "", at: 0 };
+      return;
+    }
     const key = `${userId}:${refreshNonce}:${locale}`;
     const since = Date.now() - lastFetch.current.at;
     // A start-up refresh (profile arriving, focus) bumps the nonce within a moment of the first load: no second round.
@@ -153,10 +160,12 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     };
     void fetchWithSupabaseAuth(`/api/challenges?auth=required&ts=${Date.now()}`, { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { challenges?: PathChallenge[]; viewerLevel?: number } | null) => take("rows", () => {
+      .then((payload: { challenges?: PathChallenge[]; viewerLevel?: number; viewerUserId?: string } | null) => take("rows", () => {
+        if (payload && payload.viewerUserId !== owner) return;
         // The quests answer already knows the Core level, so the trail does not wait for the profile to load.
         if (typeof payload?.viewerLevel === "number") setCachedLevel(payload.viewerLevel);
-        setRows(payload?.challenges ?? []);
+        if (payload?.challenges) setRows(payload.challenges);
+        else setRows(current => current ?? []);
       }))
       .catch(() => take("rows", () => setRows((current) => current ?? [])));
     const sphere = readLife()?.main?.sphere;
@@ -166,20 +175,20 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
       .catch(() => take("calls", () => setCalls((current) => current ?? {})));
     void fetchWithSupabaseAuth("/api/path/map", { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: MapPayload | null) => take("map", () => setMapData(payload ?? {})))
+      .then((payload: MapPayload | null) => take("map", () => setMapData(current => payload ?? current ?? {})))
       .catch(() => take("map", () => setMapData((current) => current ?? {})));
   }, [active, userId, locale, refreshNonce]);
 
   useEffect(() => {
-    if (!cacheKey || !rows || !calls || !mapData || !core) return;
+    if (!cacheKey || !rows || !calls || !mapData || liveCore?.level === undefined) return;
     // Long texts are not needed to draw the trail; they would only fill the storage.
     const lean = rows.map((row) => {
       const copy: Record<string, unknown> = { ...row };
       for (const key of ["description", "instructions", "requirements", "verification_logic"]) delete copy[key];
       return copy;
     });
-    try { window.localStorage.setItem(cacheKey, JSON.stringify({ rows: lean, calls, mapData, level: core.level ?? 0 })); } catch { /* storage full or off */ }
-  }, [cacheKey, rows, calls, mapData, core]);
+    try { window.localStorage.setItem(cacheKey, JSON.stringify({ rows: lean, calls, mapData, level: mapLevel })); } catch { /* storage full or off */ }
+  }, [cacheKey, rows, calls, mapData, liveCore?.level, mapLevel]);
 
   // Leaving Home (a tab, Back) closes its sheets, so they do not wait on a hidden screen.
   useEffect(() => {
@@ -198,8 +207,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
 
   const nodes = useMemo(() => {
     if (!rows) return [];
-    const level = core?.level ?? cachedLevel ?? 0;
-    const current = selectJourneyChallenge(rows, level);
+    const current = selectJourneyChallenge(rows, mapLevel);
     const title = (row: PathChallenge) => row.title?.[locale] ?? row.title?.en ?? "";
     return buildTrail({
       quests: rows.map((row) => ({ id: row.id, title: title(row), status: row.user_challenge_status ?? null, pathOrder: row.path_order ?? null, reward: row.core_reward_amount ?? null, wallet: Number(row.wallet_reward_amount ?? 0) || null, eligible: true })),
@@ -211,16 +219,17 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     });
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, calls, chest?.openable, core?.level, cachedLevel, locale]);
+  }, [rows, calls, chest?.openable, mapLevel, locale]);
 
-  // A task taken on the mountain: the same accept the task list makes (in the scene), then the quests are asked again.
+  // Accept is reflected by the stone immediately. Refresh the map on close so the scene
+  // keeps the hero and the "Open task" button in place. Navigating away also refreshes on return.
   const reloadRows = useCallback(async () => {
     const owner = userId;
     const seq = (fetchSeq.current.next += 1);
     const response = await fetchWithSupabaseAuth(`/api/challenges?auth=required&ts=${Date.now()}`, { cache: "no-store" }, { authRequired: true });
     if (!response.ok) return;
-    const payload = (await response.json()) as { challenges?: PathChallenge[]; viewerLevel?: number };
-    if (owner !== currentUserRef.current || seq < fetchSeq.current.rows) return;
+    const payload = (await response.json()) as { challenges?: PathChallenge[]; viewerLevel?: number; viewerUserId?: string };
+    if (owner !== currentUserRef.current || payload.viewerUserId !== owner || seq < fetchSeq.current.rows) return;
     fetchSeq.current.rows = seq;
     if (typeof payload.viewerLevel === "number") setCachedLevel(payload.viewerLevel);
     setRows(payload.challenges ?? []);
@@ -228,15 +237,15 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
 
   const walletAhead = useMemo(() => {
     if (!rows) return null;
-    const current = selectJourneyChallenge(rows, core?.level ?? cachedLevel ?? 0);
+    const current = selectJourneyChallenge(rows, mapLevel);
     return nextWalletStep(rows.map((row) => ({ id: row.id, title: "", status: row.user_challenge_status ?? null, pathOrder: row.path_order ?? null, reward: null, wallet: Number(row.wallet_reward_amount ?? 0) || null, eligible: true })), current?.id ?? null);
-  }, [rows, core?.level, cachedLevel]);
+  }, [rows, mapLevel]);
 
   const map = useMemo(() => withQuestImages(buildStarMap({
     goal: { id: wish?.id ?? null, title: wish?.title ?? ui("chooseWish"), image: wish?.image_url ?? null },
     trail: nodes,
     levels: {
-      current: Math.min(CORE_LEVEL_THRESHOLDS.length, Math.max(0, core?.level ?? cachedLevel ?? 0)),
+      current: Math.min(CORE_LEVEL_THRESHOLDS.length, Math.max(0, mapLevel)),
       titles: [0, ...CORE_LEVEL_THRESHOLDS].map((threshold, level) =>
         `${t("journey.level", { level })} · ${threshold.toLocaleString(locale)} Core`)
     },
@@ -248,7 +257,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   }), rows)
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [core?.level, cachedLevel, t, nodes, mapData, rows, wish?.id, wish?.title, wish?.image_url, locale, find?.key, findNow]);
+  , [mapLevel, t, nodes, mapData, rows, wish?.id, wish?.title, wish?.image_url, locale, find?.key, findNow]);
   const mapLabels = useMemo(() => {
     const labels: Record<string, string> = { aria: ui("mapAria") };
     for (const id of ["path", "calls", "wishes", "caught", "own", "notes"] as const) {
@@ -358,13 +367,13 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
             </button>
           ) : null}
           {locale === "ru" && userId && (
-            <button type="button" className="path-trail-open" disabled={!rows || !mapData || (core?.level == null && cachedLevel == null)} onClick={() => setIslandOwner(userId)}>
+            <button type="button" className="path-trail-open" disabled={!rows || !mapData || !liveCore} onClick={() => setIslandOwner(userId)}>
               <Sparkles size={16} aria-hidden="true" />Острова
             </button>
           )}
         </div>
-        {active && islandOwner && islandOwner === userId && (
-          <IslandSceneHost level={core?.level ?? cachedLevel ?? 0} points={points}
+        {active && islandOwner && islandOwner === userId && liveCore && (
+          <IslandSceneHost level={liveCore.level} points={points}
             onClose={() => setIslandOwner(null)}
             onOpen={(point) => {
               setIslandOwner(null);
@@ -393,14 +402,19 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
       {trailOpen && rows ? (
         <TrailSceneHost
           quests={rows}
-          onOpenWishes={onOpenWishes}
+          wishes={mapData?.islandWishes ?? null}
+          onOpenWishes={id => id ? onOpenWish(id) : onOpenWishes()}
           viewActive={active}
           onOpenChallenge={onOpenChallenge}
           onOpenTasks={onOpenNextChallenge}
           onOpenCore={onOpenCore}
           onOpenNova={onOpenNova}
-          onTaken={() => { void reloadRows().catch(() => undefined); }}
-          onClose={() => setTrailOpen(false)}
+          onTaken={() => { taskTakenOnTrail.current = true; }}
+          onClose={() => {
+            setTrailOpen(false);
+            if (taskTakenOnTrail.current && active) void reloadRows().catch(() => undefined);
+            taskTakenOnTrail.current = false;
+          }}
         />
       ) : null}
 

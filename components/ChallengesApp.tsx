@@ -247,7 +247,7 @@ type ChallengesAppProps = {
   onChallengesViewed?: () => void;
   onTodayViewed?: () => void;
   onOpenFeedDrafts: () => void;
-  onOpenWishes: () => void;
+  onOpenWishes: (wishId?: string) => void;
   onOpenCore: () => void;
   /** Nova, for the hero of the trail. */
   onOpenNova?: () => void;
@@ -909,7 +909,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
               ) : null}
             </section>
           ) : null}
-          {user && core ? (
+          {user && core?.user_id === user.id ? (
             <TrailEntryCard
               level={core.level ?? serverUserLevel ?? 0}
               balance={Number(core.balance ?? 0)}
@@ -1046,6 +1046,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
 
       {trailOpen ? (
         <TrailSceneHost
+          key={user?.id}
           viewActive={active}
           onOpenWishes={onOpenWishes}
           onOpenChallenge={(id) => setRevealRequest(id)}

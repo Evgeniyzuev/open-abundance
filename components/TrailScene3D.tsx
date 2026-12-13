@@ -1,6 +1,7 @@
 "use client";
 
-import { Backpack, Leaf, ListChecks, Mountain, Waves, X } from "lucide-react";
+import { Backpack, Leaf, ListChecks, Mountain, Volume2, VolumeX, Waves, X } from "lucide-react";
+import { rememberTrailSound, startAmbience, trailSoundWanted, type Ambience } from "@/lib/trailAmbience";
 import { useEffect, useRef, useState } from "react";
 import TrailPack from "@/components/TrailPack";
 import type { Look } from "@/components/trail/trailActors";
@@ -266,6 +267,30 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
     engine.current?.setTraveler(next);
     trackProductEvent("trail_hero_look", { traveler: next });
   };
+  const [soundOn, setSoundOn] = useState(false);
+  const ambience = useRef<Ambience | null>(null);
+  const setSound = (on: boolean, remember = true) => {
+    ambience.current?.stop();
+    ambience.current = on ? startAmbience() : null;
+    setSoundOn(on && ambience.current !== null);
+    if (remember) rememberTrailSound(on);
+    trackProductEvent("trail_sound", { on });
+  };
+  // A remembered "on" needs one touch first: browsers keep sound silent until the person acts.
+  useEffect(() => {
+    if (!trailSoundWanted()) return undefined;
+    const begin = () => { window.removeEventListener("pointerdown", begin); setSound(true, false); };
+    window.addEventListener("pointerdown", begin, { once: true });
+    return () => { window.removeEventListener("pointerdown", begin); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => () => { ambience.current?.stop(); ambience.current = null; }, []);
+  // Waiting hidden (Nova, tasks): the brook goes quiet and comes back with the scene.
+  useEffect(() => {
+    if (shown) { ambience.current?.resume(); return undefined; }
+    ambience.current?.pause();
+    return undefined;
+  }, [shown]);
   const closePack = () => {
     if (!packOpenRef.current) return;
     setPackOpen(false);
@@ -422,6 +447,11 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
           <button type="button" className="trail-scene-close" aria-label={ui("close")} onClick={onClose}><X size={22} /></button>
           {!noGl && !farewelling ? (
             <button type="button" className={`trail-scene-close${overview ? " is-on" : ""}`} aria-label={overview ? ui("followHero") : ui("overview")} aria-pressed={overview} onClick={toggleOverview}><Mountain size={21} /></button>
+          ) : null}
+          {!noGl && !farewelling ? (
+            <button type="button" className={`trail-scene-close${soundOn ? " is-on" : ""}`} aria-label={soundOn ? ui("soundOff") : ui("soundOn")} aria-pressed={soundOn} onClick={() => setSound(!soundOn)}>
+              {soundOn ? <Volume2 size={21} /> : <VolumeX size={21} />}
+            </button>
           ) : null}
           {!noGl && !farewelling && ready ? (
             <button type="button" className={`trail-scene-close${packOpen ? " is-on" : ""}`} aria-label={ui("pack")} aria-pressed={packOpen} onClick={packOpen ? closePack : openPack}>

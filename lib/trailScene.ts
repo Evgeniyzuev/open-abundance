@@ -823,6 +823,8 @@ const TEXT = {
     packMore: "Новые находки откроются на следующих уровнях.",
     packOff: "Снять всё",
     heroTraveler: "Герой: путешественник",
+    soundOn: "Включить звуки природы",
+    soundOff: "Выключить звуки природы",
     packFound: "Найдено: {name}",
     packUnknown: "Ещё не найдено"
   },
@@ -929,6 +931,8 @@ const TEXT = {
     packMore: "New finds open on the next levels.",
     packOff: "Take everything off",
     heroTraveler: "Hero: traveler",
+    soundOn: "Turn nature sounds on",
+    soundOff: "Turn nature sounds off",
     packFound: "Found: {name}",
     packUnknown: "Not found yet"
   }

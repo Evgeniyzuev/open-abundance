@@ -17,6 +17,8 @@
 import { MAX_LEVEL, gateAt, levelPlan, padNeed, stepFor, trailCapacity, trailLevel, trailMoney, trailUi, type GateState, type StepSlot, type TrailStep, type TrailStepState } from "./trailScene.ts";
 import { coreForLevel } from "./wishPrice.ts";
 
+export const groveKey = (owner: string) => "oa.trail.grove:" + owner;
+
 export const BROOK_QUEST_ID = "87a8062d-21ce-4edb-a71f-320c68959da6";
 
 export type TrailQuestRow = {
@@ -95,6 +97,7 @@ export type LadderPad = {
 
 export type Ladder = {
   brook: TrailStep | null;
+  grove: TrailStep | null;
   /** The Core level the mountain shows. */
   level: number;
   /** Steps (terraces) on it: as many as the level number, level 0 has one. */
@@ -138,7 +141,7 @@ const finishedLately = (row: TrailQuestRow, now: number) => {
  * Builds the mountain of the person's current level and puts their tasks on the current step. `exact` keeps the level as
  * given even when the balance is already ahead of it (the farewell mountain of a level the person has just outgrown).
  */
-export function buildLadder(input: { quests: TrailQuestRow[]; level: number; balance: number; now?: number; exact?: boolean }): Ladder {
+export function buildLadder(input: { groveId?: string | null; quests: TrailQuestRow[]; level: number; balance: number; now?: number; exact?: boolean }): Ladder {
   const balance = Math.max(0, Number.isFinite(input.balance) ? input.balance : 0);
   const level = input.exact ? Math.max(0, Math.min(MAX_LEVEL, Math.floor(Number.isFinite(input.level) ? input.level : 0))) : trailLevel(input.level, balance);
   const plan = levelPlan(level);
@@ -208,7 +211,13 @@ export function buildLadder(input: { quests: TrailQuestRow[]; level: number; bal
   const source = input.quests.find(row => row.id === BROOK_QUEST_ID && (!row.logic || row.logic === "has_wish"))
     ?? input.quests.find(row => row.logic === "has_wish");
   const brook = source ? make(source, stateOf(source), source.pathOrder === null ? "side" : "path", source.pathOrder) : null;
-  return { brook, level, count: plan.count, needs: plan.needs, next: plan.to, top: plan.top, gate, ready, pads, homeTier, steps, current, hidden, beyond, pathTotal: path.length, pathDone };
+  // Only pin a quest once the player visits. Look beyond the visible stones on return.
+  const pinned = input.groveId && input.quests.find(row => row.id === input.groveId && row.id !== source?.id);
+  const candidates = steps.filter(step => step.id !== source?.id && (step.state === "current" || step.state === "open"));
+  const grove = pinned && stateOf(pinned) !== "ahead" && pinned.status !== "declined"
+    ? make(pinned, stateOf(pinned), pinned.pathOrder === null ? "side" : "path", pinned.pathOrder)
+    : candidates.find(step => step.state === "current") ?? candidates.find(step => step.taken) ?? candidates[0] ?? null;
+  return { grove, brook, level, count: plan.count, needs: plan.needs, next: plan.to, top: plan.top, gate, ready, pads, homeTier, steps, current, hidden, beyond, pathTotal: path.length, pathDone };
 }
 
 /**
@@ -248,7 +257,7 @@ export function padTagsFor(ladder: Ladder, locale: string, balance: number): Tra
 export function ladderSignature(ladder: Ladder, chestOpenable: boolean): string {
   return JSON.stringify([
     ladder.level, ladder.count, ladder.homeTier, ladder.current, ladder.hidden, ladder.beyond,
-    ladder.top, chestOpenable, ladder.ready, ladder.steps, ladder.brook
+    ladder.top, chestOpenable, ladder.ready, ladder.steps, ladder.brook, ladder.grove
   ]);
 }
 

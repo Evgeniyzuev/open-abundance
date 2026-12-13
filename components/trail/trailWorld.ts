@@ -600,7 +600,7 @@ export function buildPond(kit: Kit): Pond | null {
   const upper = kit.layout.tiers[1];
   if (!upper || upper.tier.summit && kit.layout.count < 1) return null;
   const side = lower.dir === 1 ? -1 : 1;
-  const px = side * lower.tier.a * 0.76;
+  const px = side * lower.tier.a * (kit.focus === 0 ? 0.87 : 0.76);
   const edge = tierEdgeZ(upper.tier, px);
   if (edge === null) return null;
   const radius = 1.7;

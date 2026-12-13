@@ -9,7 +9,7 @@ import Sheet from "@/components/ui/Sheet";
 import { useUserContext } from "@/components/UserProvider";
 import { LIFE_STORAGE, type LifeLook } from "@/lib/lifeChoices";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
-import { buildLadder, trailSceneKey, questRowsFromApi, type ApiQuest } from "@/lib/trailLadder";
+import { groveKey, buildLadder, trailSceneKey, questRowsFromApi, type ApiQuest } from "@/lib/trailLadder";
 import { TRAIL_PARK_LIMIT_MS } from "@/lib/trailReturn";
 import { readPrimaryWish } from "@/lib/wishJourney";
 import { trailWish, type IslandWish } from "@/lib/islandPoints";
@@ -142,8 +142,12 @@ export default function TrailSceneHost({ quests, wishes, viewActive = true, onCl
 
   const level = progress?.level;
   const balance = progress?.balance;
-  const ladder = useMemo(() => rows && level !== undefined && balance !== undefined
-    ? buildLadder({ quests: questRowsFromApi(rows, locale), level, balance }) : null, [rows, locale, level, balance]);
+  const ladder = useMemo(() => {
+    if (!rows || level === undefined || balance === undefined) return null;
+    let groveId = null;
+    try { if (userId) groveId = window.localStorage.getItem(groveKey(userId)); } catch { /* private mode */ }
+    return buildLadder({ quests: questRowsFromApi(rows, locale), level, balance, groveId });
+  }, [rows, locale, level, balance, userId]);
   const chestOpenable = Boolean(chest?.openable);
   const [primaryId, setPrimaryId] = useState(() => readPrimaryWish(userId)?.id);
   const wish = trailWish(wishes ?? fetchedWishes, primaryId);

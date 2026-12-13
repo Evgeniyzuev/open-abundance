@@ -142,6 +142,10 @@ export type TrailLayout = {
 const tierWidth = (index: number, count: number) =>
   14 + 4 * (count - 1) / (count + 5) + 5 * index / (index + 5);
 
+export function groveSpot(tier: Tier): Spot {
+  return { x: -9.4, z: tier.front - 3.2 };
+}
+
 export function brookSpot(tier: Tier): Spot {
   return { x: tier.a - 3.25, z: tier.front - 3.7 };
 }
@@ -716,6 +720,12 @@ export const TRAIL_HINT_KEY = "oa.trail.hint";
 
 const TEXT = {
   ru: {
+    grove: "Роща",
+    groveAsk: "Корни закрыли мой дом. Выполни задание, и тропинка откроется!",
+    groveWait: "Я подожду здесь. Возвращайся, когда завершишь задание.",
+    groveWin: "Ты спас Мохлика!",
+    groveHome: "Корни расступились. Теперь мы друзья! Загляни ко мне под крону.",
+    groveEnter: "Зайти в гости",
     brook: "К ручью",
     brookMist: "Туманчик",
     brookMoss: "Мохлик",
@@ -810,6 +820,12 @@ const TEXT = {
     packUnknown: "Ещё не найдено"
   },
   en: {
+    grove: "Grove",
+    groveAsk: "Roots are blocking my home. Finish this quest to clear the path!",
+    groveWait: "I’ll wait here. Come back when you finish the quest.",
+    groveWin: "Mossy is free!",
+    groveHome: "The roots are gone. We’re friends now! Come under the canopy.",
+    groveEnter: "Visit Mossy",
     brook: "Brook",
     brookMist: "Misty",
     brookMoss: "Mossy",

@@ -1,3 +1,4 @@
+import { buildGrove } from "./trailGrove";
 import { buildBrook } from "./trailBrook";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -16,6 +17,7 @@ import * as textures from "./trailTextures";
 import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, trailQuality, type FrameInfo } from "./trailWorld";
 
 export type TrailSelection =
+  | { kind: "grove" }
   | { kind: "brook" }
   | { kind: "stone"; index: number }
   | { kind: "gate" }
@@ -26,6 +28,7 @@ export type TrailSelection =
 
 export type TrailEngineOptions = {
   host: HTMLElement;
+  groveOpen?: boolean;
   brookOpen?: boolean;
   /** The stones, sorted by terrace (lib/trailLadder.ts). */
   steps: TrailStep[];
@@ -71,8 +74,9 @@ export type TrailEngineOptions = {
 export type TrailEngine = {
   dispose: () => void;
   goToCurrent: () => void;
+  visitGrove: (enter?: boolean) => void;
   visitBrook: () => void;
-  leaveBrook: () => void;
+  leaveEncounter: () => void;
   setOverview: (on: boolean) => void;
   markTaken: (index: number) => void;
   /** Dresses the hero in what the backpack says. */
@@ -128,6 +132,9 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const pickables: THREE.Object3D[] = [];
   const brook = !farewell && options.brookOpen !== undefined
     ? buildBrook(kit, pickables, userId ?? "", options.brookOpen) : null;
+
+  const grove = !farewell && options.groveOpen !== undefined
+    ? buildGrove(kit, pickables, options.groveOpen) : null;
 
   // The world.
   const grounds = buildTerrain(kit, anisotropy);
@@ -698,40 +705,54 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     goTo(pickup.find.tier, pickup.x, pickup.z, { item: id });
   };
 
-  let atBrook = false;
-  const beforeBrook = new THREE.Vector3();
-  const visitBrook = () => {
-    if (!brook || dressing || farewell) return;
-    const approaching = !atBrook;
-    if (approaching) {
-      beforeBrook.copy(camera.position).sub(controls.target);
-      if (overview || returning) beforeBrook.setLength(storedDistance);
-      setOverview(false);
-      returning = false;
-      controls.maxDistance = MAX_DISTANCE;
-      goTo(homeTier, brook.x - 2.45, brook.z + 0.7, null);
-      atBrook = true;
-      cine.on = true;
-      cine.follow = false;
-      cine.target.set(brook.x, brook.y, brook.z);
-      cine.offset.set(0, 5, aspectOf() < 0.9 ? 10.5 : 6);
-      cine.holdUntil = time + 1.8;
+  let atEncounter: "brook" | "grove" | null = null;
+  const beforeEncounter = new THREE.Vector3();
+  const focusEncounter = (kind: "brook" | "grove", gx: number, gz: number) => {
+    if (!atEncounter) {
+      beforeEncounter.copy(camera.position).sub(controls.target);
+      if (overview || returning) beforeEncounter.setLength(storedDistance);
     }
-    brook.greet(approaching);
-    options.onSelect({ kind: "brook" });
+    setOverview(false);
+    returning = false;
+    controls.maxDistance = MAX_DISTANCE;
+    goTo(homeTier, gx, gz, null);
+    atEncounter = kind;
+    cine.on = true;
+    cine.follow = false;
+    cine.holdUntil = time + 2.2;
+    options.onSelect({ kind });
     playUiSound("action");
   };
-  const leaveBrook = () => {
-    if (!atBrook) return;
-    atBrook = false;
+  const visitGrove = (enter = false) => {
+    if (!grove || dressing || farewell || mode === "jump" || mode === "charge") return;
+    const inside = enter && options.groveOpen;
+    focusEncounter("grove", grove.x + (inside ? 0 : 1.32), grove.z + (inside ? 0 : 0.38));
+    cine.target.set(grove.x, grove.y + (inside ? 0.86 : 0.55), grove.z);
+    cine.offset.set(0, inside ? 1.45 : 2.45, (aspectOf() < 0.9 ? 8 : 5.3) * (inside ? 0.72 : 1));
+    grove.greet();
+  };
+  const visitBrook = () => {
+    if (!brook || dressing || farewell) return;
+    const approaching = atEncounter !== "brook";
+    if (approaching) {
+      focusEncounter("brook", brook.x - 2.45, brook.z + 0.7);
+      cine.target.set(brook.x, brook.y, brook.z);
+      cine.offset.set(0, 5, aspectOf() < 0.9 ? 10.5 : 6);
+    }
+    brook.greet(approaching);
+  };
+  const leaveEncounter = () => {
+    if (!atEncounter) return;
+    atEncounter = null;
     if (dressing || overview) return;
     cine.follow = true;
-    cine.offset.copy(beforeBrook);
+    cine.offset.copy(beforeEncounter);
     cine.holdUntil = time + 1.4;
   };
   const handlePick = (info: PickInfo) => {
+    if (info.kind === "grove") { visitGrove(); return; }
     if (info.kind === "brook") { visitBrook(); return; }
-    if (atBrook) options.onSelect(null);
+    if (atEncounter) options.onSelect(null);
     if (info.kind === "stone") tapStone(info.step);
     else if (info.kind === "pad") tapPad(info.tier);
     else if (info.kind === "gate") tapGate();
@@ -809,6 +830,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       startFarewell();
       return;
     }
+    if (atEncounter) return;
     if (news) options.onNews?.(news);
     if (touring) {
       const stops: TourStop[] = fresh.map((index) => ({ tier: layout.stepTier[index], x: layout.stepSpot[index].x, z: layout.stepSpot[index].z, step: index }));
@@ -1048,8 +1070,9 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   return {
     goToCurrent,
+    visitGrove,
     visitBrook,
-    leaveBrook,
+    leaveEncounter,
     setOverview,
     markTaken: (index) => stones.markTaken(index),
     equip,

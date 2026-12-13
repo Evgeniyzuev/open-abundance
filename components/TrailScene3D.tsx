@@ -1,6 +1,6 @@
 "use client";
 
-import { Backpack, ListChecks, Mountain, Waves, X } from "lucide-react";
+import { Backpack, Leaf, ListChecks, Mountain, Waves, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import TrailPack from "@/components/TrailPack";
 import type { Look } from "@/components/trail/trailActors";
@@ -11,7 +11,7 @@ import { trackProductEvent } from "@/lib/productAnalytics";
 import { collectFind, emptyPack, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailPack as PackState } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
 import { trailTraits, TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
-import { farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
+import { groveKey, farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
 import { coreForLevel } from "@/lib/wishPrice";
 
 /**
@@ -84,7 +84,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
   const [flash, setFlash] = useState(false);
   const farewelling = phase === "farewell" && farewell !== null;
   const mountain = farewelling ? farewell : main;
-  const { steps, brook } = mountain;
+  const { steps, brook, grove } = mountain;
   const [unrolled, setUnrolled] = useState(false);
   const finished = useRef(false);
   const swapTimer = useRef<number | null>(null);
@@ -166,6 +166,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
     const started = startTrailEngine({
       host,
       steps: shown.steps,
+      groveOpen: shown.grove ? shown.grove.state === "done" : undefined,
       brookOpen: shown.brook ? shown.brook.state === "done" : undefined,
       ready: shown.ready,
       pads: padTagsFor(shown, locale, balance),
@@ -248,7 +249,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
   packOpenRef.current = packOpen;
   const openPack = () => {
     if (packOpenRef.current) return;
-    engine.current?.leaveBrook();
+    engine.current?.leaveEncounter();
     setSelection(null);
     setOverview(false);
     setFresh(new Set(pack.found.filter((key) => !pack.seen.includes(key))));
@@ -307,15 +308,29 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
   };
   const toCurrent = () => engine.current?.goToCurrent();
   useEffect(() => {
-    if (selection?.kind !== "brook") {
-      engine.current?.leaveBrook();
+    if (selection?.kind !== "brook" && selection?.kind !== "grove") {
+      engine.current?.leaveEncounter();
       setUnrolled(false);
     } else setOverview(false);
   }, [selection]);
 
+  useEffect(() => {
+    if (!userId || !grove || !shown || !ready || farewelling || noGl) return;
+    const key = groveKey(userId);
+    try {
+      if (selection?.kind === "grove") {
+        window.localStorage.setItem(key, grove.id);
+        if (grove.state !== "done") window.localStorage.setItem(key + ":return", grove.id);
+      } else if (grove.state === "done" && window.localStorage.getItem(key + ":return") === grove.id) {
+        window.localStorage.removeItem(key + ":return");
+        engine.current?.visitGrove();
+      }
+    } catch { /* The quest itself still lives on the server. */ }
+  }, [userId, grove, shown, ready, farewelling, noGl, selection]);
+
   const toggleOverview = () => {
-    if (selection?.kind === "brook") {
-      engine.current?.leaveBrook();
+    if (selection?.kind === "brook" || selection?.kind === "grove") {
+      engine.current?.leaveEncounter();
       setSelection(null);
     }
     const next = !overview;
@@ -380,6 +395,11 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
               <button type="button" className={`trail-scene-pill${mountain.hidden > 0 ? " is-hot" : ""}`} onClick={openList}>
                 <ListChecks size={15} />{mountain.hidden > 0 ? ui("allTasksMore", { n: mountain.hidden }) : ui("allTasks")}
               </button>
+              {grove && ready && !packOpen && !noGl ? (
+                <button type="button" className="trail-scene-pill is-hot" onClick={() => engine.current?.visitGrove()}>
+                  <Leaf size={16} />{ui("grove")}{grove.state === "done" ? " ✓" : ""}
+                </button>
+              ) : null}
               {brook && ready && !packOpen && !noGl ? (
                 <button type="button" className={`trail-scene-pill${brook.state === "done" ? " is-hot" : ""}`} onClick={() => engine.current?.visitBrook()}>
                   <Waves size={16} />{ui("brook")}{brook.state === "done" ? " ✓" : ""}
@@ -421,7 +441,30 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
           <button type="button" className="trail-scene-skip" onClick={() => finishFarewell(true)}>{ui("farewellSkip")}</button>
         ) : null}
         {hint && selection && !farewelling ? <p className="trail-scene-hint trail-scene-hint--above">{ui("hint")}</p> : null}
-        {selection?.kind === "brook" && brook ? (
+        {selection?.kind === "grove" && grove ? (
+          <div className="trail-scene-card">
+            {dismiss}
+            <small>{ui("brookMoss")}</small>
+            {grove.state === "done" ? (
+              <>
+                <strong>{ui("groveWin")}</strong>
+                <span>{ui("groveHome")}</span>
+                <button type="button" onClick={() => engine.current?.visitGrove(true)}>{ui("groveEnter")}</button>
+              </>
+            ) : (
+              <>
+                <strong>{grove.title}</strong>
+                <span>{ui(stoneTaken(grove) ? "groveWait" : "groveAsk")}</span>
+                {failedId === grove.id ? <span>{ui("takeFailed")}</span> : null}
+                {grove.canTake && !stoneTaken(grove) && failedId !== grove.id ? (
+                  <button type="button" disabled={!!busyId} onClick={() => void take(grove)}>{busyId === grove.id ? ui("taking") : ui("take")}</button>
+                ) : (
+                  <button type="button" onClick={() => openTask(grove.id)}>{ui("open")}</button>
+                )}
+              </>
+            )}
+          </div>
+        ) : selection?.kind === "brook" && brook ? (
           <div className="trail-scene-card">
             {dismiss}
             <small>{brookName}</small>

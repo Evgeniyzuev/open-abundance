@@ -1,7 +1,7 @@
 // pnpm test:trail-scene — «Тропа роста»: terraces, platforms, routes (lib/trailScene.ts) and the mountain of the current Core level (lib/trailLadder.ts).
 import assert from "node:assert/strict";
 import {
-  brookSpot, trailTraits, DROP_REACH, MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, dropSpots, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
+  groveSpot, brookSpot, trailTraits, DROP_REACH, MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, dropSpots, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
   planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailFarewell, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise, worldCore
 } from "../lib/trailScene.ts";
 import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor, trailSceneKey } from "../lib/trailLadder.ts";
@@ -554,6 +554,11 @@ for (let count = 1; count <= MAX_LEVEL; count++) {
   for (let i = 0; i < count; i++) {
     const row = mountain.tiers[i];
     if (i) assert.ok(row.tier.a > mountain.tiers[i - 1].tier.a);
+    const grove = groveSpot(row.tier);
+    for (const point of [...row.stones, row.landUp, row.chest, row.padUp]) {
+      assert.ok(dist(grove, point) > 2, "grove does not cover tasks");
+    }
+    assert.ok(dist(grove, clampWalk(mountain, i, grove.x, grove.z)) < 0.01);
     const spot = brookSpot(row.tier);
     for (const point of [...row.stones, row.landUp, row.chest, row.padUp]) {
       assert.ok(dist(spot, point) > 2.6, "the brook leaves the trail clear");
@@ -611,3 +616,20 @@ console.log("Brook encounters and expanded terraces ok");
   assert.notEqual(key(live), key(live, quests.map(q => ({...q, reward: 9}))));
 }
 console.log("Live Core, signs and crowded quest terraces OK");
+
+{
+  const quest = { id:"a", title:{ru:"Шаг"}, quest_placement:"available" };
+  const active = {...quest,id:"b",quest_placement:"active"};
+  const build = (rows, groveId) => buildLadder({quests:questRowsFromApi(rows,"ru"),level:3,balance:15,groveId});
+  assert.equal(build([]).grove,null);
+  assert.equal(build([{...quest,verification_logic:"has_wish"}]).grove,null);
+  assert.equal(build([quest,active]).grove.id,"b");
+  assert.equal(build([quest,active],"a").grove.id,"a");
+  assert.equal(build([{...quest,can_accept:false}],"a").grove,null);
+  const old = {...quest,user_challenge_status:"completed",user_challenge_updated_at:"2020-01-01"};
+  assert.equal(build([old],"a").grove.state,"done");
+  assert.equal(build([old]).grove,null);
+  assert.notEqual(ladderSignature(build([old],"a"),false),ladderSignature(build([old]),false));
+  assert.equal(build([{...quest,user_challenge_status:"accepted"}],"a").grove.state,"open");
+  console.log("Grove selection, pinning and confirmed rescue OK");
+}

@@ -10,6 +10,7 @@ import {
 } from "@/lib/trailScene";
 import { lootRng, trailItem, type TrailFind, type TrailLoadout } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
+import { buildTravelerHero, loadTraveler } from "./trailTraveler";
 import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type HeroLoadout, type Look } from "./trailActors";
 import { buildDisplay, buildHat, buildHeld, buildTop, rarityColor } from "./trailItems";
 import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, hitArea, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
@@ -86,6 +87,17 @@ export type TrailEngine = {
 };
 
 const SPEED = 3.4;
+
+/** ?hero=traveler turns the skinned look on and remembers it on this device (oa.trail.hero); ?hero=off turns it off again. */
+function wantsTraveler(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const asked = new URLSearchParams(window.location.search).get("hero");
+    if (asked === "traveler") window.localStorage.setItem("oa.trail.hero", "traveler");
+    else if (asked === "off") window.localStorage.removeItem("oa.trail.hero");
+    return window.localStorage.getItem("oa.trail.hero") === "traveler";
+  } catch { return false; }
+}
 /** How far the camera may go from the hero (the default view is already far: a tall phone screen shows little around the hero). */
 const MAX_DISTANCE = 40;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -190,9 +202,27 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   // The living things.
   const blob = quality.shadowMap === 0 ? textures.blobTexture() : null;
-  const hero = buildHero(look, blob);
+  let hero = buildHero(look, blob);
   scene.add(hero.group);
   pickables.push(hero.hit);
+  let lastLoadout: HeroLoadout | null = null;
+  let gone = false;
+  // Optional skinned look («Путешественник», ?hero=traveler): swapped in once the model has loaded.
+  if (wantsTraveler()) {
+    void loadTraveler().then((source) => {
+      if (gone) return;
+      const next = buildTravelerHero(source, blob);
+      next.group.position.copy(hero.group.position);
+      next.group.rotation.copy(hero.group.rotation);
+      scene.remove(hero.group);
+      const at = pickables.indexOf(hero.hit);
+      if (at >= 0) pickables[at] = next.hit;
+      disposeScene(hero.group);
+      hero = next;
+      scene.add(hero.group);
+      if (lastLoadout) hero.equip(lastLoadout);
+    }).catch(() => { /* the primitive hero stays */ });
+  }
   const toLoadout = (next: TrailLoadout): HeroLoadout => {
     const hat = next.hat ? buildHat(next.hat) : null;
     return {
@@ -201,7 +231,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       top: next.top ? buildTop(next.top) : null
     };
   };
-  hero.equip(toLoadout(options.loadout));
+  lastLoadout = toLoadout(options.loadout);
+  hero.equip(lastLoadout);
   buildNova(kit, pickables, "/nova-fox-robot.webp");
   const slimes = buildSlimes(kit, pickables, bursts, blob, userId ?? "");
   buildBirds(kit);
@@ -464,7 +495,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   /** The backpack changed what the hero holds and wears. */
   const equip = (next: TrailLoadout) => {
-    hero.equip(toLoadout(next));
+    lastLoadout = toLoadout(next);
+    hero.equip(lastLoadout);
     bursts.emit(spark.set(x, y + 1.0, z), "#ffffff", 16, 0.7);
   };
 
@@ -1078,6 +1110,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     equip,
     setDressing,
     dispose() {
+      gone = true;
       // Something on its way to the backpack when the scene closes is still found.
       for (const pickup of pickups) {
         if (pickup.state === "rise" || pickup.state === "fly") {

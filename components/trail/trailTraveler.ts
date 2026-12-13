@@ -65,6 +65,8 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
 
   const restCarry = carryArm.quaternion.clone();
   const restWave = waveArm.quaternion.clone();
+  // The Idle loop keeps the arms trembling; standing still they stay at rest and only the walk moves them.
+  const calmBones = ["ArmL", "ArmR", "SleeveL", "SleeveR"].map((name) => ({ bone: bone(name), rest: bone(name).quaternion.clone() }));
   const spin = new THREE.Quaternion();
   const AXIS_X = new THREE.Vector3(1, 0, 0);
   const AXIS_Z = new THREE.Vector3(0, 0, 1);
@@ -107,6 +109,7 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
       carryArm.quaternion.copy(restCarry);
       waveArm.quaternion.copy(restWave);
       mixer.update(dt);
+      for (const { bone: arm, rest } of calmBones) arm.quaternion.slerp(rest, 1 - w);
       carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 8);
       // What the two loops do not have: a raised arm with something in it, a jump, a crouch and a wave.
       // Something in the hand: the arm holds one raised pose and does not swing with the walk.

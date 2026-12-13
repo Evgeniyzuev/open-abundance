@@ -10,8 +10,9 @@ import {
 } from "@/lib/trailScene";
 import { lootRng, trailItem, type TrailFind, type TrailLoadout } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
+import { daylightFor, trailHour } from "@/lib/trailDaylight";
 import { buildTravelerHero, loadTraveler } from "./trailTraveler";
-import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type HeroLoadout, type Look } from "./trailActors";
+import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type HeroLoadout, type HeroRig, type Look } from "./trailActors";
 import { buildDisplay, buildHat, buildHeld, buildTop, rarityColor } from "./trailItems";
 import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, hitArea, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
 import * as textures from "./trailTextures";
@@ -84,6 +85,8 @@ export type TrailEngine = {
   equip: (loadout: TrailLoadout) => void;
   /** The backpack is open: the camera comes close and the hero shows what he wears. */
   setDressing: (on: boolean) => void;
+  /** The skinned «Путешественник» instead of the primitive hero. */
+  setTraveler: (on: boolean) => void;
 };
 
 const SPEED = 3.4;
@@ -155,9 +158,15 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   buildCamp(kit);
   buildPond(kit);
   buildBanners(kit);
-  buildSky(kit);
-  buildLights(kit);
-
+  const day = daylightFor(trailHour(new Date(), (() => { try { return new URLSearchParams(window.location.search).get("time") ?? window.localStorage.getItem("oa.trail.time"); } catch { return null; } })()));
+  buildSky(kit, day);
+  buildLights(kit, day);
+  // Clouds and the sea of clouds take the colour of the hour.
+  const cloudTint = new THREE.Color(day.cloud);
+  scene.traverse((child) => {
+    const material = (child as THREE.Mesh).material as THREE.Material | undefined;
+    if (material && (material instanceof THREE.SpriteMaterial || material instanceof THREE.MeshBasicMaterial) && material.transparent && material.fog) material.color.multiply(cloudTint);
+  });
   // The stage: stones, platforms, gate, chests.
   const summitTier = layout.tiers.length - 1;
   const doneCount = steps.filter((step) => step.state === "done").length;
@@ -207,22 +216,29 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   pickables.push(hero.hit);
   let lastLoadout: HeroLoadout | null = null;
   let gone = false;
-  // Optional skinned look («Путешественник», ?hero=traveler): swapped in once the model has loaded.
-  if (wantsTraveler()) {
+  // Optional skinned look («Путешественник»): chosen in the backpack (or by ?hero=traveler), swapped in once the model has loaded.
+  const swapHero = (next: HeroRig) => {
+    next.group.position.copy(hero.group.position);
+    next.group.rotation.copy(hero.group.rotation);
+    scene.remove(hero.group);
+    const at = pickables.indexOf(hero.hit);
+    if (at >= 0) pickables[at] = next.hit;
+    disposeScene(hero.group);
+    hero = next;
+    scene.add(hero.group);
+    if (lastLoadout) hero.equip(lastLoadout);
+  };
+  let travelerOn = false;
+  const setTraveler = (on: boolean) => {
+    if (on === travelerOn) return;
+    travelerOn = on;
+    if (!on) { swapHero(buildHero(look, blob)); return; }
     void loadTraveler().then((source) => {
-      if (gone) return;
-      const next = buildTravelerHero(source, blob);
-      next.group.position.copy(hero.group.position);
-      next.group.rotation.copy(hero.group.rotation);
-      scene.remove(hero.group);
-      const at = pickables.indexOf(hero.hit);
-      if (at >= 0) pickables[at] = next.hit;
-      disposeScene(hero.group);
-      hero = next;
-      scene.add(hero.group);
-      if (lastLoadout) hero.equip(lastLoadout);
-    }).catch(() => { /* the primitive hero stays */ });
-  }
+      if (gone || !travelerOn) return;
+      swapHero(buildTravelerHero(source, blob));
+    }).catch(() => { travelerOn = false; /* the primitive hero stays */ });
+  };
+  if (wantsTraveler()) setTraveler(true);
   const toLoadout = (next: TrailLoadout): HeroLoadout => {
     const hat = next.hat ? buildHat(next.hat) : null;
     return {
@@ -1109,6 +1125,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     markTaken: (index) => stones.markTaken(index),
     equip,
     setDressing,
+    setTraveler,
     dispose() {
       gone = true;
       // Something on its way to the backpack when the scene closes is still found.

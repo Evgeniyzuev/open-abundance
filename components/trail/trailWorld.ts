@@ -1,4 +1,5 @@
 import { springWater } from "@/lib/world/water";
+import { daylightFor, type Daylight } from "@/lib/trailDaylight";
 import { skyLight } from "@/lib/world/skyLight";
 import { grassField, pineGeometry } from "@/lib/world/vegetation";
 import * as THREE from "three";
@@ -776,14 +777,14 @@ export function buildBanners(kit: Kit) {
 
 export type Sky = { dome: THREE.Mesh; sunDirection: THREE.Vector3 };
 
-export function buildSky(kit: Kit): Sky {
+export function buildSky(kit: Kit, day: Daylight = daylightFor(12)): Sky {
   const { scene, quality, layout } = kit;
   // The mountain of a high level is taller and deeper: the clouds, islands and haze mountains stand around its middle and
   // spread out with it. For the first four steps nothing moves.
   const grow = Math.max(1, layout.count / 4);
   const midZ = (layout.tiers[0].tier.cz + layout.tiers[layout.count].tier.cz) / 2 + 13.2;
   const lift = Math.max(0, layout.tiers[layout.count].tier.y - 11.6);
-  const sunDirection = new THREE.Vector3(-0.2, 0.46, -0.86).normalize();
+  const sunDirection = new THREE.Vector3(-0.2, day.sunHeight, -0.86).normalize();
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(260, 32, 20),
     new THREE.ShaderMaterial({
@@ -791,16 +792,17 @@ export function buildSky(kit: Kit): Sky {
       depthWrite: false,
       fog: false,
       uniforms: {
-        uTop: { value: new THREE.Color("#2a62e0") },
-        uMid: { value: new THREE.Color("#69a6ff") },
-        uHorizon: { value: new THREE.Color("#d3e4ff") },
-        uBelow: { value: new THREE.Color("#dbe6fb") },
+        uTop: { value: new THREE.Color(day.top) },
+        uMid: { value: new THREE.Color(day.mid) },
+        uHorizon: { value: new THREE.Color(day.horizon) },
+        uBelow: { value: new THREE.Color(day.below) },
         uSunDir: { value: sunDirection },
-        uSunColor: { value: new THREE.Color("#fff0c4") }
+        uSunColor: { value: new THREE.Color(day.sunColor) },
+        uNight: { value: day.night }
       },
       vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: `
-        uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHorizon; uniform vec3 uBelow; uniform vec3 uSunDir; uniform vec3 uSunColor;
+        uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHorizon; uniform vec3 uBelow; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uNight;
         varying vec3 vDir;
         void main(){
           vec3 d = normalize(vDir);
@@ -811,6 +813,12 @@ export function buildSky(kit: Kit): Sky {
           vec3 col = h >= 0.0 ? up : down;
           float sd = max(dot(d, uSunDir), 0.0);
           col += uSunColor * (pow(sd, 900.0) * 2.4 + pow(sd, 40.0) * 0.3 + pow(sd, 9.0) * 0.08);
+          if (uNight > 0.02 && h > 0.05) {
+            vec3 cell = floor(d * 120.0);
+            float r = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            vec3 f = fract(d * 120.0) - 0.5;
+            col += vec3(1.0, 0.95, 0.85) * step(0.9965, r) * smoothstep(0.35, 0.0, length(f)) * uNight * smoothstep(0.05, 0.4, h);
+          }
           gl_FragColor = vec4(col, 1.0);
         }`
     })
@@ -820,7 +828,7 @@ export function buildSky(kit: Kit): Sky {
   scene.add(dome);
 
   const glow = textures.glowTexture();
-  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: "#fff2c8", transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: day.sunColor, transparent: true, opacity: 0.55 - day.night * 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   sunGlow.scale.setScalar(56);
   sunGlow.position.copy(sunDirection).multiplyScalar(220);
   scene.add(sunGlow);
@@ -927,13 +935,15 @@ export function buildSky(kit: Kit): Sky {
 
 export type Lights = { sun: THREE.DirectionalLight };
 
-export function buildLights(kit: Kit): Lights {
+export function buildLights(kit: Kit, day: Daylight = daylightFor(12)): Lights {
   const { scene, quality } = kit;
   const { sun, ambient } = skyLight(scene, "valley");
-  ambient.color.set("#c2e6ff");
-  ambient.groundColor.set("#9785ac");
-  sun.color.set("#ffe5b1");
-  const offset = new THREE.Vector3(-18, 19, 9);
+  ambient.color.set(day.ambient);
+  ambient.groundColor.set(day.ground);
+  ambient.intensity = day.ambientIntensity;
+  sun.color.set(day.sunLight);
+  sun.intensity = day.sunIntensity;
+  const offset = new THREE.Vector3(-18, 8 + day.sunHeight * 24, 9);
   if (quality.shadowMap) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
@@ -955,6 +965,6 @@ export function buildLights(kit: Kit): Lights {
     sun.target.position.copy(frame.hero);
     sun.position.copy(frame.hero).add(offset);
   });
-  scene.fog = new THREE.Fog("#d4e5ff", 28, 150);
+  scene.fog = new THREE.Fog(day.fog, day.fogNear, day.fogFar);
   return { sun };
 }

@@ -13,7 +13,7 @@ type Tab = "hand" | "wear";
  * once by components/trail/trailItems.ts, a plain emoji where the device cannot) and can be put on or taken in the hand;
  * a thing not found yet is a «?». Nothing here is worth money: it is only how the hero looks.
  */
-export default function TrailPack({ locale, pack, level, fresh, icons, onToggle, onTakeOff, onClose }: {
+export default function TrailPack({ locale, pack, level, fresh, icons, traveler, onTraveler, onToggle, onTakeOff, onClose }: {
   locale: string;
   pack: PackState;
   /** The Core level of the mountain: what its chests and steps can still give. */
@@ -22,6 +22,9 @@ export default function TrailPack({ locale, pack, level, fresh, icons, onToggle,
   fresh: ReadonlySet<string>;
   /** Pictures of the found things by key (data URLs). */
   icons: Readonly<Record<string, string>>;
+  /** The hero is the skinned «Путешественник». */
+  traveler: boolean;
+  onTraveler: () => void;
   onToggle: (key: string) => void;
   onTakeOff: () => void;
   onClose: () => void;
@@ -74,6 +77,7 @@ export default function TrailPack({ locale, pack, level, fresh, icons, onToggle,
       </div>
       <footer className="trail-pack-foot">
         <p>{pack.found.length === 0 ? ui("packEmpty") : pack.found.length >= TRAIL_ITEMS.length - locked && locked > 0 ? ui("packMore") : ""}</p>
+        <button type="button" className={traveler ? "is-on" : undefined} aria-pressed={traveler} onClick={onTraveler}>{ui("heroTraveler")}</button>
         <button type="button" disabled={!wearing} onClick={onTakeOff}>{ui("packOff")}</button>
       </footer>
     </section>

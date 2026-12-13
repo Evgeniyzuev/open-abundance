@@ -258,6 +258,14 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
     engine.current?.setDressing(true);
     trackProductEvent("trail_pack_open", { found: pack.found.length });
   };
+  const [traveler, setTraveler] = useState(() => { try { return window.localStorage.getItem("oa.trail.hero") === "traveler"; } catch { return false; } });
+  const toggleTraveler = () => {
+    const next = !traveler;
+    setTraveler(next);
+    try { if (next) window.localStorage.setItem("oa.trail.hero", "traveler"); else window.localStorage.removeItem("oa.trail.hero"); } catch { /* storage off */ }
+    engine.current?.setTraveler(next);
+    trackProductEvent("trail_hero_look", { traveler: next });
+  };
   const closePack = () => {
     if (!packOpenRef.current) return;
     setPackOpen(false);
@@ -436,7 +444,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
       ) : null}
       {toast && !farewelling ? <p className="trail-scene-toast" role="status">{toast}</p> : null}
       {packOpen && !farewelling ? (
-        <TrailPack locale={locale} pack={pack} level={main.level} fresh={fresh} icons={icons} onToggle={toggleItem} onTakeOff={() => commitPack(takeOffAll(packRef.current))} onClose={closePack} />
+        <TrailPack locale={locale} pack={pack} level={main.level} fresh={fresh} icons={icons} traveler={traveler} onTraveler={toggleTraveler} onToggle={toggleItem} onTakeOff={() => commitPack(takeOffAll(packRef.current))} onClose={closePack} />
       ) : null}
       <div className="trail-scene-bottom" hidden={packOpen}>
         {farewelling ? (

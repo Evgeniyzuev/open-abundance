@@ -822,6 +822,7 @@ const TEXT = {
     packEmpty: "Пока пусто. Загляни на ступеньки и в сундучки: там лежат вещи.",
     packMore: "Новые находки откроются на следующих уровнях.",
     packOff: "Снять всё",
+    heroTraveler: "Герой: путешественник",
     packFound: "Найдено: {name}",
     packUnknown: "Ещё не найдено"
   },
@@ -927,6 +928,7 @@ const TEXT = {
     packEmpty: "Nothing yet. Look around the steps and in the little chests: things lie there.",
     packMore: "New finds open on the next levels.",
     packOff: "Take everything off",
+    heroTraveler: "Hero: traveler",
     packFound: "Found: {name}",
     packUnknown: "Not found yet"
   }

@@ -654,3 +654,23 @@ console.log("Live Core, signs and crowded quest terraces OK");
   assert.equal(challenge("unknown","accepted").steps[0].friend,undefined);
   console.log("Task-specific friends and confirmed trophies OK");
 }
+{
+  const { daylightFor, trailHour } = await import("../lib/trailDaylight.ts");
+  const noon = daylightFor(12);
+  assert.equal(noon.night, 0);
+  assert.equal(daylightFor(13).sky, undefined);
+  assert.ok(daylightFor(23).night === 1 && daylightFor(2).night === 1, "night is night");
+  assert.ok(daylightFor(18.5).sunHeight < noon.sunHeight, "the sun is low at sunset");
+  assert.ok(daylightFor(23).sunIntensity < noon.sunIntensity);
+  for (let h = 0; h <= 24; h += 0.25) {
+    const look = daylightFor(h);
+    for (const value of [look.top, look.mid, look.horizon, look.below, look.fog, look.cloud, look.sunLight]) assert.match(value, /^#[0-9a-f]{6}$/, `hour ${h}`);
+    assert.ok(look.fogNear < look.fogFar && look.night >= 0 && look.night <= 1);
+  }
+  assert.deepEqual(daylightFor(0), daylightFor(24));
+  assert.deepEqual(daylightFor(Number.NaN), daylightFor(12), "a broken clock gives the day");
+  assert.equal(trailHour(new Date(2026, 11, 13, 21, 30)), 21.5);
+  assert.equal(trailHour(new Date(2026, 11, 13, 21, 30), "7"), 7);
+  assert.equal(trailHour(new Date(2026, 11, 13, 21, 30), "nope"), 21.5);
+  console.log("Daylight OK");
+}

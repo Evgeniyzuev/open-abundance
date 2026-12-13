@@ -1113,7 +1113,30 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     if (leg?.kind === "walk" && leg.step !== undefined) touchStone(leg.step);
     startNext();
   }
-  const sample = resolutionGovernor(renderer.getPixelRatio(), (ratio) => renderer.setPixelRatio(ratio));
+  // Too slow even at the lowest resolution: the real shadows go (the blob under the hero stays), once per opening.
+  let slowAtFloor = 0;
+  let shadowsOff = !quality.shadowMap;
+  const governor = resolutionGovernor(renderer.getPixelRatio(), (ratio) => renderer.setPixelRatio(ratio));
+  let frames = 0;
+  let spent = 0;
+  const sample = (interval: number) => {
+    governor(interval);
+    if (shadowsOff || interval <= 0 || interval > 250) { frames = 0; spent = 0; return; }
+    frames += 1;
+    spent += interval;
+    if (spent < 2000) return;
+    const mean = spent / frames;
+    frames = 0;
+    spent = 0;
+    slowAtFloor = mean > 45 && renderer.getPixelRatio() <= 1 ? slowAtFloor + 1 : 0;
+    if (slowAtFloor >= 2) {
+      shadowsOff = true;
+      renderer.shadowMap.enabled = false;
+      scene.traverse((child) => { const light = child as THREE.DirectionalLight; if (light.isDirectionalLight) light.castShadow = false; });
+      scene.traverse((child) => { const mesh = child as THREE.Mesh; if (mesh.isMesh) { const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]; materials.forEach((material) => { material.needsUpdate = true; }); } });
+      trackProductEvent("trail_shadows_off", { tier: quality.tier });
+    }
+  };
   const loop = startWorldLoop(host, tick, { sample });
 
   return {

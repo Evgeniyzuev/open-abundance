@@ -44,8 +44,16 @@ export function springWater(radius: number, depth: number, impact: number) {
         float wave = sin(27.*d - time*3.6);
         float foam = smoothstep(.78, 1., wave) * (1.-smoothstep(.05, .96, d));
         float shore = smoothstep(.45, 1., r + .02*wave);
-        vec3 pool = mix(vec3(.016,.32,.61), vec3(.19,.89,.76), shore);
-        pool += waterLight(coord*9., time, 0.) + .25*foam + .025*wave;
+        // Warped light bands on the bed and a broken white rim, in one pass.
+        vec2 bed = coord * 12. + .8 * sin(coord.yx * 8. + time * .65);
+        float lattice = sin(bed.x + time*.34) + cos(bed.y - time*.45) + .43*sin(bed.x + bed.y);
+        float detail = 1. - smoothstep(.08, .55, length(fwidth(bed)));
+        float glimmer = (1. - smoothstep(.01,.21,abs(lattice))) * detail;
+        float edge = smoothstep(.90,.99,r + .025*sin(coord.x*24.+time) + .012*wave);
+        vec3 pool = mix(vec3(.007,.16,.31), vec3(.09,.74,.66), shore);
+        pool += waterLight(coord*9., time, 0.) + .22*foam + .017*wave;
+        pool += vec3(.48,.97,.94) * (glimmer*(.06+.16*shore) + .42*edge);
+        pool = mix(pool,vec3(.83,.99,1.),.78*(1.-smoothstep(.02,.24,d+.022*wave)));
         gl_FragColor = vec4(pool, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

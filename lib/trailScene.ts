@@ -15,6 +15,7 @@ export type TrailStepState = "done" | "current" | "open" | "ahead";
 /** path: a numbered step of the guided path; side: any other task. */
 export type TrailStepKind = "path" | "side";
 export type TrailStep = {
+  friend?: "bee" | "owl" | "teamOwl";
   id: string;
   title: string;
   reward: number | null;
@@ -720,6 +721,11 @@ export const TRAIL_HINT_KEY = "oa.trail.hint";
 
 const TEXT = {
   ru: {
+    beeAsk: "Жужа ищет нектар. Выполняй задания в три разных дня, можно с перерывами.",
+    beeWon: "У Жужи расцвёл цветок!",
+    owlAsk: "Совёнок ждёт, когда ты поможешь новичку. После принятия задания новичку нужно завершить свою задачу.",
+    owlTeam: "Помоги совёнку поднять флаг. Заверши первое командное задание.",
+    owlWon: "Совёнок поднял флаг команды!",
     grove: "Роща",
     groveAsk: "Корни закрыли мой дом. Выполни задание, и тропинка откроется!",
     groveWait: "Я подожду здесь. Возвращайся, когда завершишь задание.",
@@ -820,6 +826,11 @@ const TEXT = {
     packUnknown: "Ещё не найдено"
   },
   en: {
+    beeAsk: "Buzz needs nectar. Complete tasks on three different days. Gaps are fine.",
+    beeWon: "Buzz has a new flower!",
+    owlAsk: "Help the owlet guide a newcomer. The newcomer needs to finish a task after you accept this quest.",
+    owlTeam: "Help the owlet raise the flag. Complete your first team task.",
+    owlWon: "The owlet raised the team flag!",
     grove: "Grove",
     groveAsk: "Roots are blocking my home. Finish this quest to clear the path!",
     groveWait: "I’ll wait here. Come back when you finish the quest.",

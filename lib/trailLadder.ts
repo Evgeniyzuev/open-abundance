@@ -15,6 +15,7 @@
  */
 
 import { MAX_LEVEL, gateAt, levelPlan, padNeed, stepFor, trailCapacity, trailLevel, trailMoney, trailUi, type GateState, type StepSlot, type TrailStep, type TrailStepState } from "./trailScene.ts";
+import { FOCUS_DAYS_LOGIC, HELP_NEWCOMER_LOGIC } from "./simpleQuests.ts";
 import { coreForLevel } from "./wishPrice.ts";
 
 export const groveKey = (owner: string) => "oa.trail.grove:" + owner;
@@ -174,6 +175,8 @@ export function buildLadder(input: { groveId?: string | null; quests: TrailQuest
     reward: row.reward,
     wallet: row.wallet,
     state,
+    friend: row.logic === FOCUS_DAYS_LOGIC ? "bee" : row.logic === HELP_NEWCOMER_LOGIC ? "owl"
+      : row.logic === "first_team_task_done" ? "teamOwl" : undefined,
     kind,
     tier: homeTier,
     pathNo,

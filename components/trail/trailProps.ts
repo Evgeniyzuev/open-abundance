@@ -1,3 +1,4 @@
+import { questFriend } from "./trailFriends";
 import * as THREE from "three";
 import { fbm, trailColor, type Spot, type TrailStep } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
@@ -292,6 +293,12 @@ export function buildStones(kit: Kit, steps: TrailStep[], litAtStart: boolean[],
         group.add(padlock);
       }
 
+      if (info.friend && !ahead) {
+        const friend = questFriend(kit, info.friend, info.state === "done", spot, y);
+        const target = hitArea(new THREE.SphereGeometry(0.55, 8, 6), { kind: "stone", step });
+        friend.add(target);
+        pickables.push(target);
+      }
       const hit = hitArea(hitGeometry, { kind: "stone", step });
       hit.position.y = 0.2;
       group.add(hit);

@@ -365,6 +365,8 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
     <button type="button" className="trail-scene-card-x" aria-label={ui("close")} onClick={() => setSelection(null)}><X size={16} /></button>
   );
   const step: TrailStep | null = selection?.kind === "stone" ? steps[selection.index] ?? null : null;
+  const friendText = step?.friend === "bee" ? ui(step.state === "done" ? "beeWon" : "beeAsk")
+    : step?.friend ? ui(step.state === "done" ? "owlWon" : step.friend === "teamOwl" ? "owlTeam" : "owlAsk") : null;
   const stoneTaken = (item: TrailStep) => item.taken || takenIds.has(item.id);
   const stoneLabel = (item: TrailStep) => {
     const part = item.state === "done" ? "Done" : item.state === "current" ? "Current" : stoneTaken(item) ? "Taken" : "Open";
@@ -510,6 +512,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
             {dismiss}
             <small>{stoneLabel(step)}</small>
             <strong>{step.title}</strong>
+            {friendText ? <span>{friendText}</span> : null}
             {takenIds.has(step.id) ? <span>{ui("taken")}</span> : null}
             {failedId === step.id ? <span>{ui("takeFailed")}</span> : null}
             <div className="trail-scene-chips">

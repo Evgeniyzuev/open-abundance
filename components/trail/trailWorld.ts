@@ -193,7 +193,9 @@ export function buildTierGeometry(tier: Tier, biome: Biome, quality: TrailQualit
         const edge = clamp01((ring.f - 0.78) / 0.22);
         const n = fbm(x * 0.2, 3.1, z * 0.2, 3);
         tmp.copy(grass).lerp(dry, clamp01(edge * 0.7 + (n - 0.42) * 0.9));
-        tmp.multiplyScalar(0.9 + 0.2 * vnoise(x * 0.55, 1.7, z * 0.55));
+        // Cool shade along the base of the next cliff, sunny on the outer edge.
+        const shade = clamp01((tier.front - z - 3.9) / 2.5);
+        tmp.multiplyScalar((0.89 + 0.29 * vnoise(x * 0.55, 1.7, z * 0.55)) * (1 - (tier.summit ? 0 : shade * 0.42)));
         uv.push(x * 0.1, z * 0.1);
       } else {
         const n = fbm(x * 0.5, y * 0.6, z * 0.5, 3);
@@ -233,7 +235,7 @@ export function buildTerrain(kit: Kit, anisotropy: number): THREE.Mesh[] {
   const grass = textures.grassTexture();
   grass.anisotropy = anisotropy;
   const top = new THREE.MeshLambertMaterial({ vertexColors: true, map: grass });
-  const wall = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const wall = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   return kit.layout.tiers.map((l, index) => {
     const mesh = new THREE.Mesh(buildTierGeometry(l.tier, biomeFor(index, l.tier.summit), kit.quality), [top, wall]);
     mesh.castShadow = true;
@@ -313,21 +315,39 @@ const CROWN_TINT: Record<Biome["key"], string[]> = {
   summit: ["#f7ffe8", "#ffffff", "#fff4d6"]
 };
 
-function treeGeometry(): THREE.BufferGeometry {
-  return merge([
-    part(new THREE.CylinderGeometry(0.1, 0.17, 1.1, 6), "#6b4a2e", matrixAt(0, 0.55, 0), 0.25, 2),
-    part(new THREE.IcosahedronGeometry(0.78, 1), "#58b04a", matrixAt(0, 1.55, 0, 1, 0.92, 1), 0.3, 3),
-    part(new THREE.IcosahedronGeometry(0.55, 1), "#6cc255", matrixAt(0.42, 2.0, 0.12), 0.3, 4),
-    part(new THREE.IcosahedronGeometry(0.5, 1), "#4fa443", matrixAt(-0.38, 1.9, -0.18), 0.3, 5)
-  ]);
+// A flared trunk, three forks and a stepped canopy. One shared mesh per species.
+function treeGeometry(low: boolean): THREE.BufferGeometry {
+  const branch = new THREE.CylinderGeometry(0.65, 1, 1, 7);
+  const crown = new THREE.IcosahedronGeometry(1, low ? 0 : 1);
+  const parts = [part(branch, "#75402e", matrixAt(0, 0.79, 0, 0.24, 1.65, 0.24, 0, 0, -0.07))];
+  for (let i = 0; i < 3; i++) {
+    const a = i * TAU / 3;
+    parts.push(part(branch, "#905238", matrixAt(Math.cos(a) * 0.28, 1.2, -Math.sin(a) * 0.28, 0.115, 1, 0.115, a, 0, -0.73)));
+    parts.push(part(branch, "#683c2d", matrixAt(Math.cos(a) * 0.24, 0.13, -Math.sin(a) * 0.24, 0.12, 0.69, 0.16, a, 0, 1)));
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.4, r = (12 - i) * 0.063;
+    const shade = ["#206651", "#368547", "#72b73d", "#add644"][Math.floor(i / 3)];
+    parts.push(part(crown, shade, matrixAt(r * Math.cos(a), 1.57 + i * 0.106, r * Math.sin(a), 0.69, 0.45 + i * 0.016, 0.61, a, 0.16, 0.21), 0.23, i));
+  }
+  return merge(parts);
 }
 
 function bushGeometry(): THREE.BufferGeometry {
-  return merge([
-    part(new THREE.IcosahedronGeometry(0.34, 1), "#4c9e46", matrixAt(0, 0.28, 0, 1, 0.8, 1), 0.3, 10),
-    part(new THREE.IcosahedronGeometry(0.26, 1), "#5db04f", matrixAt(0.3, 0.22, 0.1), 0.3, 11),
-    part(new THREE.IcosahedronGeometry(0.24, 1), "#55a84a", matrixAt(-0.28, 0.2, -0.1), 0.3, 12)
-  ]);
+  const leaf = new THREE.IcosahedronGeometry(1, 0);
+  return merge(Array.from({ length: 10 }, (_, i) => {
+    const a = 2.4 * i, r = i < 6 ? 0.27 : 0.12;
+    return part(leaf, i < 6 ? "#287959" : "#87c73e", matrixAt(Math.cos(a) * r, i < 6 ? 0.16 : 0.27, -Math.sin(a) * r, 0.15, 0.32, 0.14, a, 0, i < 6 ? -1.02 : -0.42), 0.2, i);
+  }));
+}
+
+function bloomGeometry() {
+  const petal = new THREE.OctahedronGeometry(1);
+  const petals = Array.from({ length: 5 }, (_, i) => {
+    const a = TAU * i / 5;
+    return part(petal, "#ffffff", matrixAt(0.061 * Math.cos(a), 0, -0.061 * Math.sin(a), 0.074, 0.042, 0.058, a, 0, 0.32));
+  });
+  return merge([...petals, part(petal, "#ffe078", matrixAt(0, 0.039, 0, 0.06, 0.05, 0.06))]);
 }
 
 function rockGeometry(): THREE.BufferGeometry {
@@ -396,6 +416,8 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
     round: [] as Item[], pine: [] as Item[], bush: [] as Item[], rock: [] as Item[], tuft: [] as Item[], stem: [] as Item[],
     head: [] as Item[], mushroom: [] as Item[], crystal: [] as Item[], pole: [] as Item[], lamp: [] as Item[], pillar: [] as Item[]
   };
+  const cliff: Item[] = [];
+  const moss: Item[] = [];
   const glowSprites: THREE.Sprite[] = [];
   const crystalGlow: Array<{ x: number; y: number; z: number }> = [];
 
@@ -404,10 +426,21 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
     const biome = biomeFor(index, t.summit);
     const recipe = RECIPES[biome.key];
     const rng = kit.rngs[index];
-    const n = (count: number) => Math.round(count * quality.density * kit.thin);
+    const close = Math.abs(index - kit.focus) <= 2;
+    const density = close ? Math.max(0.65, kit.thin) : kit.thin;
+    const n = (count: number) => Math.round(count * quality.density * density);
     const y = t.y;
     const tints = CROWN_TINT[biome.key];
 
+    // A pair of trees frames the gate, behind the walkable approach.
+    if (t.summit) {
+      for (const sign of [-1, 1]) {
+        const x = sign * 3.78, z = layout.gate.z + 0.72;
+        bag.round.push({ x, y, z, s: sign < 0 ? 1.47 : 1.21, ry: sign, color: "#fff2bc" });
+        kit.blockers[index].push({ x, z, r: 0.32 });
+        kit.avoid[index].push({ x, z, r: 0.78 });
+      }
+    }
     for (let i = 0; i < n(recipe.round); i += 1) {
       const spot = place(kit, index, 0.55, { zone: "sides", block: true, edge: 1.1 });
       if (spot) bag.round.push({ x: spot.x, y, z: spot.z, s: 0.8 + rng() * 0.7, ry: rng() * TAU, color: tints[Math.floor(rng() * tints.length)] });
@@ -479,7 +512,24 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
       bag.tuft.push({ x, y, z, s: 0.7 + rng() * 0.9, sy: 0.7 + rng() * 0.8, ry: rng() * TAU, color: new THREE.Color(grassTint).multiplyScalar(shade) });
     }
 
-    // Low hedges and rocks along the front lip, so the edge of the terrace reads at a glance.
+    // Independent seed keeps the route, collectibles and slimes stable when detail changes.
+    const edgeRand = mulberry32(3187 + index);
+    // Uniform x spacing keeps the centre of a superellipse from opening gaps.
+    // Far terraces keep their faceted base wall, no extra instances on the hidden floors.
+    const columns = close || t.summit || index === 0 ? Math.ceil(2 * t.a / 1.18) : 0;
+    const pitch = 2 * t.a / Math.max(columns, 1);
+    for (let i = 0; i < columns; i++) {
+      const x = t.cx - t.a + pitch * (i + 0.5);
+      const z = tierEdgeZ(t, x)! + 0.13;
+      const width = pitch * (1.03 + edgeRand() * 0.32);
+      const drop = 0.13 + edgeRand() * 0.58;
+      const tilt = edgeRand() * 0.16 - 0.08;
+      const height = 1.49 + edgeRand() * 0.51;
+      const color = new THREE.Color(biome.rock).lerp(new THREE.Color(biome.rockDark), edgeRand() * 0.7);
+      cliff.push({ x, y: y - height - drop, z, s: width, sy: height, tilt, color });
+      if (edgeRand() < 0.74) moss.push({ x, y: y - 0.24, z, s: width * 0.86, sy: 0.29 + drop * 0.4, tilt, color: biome.grass });
+    }
+    // Low hedges and rocks along the front lip.
     const specials = [l.landUp];
     for (let i = 0; i < 44; i += 1) {
       if (kit.thin < 1 && i % Math.ceil(1 / kit.thin) !== 0) continue;
@@ -499,7 +549,19 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
   const foliage = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const soft = new THREE.MeshLambertMaterial({ vertexColors: true });
   const add = (mesh: THREE.InstancedMesh | null) => { if (mesh) scene.add(mesh); };
-  add(makeInstanced(treeGeometry(), foliage, bag.round, { cast: true }));
+  const ledge = new THREE.DodecahedronGeometry(1).scale(0.82, 1, 0.28);
+  add(makeInstanced(ledge, new THREE.MeshLambertMaterial({ flatShading: true }), cliff));
+  add(makeInstanced(new THREE.IcosahedronGeometry(1).scale(0.82, 1, 0.34), new THREE.MeshLambertMaterial({ flatShading: true }), moss));
+  // Soft contact shadows also work on devices without shadow maps.
+  const shade: Item[] = [];
+  for (const [items, radius] of [[bag.round, 2.65], [bag.pine, 2.1], [bag.bush, 1.34], [bag.rock, 1.25]] as const) {
+    for (const item of items) {
+      shade.push({ x: item.x, y: item.y + (items === bag.rock ? 0.064 : 0.014), z: item.z, s: radius * (item.s ?? 1) });
+    }
+  }
+  add(makeInstanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: tex.glow, color: "#143745", transparent: true, opacity: 0.55, depthWrite: false }), shade));
+  add(makeInstanced(treeGeometry(quality.tier === "low" || layout.count > 16), foliage, bag.round, { cast: true }));
   if (bag.pine.length) {
     const pine = pineGeometry(quality.tier === "low").scale(2.85, 2.85, 2.85);
     add(makeInstanced(pine, foliage, bag.pine, { cast: true }));
@@ -512,7 +574,7 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
     kit.updaters.push((_dt, time, frame) => grass.update(time, frame.hero));
   }
   add(makeInstanced(new THREE.CylinderGeometry(0.012, 0.014, 0.22, 4).translate(0, 0.11, 0), new THREE.MeshLambertMaterial({ color: "#4f9b45" }), bag.stem));
-  add(makeInstanced(new THREE.SphereGeometry(0.065, 6, 4), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: new THREE.Color("#ffffff"), emissiveIntensity: 0.12 }), bag.head));
+  add(makeInstanced(bloomGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xffffff, emissive: new THREE.Color("#ffffff"), emissiveIntensity: 0.12 }), bag.head));
   add(makeInstanced(mushroomGeometry(), soft, bag.mushroom, { cast: true }));
   const crystalMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#3f8fff"), emissiveIntensity: 0.55 });
   add(makeInstanced(crystalGeometry(), crystalMaterial, bag.crystal, { cast: true }));
@@ -867,8 +929,11 @@ export type Lights = { sun: THREE.DirectionalLight };
 
 export function buildLights(kit: Kit): Lights {
   const { scene, quality } = kit;
-  const { sun } = skyLight(scene, "valley");
-  const offset = new THREE.Vector3(-13, 22, 12);
+  const { sun, ambient } = skyLight(scene, "valley");
+  ambient.color.set("#c2e6ff");
+  ambient.groundColor.set("#9785ac");
+  sun.color.set("#ffe5b1");
+  const offset = new THREE.Vector3(-18, 19, 9);
   if (quality.shadowMap) {
     sun.castShadow = true;
     sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
@@ -890,6 +955,6 @@ export function buildLights(kit: Kit): Lights {
     sun.target.position.copy(frame.hero);
     sun.position.copy(frame.hero).add(offset);
   });
-  scene.fog = new THREE.Fog("#cfe0ff", 40, 190);
+  scene.fog = new THREE.Fog("#d4e5ff", 28, 150);
   return { sun };
 }

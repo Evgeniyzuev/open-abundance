@@ -633,3 +633,24 @@ console.log("Live Core, signs and crowded quest terraces OK");
   assert.equal(build([{...quest,user_challenge_status:"accepted"}],"a").grove.state,"open");
   console.log("Grove selection, pinning and confirmed rescue OK");
 }
+
+{
+  const now = Date.parse("2026-12-13T10:00:00Z");
+  const challenge = (logic, status) => buildLadder({
+    quests: questRowsFromApi([{id: "friend", title: {ru: "Испытание"}, verification_logic: logic,
+      quest_placement: "available", user_challenge_status: status, user_challenge_updated_at: new Date(now).toISOString()}], "ru"),
+    level: 2, balance: 4, now
+  });
+  for (const [logic, species] of [["three_day_focus","bee"],["team_task_help_completed","owl"],["first_team_task_done","teamOwl"]]) {
+    const active = challenge(logic,"accepted");
+    const done = challenge(logic,"completed");
+    assert.equal(active.steps[0].friend,species);
+    assert.equal(active.steps[0].state,"open");
+    assert.equal(done.steps[0].friend,species);
+    assert.equal(done.steps[0].state,"done");
+    assert.equal(done.steps[0].canTake,false);
+    assert.notEqual(ladderSignature(active,false),ladderSignature(done,false));
+  }
+  assert.equal(challenge("unknown","accepted").steps[0].friend,undefined);
+  console.log("Task-specific friends and confirmed trophies OK");
+}

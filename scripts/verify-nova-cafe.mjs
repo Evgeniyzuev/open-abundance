@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { cafePresence } from "../app/nova-cafe/presence.ts";
+import { headWeight, headPose } from "../app/nova-cafe/rig.ts";
 
 const scene = cafePresence(() => .5);
 assert.equal(scene.step(0).focus, "viewer");
@@ -36,3 +37,20 @@ for (const value of [0, .5, .999]) {
   assert.deepEqual([...seen], ["viewer", "window", "coffee"]);
 }
 console.log("Café greeting, interruptions, attention and 30s idle sequences passed.");
+
+// Guard against stretching the café or separating the jaw from the eyes.
+for (const [x, y] of [[216, 112], [184, 232], [480, 208], [504, 312], [153, 362], [250, 450]]) {
+  assert.equal(headWeight(x, y), 0);
+}
+const landmarks = [[300, 241], [378, 228], [268, 281], [412, 276], [347, 303], [350, 346]];
+for (const [x, y] of landmarks) assert.equal(headWeight(x, y), 1);
+for (const direction of [-1, 1]) {
+  const pose = headPose(direction, direction * 10, direction * .08);
+  for (const [x, y] of landmarks) {
+    for (const [u, v] of landmarks) {
+      const after = Math.hypot(pose.x(x,y) - pose.x(u,v), pose.y(x,y) - pose.y(u,v));
+      assert.ok(Math.abs(after - Math.hypot(x - u, y - v)) < 1e-8);
+    }
+  }
+}
+console.log("Pinned background and rigid facial landmarks passed.");

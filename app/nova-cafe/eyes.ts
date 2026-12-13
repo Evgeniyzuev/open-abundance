@@ -9,40 +9,15 @@ function disc(c: Brush, x: number, y: number, r: number, color: string | CanvasG
   c.fill();
 }
 
-// Local coordinates run from the inner corner (-21) to the temple (+22).
-// Both eyelids converge on the same curve, so the iris never leaks past a lash.
-function eye(c: Brush, left: boolean, gazeX: number, gazeY: number, blink: number, smile: number) {
-  const side = left ? -1 : 1;
-  c.save();
-  c.translate(left ? 298 : 379, left ? 244 : 231);
-  c.rotate(left ? .045 : -.36);
-  c.scale(side, 1);
-  const skin = c.createRadialGradient(3, -4, 9, 3, -4, 32);
-  skin.addColorStop(0, "#e29c6c");
-  skin.addColorStop(.75, left ? "#d68a5c" : "#df9768");
-  skin.addColorStop(1, "#df936000");
-  c.save();
-  c.scale(1, .72);
-  disc(c, 3, -4, 32, skin);
-  c.restore();
+// Trace only the visible whites. Leave the painted liner, lashes and lower
+// lid in calm.webp untouched, even when looking to the edge of the screen.
+const leftEye = new Path2D("M279 244 Q299 226 318 245 C303 254 286 253 279 244Z");
+const rightEye = new Path2D("M359 238 Q376 213 398 224 C391 239 376 238 359 238Z");
 
-  if (!left) {
-    const corner = c.createRadialGradient(31, -3, 5, 31, -3, 10);
-    corner.addColorStop(0, "#cc8054");
-    corner.addColorStop(1, "#cc805400");
-    disc(c, 31, -3, 10, corner);
-  }
-  const top = -14.5 + 24.5 * blink + smile * 2 * (1 - blink);
-  const bottom = 10 - 5 * smile * (1 - blink);
-  const upper = (path: Path2D) => {
-    path.moveTo(-21, 0);
-    path.bezierCurveTo(-12, top, 8, top, 22, 0);
-  };
-  const aperture = new Path2D();
-  upper(aperture);
-  aperture.bezierCurveTo(8, bottom, -12, bottom, -21, 0);
+function eye(c: Brush, left: boolean, gazeX: number, gazeY: number) {
   c.save();
-  c.clip(aperture);
+  c.clip(left ? leftEye : rightEye);
+  c.translate(left ? 300 : 378, left ? 241 : 228);
   const white = c.createLinearGradient(0, -10, 0, 8);
   white.addColorStop(0, "#9d7261");
   white.addColorStop(.65, "#f7e5cd");
@@ -50,8 +25,8 @@ function eye(c: Brush, left: boolean, gazeX: number, gazeY: number, blink: numbe
   c.fillStyle = white;
   c.fillRect(-22, -18, 46, 34);
 
-  const x = (left ? -1.6 : 0) + side * gazeX * 5.3;
-  const y = -2.9 + gazeY * 2.8 + (left ? 0 : gazeX * 1.6);
+  const x = gazeX * 4.5;
+  const y = gazeY * 2.5;
   disc(c, x, y, 10.9, "#261e16");
   const iris = c.createLinearGradient(0, y - 9, 0, y + 10);
   iris.addColorStop(0, "#181610");
@@ -63,41 +38,13 @@ function eye(c: Brush, left: boolean, gazeX: number, gazeY: number, blink: numbe
     disc(c, x + Math.cos(angle) * (7 + Math.sin(i * 5)), y + Math.sin(angle) * 7.7, .52, "#f4ce7919");
   }
   disc(c, x, y - .7, 4.7, "#100e0b");
-  disc(c, x + side * 2.4, y - 3, 1.45, "#fffdf1");
-  disc(c, x - side * 3, y + 2, .75, "#ffffeaad");
-  c.restore();
-
-  c.strokeStyle = "#653324";
-  c.lineWidth = .85;
-  c.stroke(aperture);
-  c.beginPath();
-  c.moveTo(-20, -4);
-  c.bezierCurveTo(-12, -21 + blink * 10, 10, -23 + blink * 8, 21, -9);
-  c.strokeStyle = "#75381a91";
-  c.lineWidth = .75;
-  c.stroke();
-  const lashes = new Path2D();
-  upper(lashes);
-  lashes.quadraticCurveTo(27, 0, 33, -7 + 4 * blink);
-  lashes.quadraticCurveTo(28, -3, 21, -4);
-  lashes.bezierCurveTo(10, top - 7, -13, top - 3, -21, 0);
-  c.fillStyle = "#1c0c0b";
-  c.fill(lashes);
-  for (let i = 0; i < 9; i++) {
-    const u = .39 + i * .073;
-    const px = -21 + 43 * u;
-    const py = 3 * u * (1 - u) * top;
-    c.beginPath();
-    c.moveTo(px - 1, py - 1);
-    c.quadraticCurveTo(px + 2, py - 2, px + 3 + u, py - 8 + blink * 13 + Math.sin(i * 4));
-    c.lineTo(px + 1.8, py);
-    c.fill();
-  }
+  disc(c, x + 2.4, y - 3, 1.45, "#fffdf1");
+  disc(c, x - 3, y + 2, .75, "#ffffeaad");
   c.restore();
 }
 
 // Upload only a small transparent strip. The rest of the café stays on the GPU.
-export function eyeLayer() {
+export function eyeLayer(closed: HTMLImageElement) {
   const canvas = document.createElement("canvas");
   canvas.width = 368;
   canvas.height = 156;
@@ -110,14 +57,19 @@ export function eyeLayer() {
   let previous = "";
   return {
     sprite,
-    draw(x: number, y: number, blink: number, smile: number) {
+    draw(x: number, y: number, blink: number) {
       // Skip texture uploads once the eyes have settled between gestures.
-      const key = [x, y, blink, smile].map(value => Math.round(value * 100)).join(",");
+      const key = [x, y, blink].map(value => Math.round(value * 100)).join(",");
       if (key === previous) return;
       previous = key;
       c.clearRect(248, 196, 184, 78);
-      eye(c, true, x, y, blink, smile);
-      eye(c, false, x, y, blink, smile);
+      // At rest use the original eyes, including their painted highlights.
+      c.globalAlpha = Math.min(1, Math.hypot(x, y) * 5);
+      eye(c, true, x, y);
+      eye(c, false, x, y);
+      c.globalAlpha = Math.min(1, Math.max(0, (blink - .26) / .42));
+      if (c.globalAlpha) c.drawImage(closed, 248, 196, 184, 78, 248, 196, 184, 78);
+      c.globalAlpha = 1;
       sprite.texture.source.update();
     }
   };

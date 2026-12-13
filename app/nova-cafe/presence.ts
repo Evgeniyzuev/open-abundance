@@ -60,7 +60,6 @@ export function cafePresence(random = Math.random) {
         brows: Math.sin(Math.PI * clamp(sinceTap / .72)),
         lean: window ? -.041 : coffee ? .026 : 0,
         chin: coffee ? 5 : window ? -2 : 0,
-        squint: coffee ? .32 : window ? .12 : 0
       };
     }
   };

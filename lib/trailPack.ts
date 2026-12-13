@@ -175,3 +175,25 @@ export function lootRng(find: TrailFind): () => number {
 
 /** Items of the catalog that the mountain of this level cannot give yet (they come with higher levels). */
 export const lockedAtLevel = (level: number): number => TRAIL_ITEMS.filter((item) => item.minLevel > level).length;
+
+/** Mushrooms gathered on the trail: ids already picked (so none grows back twice) and how many of each kind. Device only. */
+export type TrailForage = { taken: string[]; red: number; tan: number; blue: number };
+export const EMPTY_FORAGE: TrailForage = { taken: [], red: 0, tan: 0, blue: 0 };
+
+export function parseForage(raw: string | null): TrailForage {
+  try {
+    const data = JSON.parse(raw ?? "null") as Partial<TrailForage> | null;
+    if (!data || !Array.isArray(data.taken)) return EMPTY_FORAGE;
+    const count = (value: unknown) => (typeof value === "number" && value > 0 ? Math.floor(value) : 0);
+    return { taken: data.taken.filter((id): id is string => typeof id === "string").slice(-2000), red: count(data.red), tan: count(data.tan), blue: count(data.blue) };
+  } catch {
+    return EMPTY_FORAGE;
+  }
+}
+
+export function pickForage(forage: TrailForage, id: string, kind: "red" | "tan" | "blue"): TrailForage {
+  if (forage.taken.includes(id)) return forage;
+  return { ...forage, taken: [...forage.taken, id].slice(-2000), [kind]: forage[kind] + 1 };
+}
+
+export const forageTotal = (forage: TrailForage): number => forage.red + forage.tan + forage.blue;

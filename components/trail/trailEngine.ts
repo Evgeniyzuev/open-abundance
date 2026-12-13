@@ -5,10 +5,10 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { resolutionGovernor, worldQuality, startWorldLoop } from "@/lib/world/runtime";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
-  HERO_R, clampWalk, dropSpots, freeSpot, launchLanding, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
+  HERO_R, clampWalk, dropSpots, freeSpot, launchLanding, mulberry32, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
   type Leg, type TourStop, type TrailSeen, type TrailStep
 } from "@/lib/trailScene";
-import { lootRng, trailItem, type TrailFind, type TrailLoadout } from "@/lib/trailPack";
+import { hashSeed, lootRng, trailItem, type TrailFind, type TrailLoadout } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
 import { daylightFor, trailHour } from "@/lib/trailDaylight";
 import { buildTravelerHero, loadTraveler } from "./trailTraveler";
@@ -16,7 +16,7 @@ import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, build
 import { buildDisplay, buildHat, buildHeld, buildTop, rarityColor } from "./trailItems";
 import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, hitArea, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
 import * as textures from "./trailTextures";
-import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, trailQuality, type FrameInfo } from "./trailWorld";
+import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, mushroomGeometry, trailQuality, type FrameInfo } from "./trailWorld";
 
 export type TrailSelection =
   | { kind: "grove" }
@@ -71,6 +71,10 @@ export type TrailEngineOptions = {
   finds: TrailFind[];
   /** The hero picked something up (it flew into the backpack). */
   onFound: (find: TrailFind) => void;
+  /** Mushrooms to gather on the steps: the level (for the places) and the ones already picked. Cosmetic, nothing is paid. */
+  forage: { level: number; taken: string[] };
+  /** A mushroom was picked: its id and kind. */
+  onForage: (id: string, kind: "red" | "tan" | "blue") => void;
 };
 
 export type TrailEngine = {
@@ -416,6 +420,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       state: () => ({ tier, x, y, z, mode, legs: legs.length, finale: finale?.stage ?? null }),
       slimePos: (id: number) => slimes.position(id),
       pickups: () => pickups.map((pickup) => ({ id: pickup.find.id, item: pickup.find.item, tier: pickup.find.tier, kind: pickup.find.kind, state: pickup.state, x: pickup.x, z: pickup.z })),
+      shrooms: () => shrooms.map((item) => ({ id: item.id, tier: item.tier, x: item.x, z: item.z, taken: item.taken })),
       chestFindTiers: () => [...chestFinds.keys()],
       pickPos: (kind: string, onTier?: number) => {
         const found = pickables.find((object) => {
@@ -439,6 +444,67 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   // Finds: from lying on a step (or coming out of a chest) to the hero's chest and into the backpack.
   const flyTarget = new THREE.Vector3();
+  // Mushrooms to gather: three on every step, in places that stay the same for the same person and level. A red one, a
+  // brown one and a rare blue one that glows. The tap walks the hero over; walking near also picks. Nothing is paid.
+  const FORAGE_KINDS = [
+    { kind: "red" as const, cap: "#e0453b", ring: "#ffd7a8" },
+    { kind: "tan" as const, cap: "#b98a52", ring: "#ffe9b8" },
+    { kind: "blue" as const, cap: "#5fb7ff", ring: "#9be8ff" }
+  ];
+  type Shroom = { id: string; kind: "red" | "tan" | "blue"; tier: number; x: number; z: number; mesh: THREE.Group; hit: THREE.Mesh | null; phase: number; taken: boolean };
+  const shrooms: Shroom[] = [];
+  if (!farewell) {
+    const taken = new Set(options.forage.taken);
+    const geometries = FORAGE_KINDS.map((spec) => mushroomGeometry(spec.cap));
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const ringGeometry = new THREE.RingGeometry(0.34, 0.44, 24);
+    for (let t = 0; t < layout.count; t += 1) {
+      FORAGE_KINDS.forEach((spec, index) => {
+        const id = `F${options.forage.level}:${t}:${spec.kind}`;
+        if (taken.has(id)) return;
+        const rng = mulberry32(hashSeed(`forage|${userId ?? ""}|${id}`));
+        const spot = freeSpot(layout, t, rng, { r: 0.5, edge: 1.1, avoid: kit.avoid[t], tries: 120 });
+        if (!spot) return;
+        const group = new THREE.Group();
+        group.position.set(spot.x, layout.tiers[t].tier.y, spot.z);
+        const body = new THREE.Mesh(geometries[index], material);
+        body.scale.setScalar(spec.kind === "blue" ? 3.6 : 3.0);
+        body.rotation.y = rng() * Math.PI * 2;
+        group.add(body);
+        const ring = new THREE.Mesh(ringGeometry, new THREE.MeshBasicMaterial({ color: spec.ring, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.03;
+        group.add(ring);
+        const hit = hitArea(new THREE.SphereGeometry(0.55, 6, 5), { kind: "item", id });
+        hit.position.y = 0.25;
+        group.add(hit);
+        pickables.push(hit);
+        kit.scene.add(group);
+        kit.avoid[t].push({ x: spot.x, z: spot.z, r: 0.5 });
+        shrooms.push({ id, kind: spec.kind, tier: t, x: spot.x, z: spot.z, mesh: group, hit, phase: rng() * Math.PI * 2, taken: false });
+      });
+    }
+  }
+  const pickShroom = (shroom: Shroom) => {
+    if (shroom.taken) return;
+    shroom.taken = true;
+    shroom.mesh.visible = false;
+    if (shroom.hit) {
+      const at = pickables.indexOf(shroom.hit);
+      if (at >= 0) pickables.splice(at, 1);
+      shroom.hit = null;
+    }
+    bursts.emit(spark.set(shroom.x, layout.tiers[shroom.tier].tier.y + 0.3, shroom.z), shroom.kind === "blue" ? "#9be8ff" : "#ffe2a0", 18, 0.7);
+    playUiSound("reward");
+    waveNow();
+    options.onForage(shroom.id, shroom.kind);
+  };
+  const checkShrooms = () => {
+    if (mode === "jump" || mode === "charge" || mode === "enter") return;
+    for (const shroom of shrooms) {
+      if (!shroom.taken && shroom.tier === tier && Math.hypot(shroom.x - x, shroom.z - z) < 0.7) pickShroom(shroom);
+    }
+  };
   const beginFlight = (pickup: Pickup) => {
     if (pickup.state === "fly" || pickup.state === "done") return;
     pickup.state = "fly";
@@ -493,6 +559,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   };
   /** The hero walks over something lying on his step: it jumps into the backpack. */
   const checkPickups = () => {
+    checkShrooms();
     if (mode === "jump" || mode === "charge" || mode === "enter") return;
     for (const pickup of pickups) {
       if (pickup.state === "idle" && pickup.hit && pickup.find.tier === tier && Math.hypot(pickup.x - x, pickup.z - z) < 0.85) beginFlight(pickup);
@@ -625,6 +692,11 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       return;
     }
     if (arrival?.item !== undefined) {
+      const shroom = shrooms.find((item) => item.id === arrival.item);
+      if (shroom && !shroom.taken && shroom.tier === tier && Math.hypot(shroom.x - x, shroom.z - z) < 1.4) {
+        pickShroom(shroom);
+        return;
+      }
       const pickup = pickups.find((item) => item.find.id === arrival.item);
       // Arrived next to it: it jumps into the backpack. A way that was blocked by a sleeping platform says so below.
       if (pickup && pickup.state === "idle" && pickup.find.tier === tier && Math.hypot(pickup.x - x, pickup.z - z) < 1.4) {
@@ -748,6 +820,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   };
 
   const tapItem = (id: string) => {
+    const shroom = shrooms.find((item) => item.id === id);
+    if (shroom) { if (!shroom.taken) goTo(shroom.tier, shroom.x, shroom.z, { item: id }); return; }
     const pickup = pickups.find((item) => item.find.id === id);
     if (!pickup || pickup.state !== "idle") return;
     goTo(pickup.find.tier, pickup.x, pickup.z, { item: id });

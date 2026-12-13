@@ -369,10 +369,10 @@ function rockGeometry(): THREE.BufferGeometry {
   return merge([part(geometry, "#bdb6ab", matrixAt(0, 0.22, 0, 1, 0.75, 1), 0.35, 13)]);
 }
 
-export function mushroomGeometry(): THREE.BufferGeometry {
+export function mushroomGeometry(cap = "#e0453b"): THREE.BufferGeometry {
   const parts = [
     part(new THREE.CylinderGeometry(0.035, 0.05, 0.14, 6), "#f4ecdc", matrixAt(0, 0.07, 0), 0.1, 40),
-    part(new THREE.SphereGeometry(0.11, 8, 5, 0, TAU, 0, Math.PI / 2), "#e0453b", matrixAt(0, 0.13, 0, 1, 0.8, 1), 0.2, 41)
+    part(new THREE.SphereGeometry(0.11, 8, 5, 0, TAU, 0, Math.PI / 2), cap, matrixAt(0, 0.13, 0, 1, 0.8, 1), 0.2, 41)
   ];
   for (const [x, z] of [[0.05, 0.03], [-0.04, 0.05], [0.0, -0.06]]) parts.push(part(new THREE.SphereGeometry(0.018, 4, 3), "#ffffff", matrixAt(x, 0.19, z), 0, 42));
   return merge(parts);

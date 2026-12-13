@@ -9,7 +9,7 @@ import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/compo
 import { renderItemIcons } from "@/components/trail/trailItems";
 import { useEdgeSwipeBack } from "@/lib/historyLayer";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { collectFind, emptyPack, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailPack as PackState } from "@/lib/trailPack";
+import { EMPTY_FORAGE, collectFind, emptyPack, forageTotal, parseForage, pickForage, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailForage, type TrailPack as PackState } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
 import { trailTraits, TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
 import { groveKey, farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
@@ -180,6 +180,8 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
       loadout: loadoutOf(packRef.current),
       finds: old ? [] : finds,
       onFound: (find) => foundRef.current(find),
+      forage: { level: shown.level, taken: forageRef.current.taken },
+      onForage: (id, kind) => forageCb.current(id, kind),
       chestOpenable: old ? false : chestOpenable,
       gate: old
         // The gate of the old mountain starts locked and opens in front of the hero.
@@ -267,6 +269,20 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
     engine.current?.setTraveler(next);
     trackProductEvent("trail_hero_look", { traveler: next });
   };
+  const forageKey = `oa.trail.forage:${userId ?? "guest"}`;
+  const [forage, setForage] = useState<TrailForage>(() => { try { return parseForage(window.localStorage.getItem(forageKey)); } catch { return EMPTY_FORAGE; } });
+  const forageRef = useRef(forage);
+  forageRef.current = forage;
+  const onForage = (id: string, kind: "red" | "tan" | "blue") => {
+    const next = pickForage(forageRef.current, id, kind);
+    forageRef.current = next;
+    setForage(next);
+    try { window.localStorage.setItem(forageKey, JSON.stringify(next)); } catch { /* storage off */ }
+    setToast(trailUi("shroomFound", locale, { kind: trailUi(kind === "red" ? "shroomRed" : kind === "tan" ? "shroomTan" : "shroomBlue", locale), total: forageTotal(next) }));
+    trackProductEvent("trail_forage", { kind });
+  };
+  const forageCb = useRef(onForage);
+  forageCb.current = onForage;
   const [soundOn, setSoundOn] = useState(false);
   const ambience = useRef<Ambience | null>(null);
   const setSound = (on: boolean, remember = true) => {
@@ -474,7 +490,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
       ) : null}
       {toast && !farewelling ? <p className="trail-scene-toast" role="status">{toast}</p> : null}
       {packOpen && !farewelling ? (
-        <TrailPack locale={locale} pack={pack} level={main.level} fresh={fresh} icons={icons} traveler={traveler} onTraveler={toggleTraveler} onToggle={toggleItem} onTakeOff={() => commitPack(takeOffAll(packRef.current))} onClose={closePack} />
+        <TrailPack locale={locale} pack={pack} level={main.level} fresh={fresh} icons={icons} traveler={traveler} onTraveler={toggleTraveler} forage={forage} onToggle={toggleItem} onTakeOff={() => commitPack(takeOffAll(packRef.current))} onClose={closePack} />
       ) : null}
       <div className="trail-scene-bottom" hidden={packOpen}>
         {farewelling ? (

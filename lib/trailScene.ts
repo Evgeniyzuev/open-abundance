@@ -824,6 +824,11 @@ const TEXT = {
     packOff: "Снять всё",
     heroTraveler: "Герой: путешественник",
     soundOn: "Включить звуки природы",
+    shroomFound: "{kind} гриб собран. Всего грибов: {total}",
+    shroomRed: "Красный",
+    shroomTan: "Бурый",
+    shroomBlue: "Синий",
+    forageLine: "Грибы: красных {red}, бурых {tan}, синих {blue}",
     soundOff: "Выключить звуки природы",
     packFound: "Найдено: {name}",
     packUnknown: "Ещё не найдено"
@@ -932,6 +937,11 @@ const TEXT = {
     packOff: "Take everything off",
     heroTraveler: "Hero: traveler",
     soundOn: "Turn nature sounds on",
+    shroomFound: "{kind} mushroom picked. Mushrooms in all: {total}",
+    shroomRed: "Red",
+    shroomTan: "Brown",
+    shroomBlue: "Blue",
+    forageLine: "Mushrooms: red {red}, brown {tan}, blue {blue}",
     soundOff: "Turn nature sounds off",
     packFound: "Found: {name}",
     packUnknown: "Not found yet"

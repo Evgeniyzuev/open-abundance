@@ -548,6 +548,25 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
   });
 
   const foliage = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const sway = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  // Wind: crowns and bushes lean with a slow wave, more the higher the vertex sits. Skipped for reduced motion.
+  if (!quality.reduced) {
+    const wind = { value: 0 };
+    sway.onBeforeCompile = (shader) => {
+      shader.uniforms.uWind = wind;
+      shader.vertexShader = "uniform float uWind;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vec3 base = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
+        float ph = base.x * 0.7 + base.z * 0.5;
+        float lean = max(position.y, 0.0);
+        float amp = lean * lean * 0.012;
+        transformed.x += sin(uWind * 1.3 + ph) * amp;
+        transformed.z += cos(uWind * 1.0 + ph * 1.3) * amp * 0.7;`,
+      );
+    };
+    kit.updaters.push((_dt, time) => { wind.value = time; });
+  }
   const soft = new THREE.MeshLambertMaterial({ vertexColors: true });
   const add = (mesh: THREE.InstancedMesh | null) => { if (mesh) scene.add(mesh); };
   const ledge = new THREE.DodecahedronGeometry(1).scale(0.82, 1, 0.28);
@@ -562,12 +581,12 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
   }
   add(makeInstanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: tex.glow, color: "#143745", transparent: true, opacity: 0.55, depthWrite: false }), shade));
-  add(makeInstanced(treeGeometry(quality.tier === "low" || layout.count > 16), foliage, bag.round, { cast: true }));
+  add(makeInstanced(treeGeometry(quality.tier === "low" || layout.count > 16), sway, bag.round, { cast: true }));
   if (bag.pine.length) {
     const pine = pineGeometry(quality.tier === "low").scale(2.85, 2.85, 2.85);
-    add(makeInstanced(pine, foliage, bag.pine, { cast: true }));
+    add(makeInstanced(pine, sway, bag.pine, { cast: true }));
   }
-  add(makeInstanced(bushGeometry(), foliage, bag.bush, { cast: true }));
+  add(makeInstanced(bushGeometry(), sway, bag.bush, { cast: true }));
   add(makeInstanced(rockGeometry(), foliage, bag.rock, { cast: true }));
   if (bag.tuft.length) {
     const grass = grassField(bag.tuft, quality.tier === "low", quality.reduced);

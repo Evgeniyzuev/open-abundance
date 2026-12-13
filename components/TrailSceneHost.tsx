@@ -35,7 +35,7 @@ function readLook(): LifeLook {
  * again on coming back, so the new stone lights up and a new level is walked through its gate. A trail nobody came back to is
  * dropped after TRAIL_PARK_LIMIT_MS.
  */
-export default function TrailSceneHost({ quests, viewActive = true, onClose, onOpenChallenge, onOpenTasks, onOpenCore, onOpenNova, onTaken }: {
+export default function TrailSceneHost({ quests, viewActive = true, onClose, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenCore, onOpenNova, onTaken }: {
   /** The quests the screen already has: without them the host asks the server. */
   quests?: ApiQuest[] | null;
   /** The screen the trail was opened from is the one in view (false while the person is on another tab). */
@@ -44,6 +44,7 @@ export default function TrailSceneHost({ quests, viewActive = true, onClose, onO
   onOpenChallenge: (id: string) => void;
   /** The list of all tasks. */
   onOpenTasks: () => void;
+  onOpenWishes: () => void;
   onOpenCore: () => void;
   onOpenNova?: () => void;
   /** A task was taken from the mountain: the screen asks for its list again. */
@@ -135,10 +136,11 @@ export default function TrailSceneHost({ quests, viewActive = true, onClose, onO
   // when the chest sheet closes. Other changes while the person is on the scene are shown by the scene.
   const chestOpenable = Boolean(chest?.openable);
   const signature = ladder ? ladderSignature(ladder, chestOpenable) : null;
-  const built = useRef<{ key: number; signature: string } | null>(null);
+  const built = useRef<{ signature: string; crossed: boolean } | null>(null);
+  const crossed = ladder?.brook?.state === "done";
   const scene = sceneOpen && ready && ladder !== null;
   useEffect(() => {
-    if (scene && signature !== null) built.current = { key: sceneKey, signature };
+    if (scene && signature !== null) built.current = { crossed, signature };
     // The signature of the moment the scene was built: later changes are looked at only when it comes back into view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, sceneKey]);
@@ -155,15 +157,17 @@ export default function TrailSceneHost({ quests, viewActive = true, onClose, onO
     const chestClosed = chestChecks !== checkedChests.current;
     checkedChests.current = chestChecks;
     const watching = returned || chestClosed || (shown && Date.now() < settleUntil.current);
-    if (!watching || !scene || signature === null || !built.current || built.current.signature === signature) return;
+    if (!scene || signature === null || !built.current || built.current.signature === signature) return;
+    // A slow quest refresh can arrive after the short return window.
+    if (!watching && !(shown && crossed && !built.current.crossed)) return;
     setSceneKey((key) => key + 1);
-  }, [shown, scene, signature, chestChecks, reloadChest]);
+  }, [shown, scene, signature, chestChecks, reloadChest, crossed]);
 
   return (
     <>
       {sceneOpen && ready && ladder ? (
         <TrailScene3D
-          key={sceneKey}
+          key={`${user?.id}:${sceneKey}`}
           ladder={ladder}
           balance={balance}
           look={look}
@@ -174,6 +178,7 @@ export default function TrailSceneHost({ quests, viewActive = true, onClose, onO
           covered={chestSheet}
           onTake={takeTask}
           onOpenChallenge={onOpenChallenge}
+          onOpenWishes={onOpenWishes}
           onOpenTasks={onOpenTasks}
           onOpenChest={() => setChestSheet(true)}
           onOpenCore={onOpenCore}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Backpack, ListChecks, Mountain, X } from "lucide-react";
+import { Backpack, ListChecks, Mountain, Waves, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import TrailPack from "@/components/TrailPack";
 import type { Look } from "@/components/trail/trailActors";
@@ -10,7 +10,7 @@ import { useEdgeSwipeBack } from "@/lib/historyLayer";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { collectFind, emptyPack, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailPack as PackState } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
-import { TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
+import { trailTraits, TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
 import { farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
 import { coreForLevel } from "@/lib/wishPrice";
 
@@ -26,7 +26,7 @@ import { coreForLevel } from "@/lib/wishPrice";
  * the system Back brings it back (lib/trailReturn.ts). The backpack (lib/trailPack.ts) is the cosmetic side of the scene:
  * things lie on the steps and wait in the little chests, the hero picks them up and puts them on or takes them in his hand.
  */
-export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
+export default function TrailScene3D({ ladder, balance, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
   ladder: Ladder;
   /** The Core balance (dollars), live: the top line and the signs show how far the Core has come. */
@@ -44,6 +44,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   onOpenChallenge: (id: string) => void;
   /** The list of all tasks. */
   onOpenTasks: () => void;
+  onOpenWishes: () => void;
   /** The daily chest: its sheet opens over the scene. */
   onOpenChest: () => void;
   onOpenCore: () => void;
@@ -82,7 +83,8 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   const [flash, setFlash] = useState(false);
   const farewelling = phase === "farewell" && farewell !== null;
   const mountain = farewelling ? farewell : main;
-  const { steps } = mountain;
+  const { steps, brook } = mountain;
+  const [unrolled, setUnrolled] = useState(false);
   const finished = useRef(false);
   const swapTimer = useRef<number | null>(null);
   const [noGl, setNoGl] = useState(false);
@@ -96,6 +98,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   const [busyId, setBusyId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
   const ui = (key: TrailTextKey, values?: Record<string, string | number>) => trailUi(key, locale, values);
+  const brookName = ui((["brookMist", "brookMoss", "brookFin"] as const)[trailTraits(userId ?? "", "brook").species]);
   const have = trailMoney(balance, "down");
   const { gate } = mountain;
   const gateText = { need: trailMoney(gate.need, "up"), have, n: gate.level };
@@ -162,6 +165,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
     const started = startTrailEngine({
       host,
       steps: shown.steps,
+      brookOpen: shown.brook ? shown.brook.state === "done" : undefined,
       ready: shown.ready,
       pads: padTagsFor(shown, locale, balance),
       count: shown.count,
@@ -243,6 +247,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
   packOpenRef.current = packOpen;
   const openPack = () => {
     if (packOpenRef.current) return;
+    engine.current?.leaveBrook();
     setSelection(null);
     setOverview(false);
     setFresh(new Set(pack.found.filter((key) => !pack.seen.includes(key))));
@@ -300,7 +305,18 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
     onOpenChallenge(id);
   };
   const toCurrent = () => engine.current?.goToCurrent();
+  useEffect(() => {
+    if (selection?.kind !== "brook") {
+      engine.current?.leaveBrook();
+      setUnrolled(false);
+    } else setOverview(false);
+  }, [selection]);
+
   const toggleOverview = () => {
+    if (selection?.kind === "brook") {
+      engine.current?.leaveBrook();
+      setSelection(null);
+    }
     const next = !overview;
     setOverview(next);
     engine.current?.setOverview(next);
@@ -311,8 +327,8 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
     onLeave();
     onOpenTasks();
   };
-  const take = async (index: number) => {
-    const step = steps[index];
+  const take = async (step: TrailStep) => {
+    const index = steps.findIndex(item => item.id === step.id);
     if (!step || busyId) return;
     setBusyId(step.id);
     setFailedId(null);
@@ -323,7 +339,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
     setBusyId(null);
     if (taken) {
       setTakenIds((current) => new Set(current).add(step.id));
-      engine.current?.markTaken(index);
+      if (index >= 0) engine.current?.markTaken(index);
       playUiSound("correct");
       trackProductEvent("trail_task_taken", { kind: step.kind, level: step.level });
     } else setFailedId(step.id);
@@ -363,6 +379,11 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
               <button type="button" className={`trail-scene-pill${mountain.hidden > 0 ? " is-hot" : ""}`} onClick={openList}>
                 <ListChecks size={15} />{mountain.hidden > 0 ? ui("allTasksMore", { n: mountain.hidden }) : ui("allTasks")}
               </button>
+              {brook && ready && !packOpen && !noGl ? (
+                <button type="button" className={`trail-scene-pill${brook.state === "done" ? " is-hot" : ""}`} onClick={() => engine.current?.visitBrook()}>
+                  <Waves size={16} />{ui("brook")}{brook.state === "done" ? " ✓" : ""}
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -399,7 +420,48 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
           <button type="button" className="trail-scene-skip" onClick={() => finishFarewell(true)}>{ui("farewellSkip")}</button>
         ) : null}
         {hint && selection && !farewelling ? <p className="trail-scene-hint trail-scene-hint--above">{ui("hint")}</p> : null}
-        {step && selection?.kind === "stone" ? (
+        {selection?.kind === "brook" && brook ? (
+          <div className="trail-scene-card">
+            {dismiss}
+            <small>{brookName}</small>
+            {brook.state === "done" ? (
+              unrolled ? (
+                <>
+                  <strong>{ui("brookMap")}</strong>
+                  <svg viewBox="0 0 300 68" width="100%" aria-hidden="true">
+                    <rect width="300" height="68" rx="14" fill="#ffefc6"/>
+                    <path d="M125 0Q180 40 122 68" fill="none" stroke="#77d7e8" strokeWidth="32"/>
+                    <path d="M22 44Q68 -8 149 34T273 20" fill="none" stroke="#986144" strokeWidth="3" strokeDasharray="5 6"/>
+                    {[125,147,169].map((cx,i)=><ellipse key={cx} cx={cx} cy={23+i*10} rx="10" ry="6" fill="#916f5e" stroke="white" strokeWidth="2"/>)}
+                    <path d="M260 12l18 18m0 -18l-18 18" stroke="#db5540" strokeWidth="5" strokeLinecap="round"/>
+                    <path d="M22 12L9 38h26zM56 30L41 58h30zM225 5l-12 24h24z" fill="#409669"/>
+                  </svg>
+                  <span>{ui("brookNext")}</span>
+                  <button type="button" onClick={() => { onLeave(); onOpenWishes(); }}>{ui("brookWishes")}</button>
+                </>
+              ) : (
+                <>
+                  <strong>{ui("brookCrossed")}</strong>
+                  <span>{ui("brookFriend")}</span>
+                  <button type="button" onClick={() => setUnrolled(true)}>{ui("brookUnroll")}</button>
+                </>
+              )
+            ) : (
+              <>
+                <strong>{brook.title}</strong>
+                <span>{ui(brook.state === "ahead" ? "brookLocked" : "brookAsk")}</span>
+                {failedId === brook.id ? <span>{ui("takeFailed")}</span> : null}
+                {brook.state === "ahead" ? (
+                  <button type="button" onClick={openList}>{ui("allTasks")}</button>
+                ) : brook.canTake && !stoneTaken(brook) && failedId !== brook.id ? (
+                  <button type="button" disabled={!!busyId} onClick={() => void take(brook)}>{busyId === brook.id ? ui("taking") : ui("take")}</button>
+                ) : (
+                  <button type="button" onClick={() => openTask(brook.id)}>{ui("open")}</button>
+                )}
+              </>
+            )}
+          </div>
+        ) : step && selection?.kind === "stone" ? (
           <div className={`trail-scene-card trail-scene-card--${step.state}`}>
             {dismiss}
             <small>{stoneLabel(step)}</small>
@@ -413,7 +475,7 @@ export default function TrailScene3D({ ladder, balance, look, userId, locale, ch
             {step.state === "current" || (step.state === "open" && stoneTaken(step)) || (step.state === "open" && failedId === step.id) ? (
               <button type="button" onClick={() => openTask(step.id)}>{ui("open")}</button>
             ) : step.state === "open" && step.canTake ? (
-              <button type="button" disabled={busyId === step.id} onClick={() => void take(selection.index)}>{busyId === step.id ? ui("taking") : ui("take")}</button>
+              <button type="button" disabled={busyId === step.id} onClick={() => void take(step)}>{busyId === step.id ? ui("taking") : ui("take")}</button>
             ) : null}
           </div>
         ) : selection?.kind === "gate" ? (

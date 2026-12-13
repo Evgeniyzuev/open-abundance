@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { biomeFor, isFreeAt, mulberry32, type Spot } from "@/lib/trailScene";
+import { biomeFor, trailTraits, isFreeAt, mulberry32, type Spot } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
 import { hitArea, type Bursts } from "./trailProps";
 import type { Held } from "./trailItems";
@@ -359,7 +359,6 @@ export function buildNova(kit: Kit, pickables: THREE.Object3D[], imageUrl: strin
 // ---------------------------------------------------------------------------------------------------------------------
 // Slimes: cute ornaments that wander on their terrace
 
-type SlimeFeature = "sprout" | "horns" | "ears" | "none";
 
 export function slimeGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.SphereGeometry(0.34, 28, 18);
@@ -383,7 +382,7 @@ export type Slimes = {
   position: (id: number) => THREE.Vector3 | null;
 };
 
-export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Bursts, blob: THREE.Texture | null): Slimes {
+export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Bursts, blob: THREE.Texture | null, owner = ""): Slimes {
   const { layout, quality } = kit;
   const bodyGeometry = slimeGeometry();
   const eyeGeometry = new THREE.SphereGeometry(0.07, 12, 10);
@@ -450,11 +449,13 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
       const id = nextId;
       nextId += 1;
       const rng = mulberry32(7000 + id * 13);
-      const color = new THREE.Color(biome.slime[n % biome.slime.length]);
+      const traits = trailTraits(owner, `${layout.count}/${tier}/${n}`);
+      const color = new THREE.Color(biome.slime[Math.floor(traits.hue * biome.slime.length)]);
       const sleeping = biome.key === "crystal";
-      const feature: SlimeFeature = biome.key === "meadow" ? "sprout" : biome.key === "crystal" ? "horns" : biome.key === "highland" ? "ears" : biome.key === "summit" ? "none" : n % 2 ? "sprout" : "ears";
+      const feature = (["sprout", "horns", "ears"] as const)[traits.species];
       const group = new THREE.Group();
       group.position.set(spot.x, l.tier.y, spot.z);
+      group.scale.setScalar(traits.size);
       const body = new THREE.Group();
       group.add(body);
       const material = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0, emissive: color, emissiveIntensity: biome.key === "summit" ? 0.5 : 0.16 });

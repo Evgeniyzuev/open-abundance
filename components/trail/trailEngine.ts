@@ -1,3 +1,4 @@
+import { buildBrook } from "./trailBrook";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { coreSceneQuality } from "@/lib/coreScene";
@@ -15,6 +16,7 @@ import * as textures from "./trailTextures";
 import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, trailQuality, type FrameInfo } from "./trailWorld";
 
 export type TrailSelection =
+  | { kind: "brook" }
   | { kind: "stone"; index: number }
   | { kind: "gate" }
   | { kind: "pad"; tier: number }
@@ -24,6 +26,7 @@ export type TrailSelection =
 
 export type TrailEngineOptions = {
   host: HTMLElement;
+  brookOpen?: boolean;
   /** The stones, sorted by terrace (lib/trailLadder.ts). */
   steps: TrailStep[];
   /** Per terrace, the summit last: the platform up works because the Core has grown to the level above. */
@@ -68,6 +71,8 @@ export type TrailEngineOptions = {
 export type TrailEngine = {
   dispose: () => void;
   goToCurrent: () => void;
+  visitBrook: () => void;
+  leaveBrook: () => void;
   setOverview: (on: boolean) => void;
   markTaken: (index: number) => void;
   /** Dresses the hero in what the backpack says. */
@@ -120,6 +125,11 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const kit = createKit(scene, quality, layout, homeTier);
   const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), quality.tier === "high" ? 8 : 4);
 
+  // Reserve the bank before scattering plants and collectibles.
+  const pickables: THREE.Object3D[] = [];
+  const brook = !farewell && options.brookOpen !== undefined
+    ? buildBrook(kit, pickables, userId ?? "", options.brookOpen) : null;
+
   // The world.
   const grounds = buildTerrain(kit, anisotropy);
   buildPaths(kit, anisotropy);
@@ -134,7 +144,6 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const summitTier = layout.tiers.length - 1;
   const doneCount = steps.filter((step) => step.state === "done").length;
   const gateOpen = ready[summitTier - 1] === true;
-  const pickables: THREE.Object3D[] = [];
   const bursts = buildBursts(kit);
   const marker = buildMarker(kit);
 
@@ -188,7 +197,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   };
   hero.equip(toLoadout(options.loadout));
   buildNova(kit, pickables, "/nova-fox-robot.webp");
-  const slimes = buildSlimes(kit, pickables, bursts, blob);
+  const slimes = buildSlimes(kit, pickables, bursts, blob, userId ?? "");
   buildBirds(kit);
   buildButterflies(kit);
   buildAmbient(kit);
@@ -690,7 +699,39 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     goTo(pickup.find.tier, pickup.x, pickup.z, { item: id });
   };
 
+  let atBrook = false;
+  const beforeBrook = new THREE.Vector3();
+  const visitBrook = () => {
+    if (!brook || dressing || farewell) return;
+    if (!atBrook) {
+      beforeBrook.copy(camera.position).sub(controls.target);
+      if (overview || returning) beforeBrook.setLength(storedDistance);
+      setOverview(false);
+      returning = false;
+      controls.maxDistance = MAX_DISTANCE;
+      goTo(homeTier, brook.x - 2.45, brook.z + 0.7, null);
+      atBrook = true;
+      cine.on = true;
+      cine.follow = false;
+      cine.target.set(brook.x, brook.y, brook.z);
+      cine.offset.set(0, 5, aspectOf() < 0.9 ? 10.5 : 6);
+      cine.holdUntil = time + 1.8;
+    }
+    brook.greet();
+    options.onSelect({ kind: "brook" });
+    playUiSound("action");
+  };
+  const leaveBrook = () => {
+    if (!atBrook) return;
+    atBrook = false;
+    if (dressing || overview) return;
+    cine.follow = true;
+    cine.offset.copy(beforeBrook);
+    cine.holdUntil = time + 1.4;
+  };
   const handlePick = (info: PickInfo) => {
+    if (info.kind === "brook") { visitBrook(); return; }
+    if (atBrook) options.onSelect(null);
     if (info.kind === "stone") tapStone(info.step);
     else if (info.kind === "pad") tapPad(info.tier);
     else if (info.kind === "gate") tapGate();
@@ -1030,6 +1071,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   return {
     goToCurrent,
+    visitBrook,
+    leaveBrook,
     setOverview,
     markTaken: (index) => stones.markTaken(index),
     equip,

@@ -137,12 +137,27 @@ export type TrailLayout = {
   gateStand: Spot;
 };
 
-const tierWidth = (index: number) => Math.max(7.8, 12 - index * 1.2);
+// Grow the explorable banks with both Core level and height. Saturate on tall
+// mountains so the extra walk never dwarfs the original trail.
+const tierWidth = (index: number, count: number) =>
+  14 + 4 * (count - 1) / (count + 5) + 5 * index / (index + 5);
+
+export function brookSpot(tier: Tier): Spot {
+  return { x: tier.a - 3.25, z: tier.front - 3.7 };
+}
+
+// Same companion across visits and devices. Other residents vary by terrace.
+export function trailTraits(owner: string, place: string) {
+  let seed = 2166136261;
+  for (const char of owner + "/" + place) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+  const random = mulberry32(seed);
+  return { species: Math.floor(random() * 3), hue: random(), size: 0.9 + random() * 0.2 };
+}
 
 function makeTier(index: number, count: number): Tier {
   const summit = index >= count;
   const front = 4.5 - index * STRIP;
-  const a = summit ? Math.max(4.4, tierWidth(count - 1) - 1.6) : tierWidth(index);
+  const a = summit ? tierWidth(count - 1, count) - 1.6 : tierWidth(index, count);
   const b = summit ? 4.4 : 7;
   return { index, summit, cx: 0, cz: front - b, a, b, y: 1.6 + index * RISE, front };
 }
@@ -224,7 +239,8 @@ export function trailLayout(slots: StepSlot[], tierCount = TIER_COUNT): TrailLay
     const mine = tier.summit ? [] : slots.map((slot, i) => ({ slot, i })).filter(({ slot }) => slot.tier === index);
     const roadIds = mine.filter(({ slot }) => slot.kind === "path").map(({ i }) => i).slice(0, cap.road);
     const sideIds = mine.filter(({ slot }) => slot.kind !== "path").map(({ i }) => i).slice(0, cap.side);
-    const a = tier.a;
+    // A compact centre keeps tasks within reach. Leave both wings for exploration.
+    const a = Math.min(tier.a, 9.5);
     const front = tier.front;
     const m = roadIds.length;
 
@@ -692,6 +708,18 @@ export const TRAIL_HINT_KEY = "oa.trail.hint";
 
 const TEXT = {
   ru: {
+    brook: "К ручью",
+    brookMist: "Туманчик",
+    brookMoss: "Мохлик",
+    brookFin: "Булька",
+    brookAsk: "Выбери первое желание и заверши задание. Тогда из воды покажутся камни и мы доберёмся до свитка!",
+    brookLocked: "Чтобы перейти ручей, сначала пройди предыдущие задания на Тропе.",
+    brookFriend: "Первое желание выбрано! Твой новый друг нашёл свиток за ручьём.",
+    brookUnroll: "Развернуть свиток",
+    brookMap: "Тропа за ручьём",
+    brookNext: "Какой маленький шаг к желанию ты сделаешь сегодня?",
+    brookWishes: "К желаниям",
+    brookCrossed: "Переправа открыта",
     title: "Тропа роста",
     levelOf: "Уровень {n}",
     stepOf: "Ступенька {k}\u00A0из\u00A0{n}",
@@ -771,6 +799,18 @@ const TEXT = {
     packUnknown: "Ещё не найдено"
   },
   en: {
+    brook: "Brook",
+    brookMist: "Misty",
+    brookMoss: "Mossy",
+    brookFin: "Bubbles",
+    brookAsk: "Choose your first wish and finish the quest. Stepping stones will rise from the water and we can reach the scroll!",
+    brookLocked: "Complete the earlier quests on the trail to unlock this crossing.",
+    brookFriend: "First wish chosen! Your new friend found a scroll across the brook.",
+    brookUnroll: "Unroll scroll",
+    brookMap: "Beyond the brook",
+    brookNext: "What small step towards your wish will you take today?",
+    brookWishes: "View wishes",
+    brookCrossed: "Crossing open",
     title: "Growth trail",
     levelOf: "Level {n}",
     stepOf: "Step {k} of\u00A0{n}",

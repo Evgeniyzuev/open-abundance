@@ -17,7 +17,10 @@
 import { MAX_LEVEL, gateAt, levelPlan, padNeed, stepFor, trailCapacity, trailLevel, trailMoney, trailUi, type GateState, type StepSlot, type TrailStep, type TrailStepState } from "./trailScene.ts";
 import { coreForLevel } from "./wishPrice.ts";
 
+export const BROOK_QUEST_ID = "87a8062d-21ce-4edb-a71f-320c68959da6";
+
 export type TrailQuestRow = {
+  logic?: string | null;
   id: string;
   title: string;
   /** The person's status of the quest: accepted, completed, declined... */
@@ -43,6 +46,7 @@ export type TrailQuestRow = {
 
 /** A quest as /api/challenges sends it (only what the ladder reads). */
 export type ApiQuest = {
+  verification_logic?: string | null;
   id: string;
   title?: Record<string, string> | null;
   difficulty_level?: number | null;
@@ -63,6 +67,7 @@ export type ApiQuest = {
 export function questRowsFromApi(rows: ApiQuest[], locale: string): TrailQuestRow[] {
   return rows.map((row) => ({
     id: row.id,
+    logic: row.verification_logic,
     title: row.title?.[locale] ?? row.title?.en ?? "",
     status: row.user_challenge_status ?? null,
     active: Boolean(row.user_challenge_active),
@@ -89,6 +94,7 @@ export type LadderPad = {
 };
 
 export type Ladder = {
+  brook: TrailStep | null;
   /** The Core level the mountain shows. */
   level: number;
   /** Steps (terraces) on it: as many as the level number, level 0 has one. */
@@ -196,7 +202,11 @@ export function buildLadder(input: { quests: TrailQuestRow[]; level: number; bal
   const hidden = Math.max(0, startable - steps.filter((step) => step.state === "open" || step.state === "current").length);
   const beyond = plan.top ? 0 : rows.filter((row) => !isDone(row) && Math.floor(row.difficulty || 1) === level + 1).length;
 
-  return { level, count: plan.count, needs: plan.needs, next: plan.to, top: plan.top, gate, ready, pads, homeTier, steps, current, hidden, beyond, pathTotal: path.length, pathDone };
+  // Old completions and quests without a visible stone still affect the crossing.
+  const source = input.quests.find(row => row.id === BROOK_QUEST_ID && (!row.logic || row.logic === "has_wish"))
+    ?? input.quests.find(row => row.logic === "has_wish");
+  const brook = source ? make(source, stateOf(source), source.pathOrder === null ? "side" : "path", source.pathOrder) : null;
+  return { brook, level, count: plan.count, needs: plan.needs, next: plan.to, top: plan.top, gate, ready, pads, homeTier, steps, current, hidden, beyond, pathTotal: path.length, pathDone };
 }
 
 /**
@@ -235,6 +245,7 @@ export function padTagsFor(ladder: Ladder, locale: string, balance: number): Tra
  */
 export function ladderSignature(ladder: Ladder, chestOpenable: boolean): string {
   return [
+    ladder.brook ? [ladder.brook.id, ladder.brook.state, ladder.brook.taken, ladder.brook.canTake].join(":") : "",
     ladder.level, ladder.count, ladder.homeTier, ladder.current, ladder.hidden, ladder.beyond, ladder.top ? 1 : 0, chestOpenable ? 1 : 0,
     ladder.ready.map((ok) => (ok ? 1 : 0)).join(""),
     ladder.steps.map((step) => `${step.id}:${step.state}${step.taken ? "t" : ""}${step.canTake ? "c" : ""}`).join(",")

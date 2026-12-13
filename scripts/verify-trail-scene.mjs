@@ -1,10 +1,10 @@
 // pnpm test:trail-scene — «Тропа роста»: terraces, platforms, routes (lib/trailScene.ts) and the mountain of the current Core level (lib/trailLadder.ts).
 import assert from "node:assert/strict";
 import {
-  DROP_REACH, MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, dropSpots, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
+  brookSpot, trailTraits, DROP_REACH, MAX_LEVEL, TIER_COUNT, biomeFor, canGoUp, clampToTier, clampWalk, distToPath, dropSpots, freeSpot, gateAt, gateState, insideTier, launchLanding, levelPlan, mulberry32, padAt, padNeed, parseTrailSeen,
   planRoute, planTour, stepFor, stoneAt, tierEdgeZ, trailCapacity, trailColor, trailFarewell, trailLayout, trailLevel, trailMoney, trailNews, trailProgress, trailSeenKey, trailUi, vnoise
 } from "../lib/trailScene.ts";
-import { buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
+import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor } from "../lib/trailLadder.ts";
 import { TRAIL_MARK_KEY, TRAIL_PARK_LIMIT_MS, decideTrail, newTrailId, readTrailMark, trailMarked } from "../lib/trailReturn.ts";
 import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
 
@@ -547,3 +547,38 @@ assert.equal(trailUi("padTagNow", "ru", { have: "$1,030" }), "сейчас $1,03
 }
 
 console.log("trail scene ok");
+
+// A wider mountain still has a compact road, a walkable approach and space for the spring.
+for (let count = 1; count <= MAX_LEVEL; count++) {
+  const mountain = trailLayout(slotsFor(Array.from({ length: count }, () => cap)), count);
+  for (let i = 0; i < count; i++) {
+    const row = mountain.tiers[i];
+    if (i) assert.ok(row.tier.a > mountain.tiers[i - 1].tier.a);
+    const spot = brookSpot(row.tier);
+    for (const point of [...row.stones, row.landUp, row.chest, row.padUp]) {
+      assert.ok(dist(spot, point) > 2.6, "the brook leaves the trail clear");
+    }
+    const stand = { x: spot.x - 2.45, z: spot.z + 0.7 };
+    assert.ok(dist(stand, clampWalk(mountain, i, stand.x, stand.z)) < 0.01);
+  }
+}
+assert.deepEqual(trailTraits("user", "brook"), trailTraits("user", "brook"));
+assert.equal(new Set(Array.from({ length: 60 }, (_, i) => trailTraits("guest" + i, "brook").species)).size, 3);
+
+{
+  const quest = { id: BROOK_QUEST_ID, verification_logic: "has_wish", title: {ru:"Первое желание"}, quest_placement:"available" };
+  const make = rows => buildLadder({quests:questRowsFromApi(rows, "ru"),level:1,balance:2});
+  assert.equal(make([]).brook, null);
+  assert.equal(make([{...quest, verification_logic:"other"}]).brook, null);
+  assert.equal(make([quest]).brook.canTake, true);
+  assert.equal(make([{...quest, can_accept:false}]).brook.state, "ahead");
+  assert.equal(make([{...quest, user_challenge_status:"accepted"}]).brook.taken, true);
+  const old = {...quest, user_challenge_updated_at:"2020-01-01",user_challenge_status:"completed"};
+  const done = make([old]);
+  assert.equal(done.steps.length, 0);
+  assert.equal(done.brook.state, "done");
+  const waiting = make([{...quest,can_accept:false}]);
+  assert.notEqual(ladderSignature(waiting,false),ladderSignature(done,false));
+  assert.equal(make([{...old,id:"another",verification_logic:"other"}]).brook,null);
+}
+console.log("Brook encounters and expanded terraces ok");

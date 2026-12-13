@@ -9,6 +9,7 @@ const TAU = Math.PI * 2;
 // What a tap can hit
 
 export type PickInfo =
+  | { kind: "brook" }
   | { kind: "stone"; step: number }
   | { kind: "pad"; tier: number }
   | { kind: "gate" }

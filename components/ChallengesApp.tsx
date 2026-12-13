@@ -247,6 +247,7 @@ type ChallengesAppProps = {
   onChallengesViewed?: () => void;
   onTodayViewed?: () => void;
   onOpenFeedDrafts: () => void;
+  onOpenWishes: () => void;
   onOpenCore: () => void;
   /** Nova, for the hero of the trail. */
   onOpenNova?: () => void;
@@ -256,7 +257,7 @@ type ChallengesAppProps = {
   onRefresh: () => Promise<void>;
 };
 
-export default function ChallengesApp({ active, activeTab, challengesUnread = false, focusNextChallengeNonce = 0, focusChallengeId = null, onFocusedClosed, onChallengesViewed, onTodayViewed, onOpenFeedDrafts, onOpenCore, onOpenNova, onNavigateTesting, refreshNonce, todayUnread = false, onRefresh }: ChallengesAppProps) {
+export default function ChallengesApp({ active, activeTab, challengesUnread = false, focusNextChallengeNonce = 0, focusChallengeId = null, onFocusedClosed, onChallengesViewed, onTodayViewed, onOpenFeedDrafts, onOpenWishes, onOpenCore, onOpenNova, onNavigateTesting, refreshNonce, todayUnread = false, onRefresh }: ChallengesAppProps) {
   const [acceptedChallenges, setAcceptedChallenges] = useState<Challenge[]>([]);
   const [completedChallenges, setCompletedChallenges] = useState<Challenge[]>([]);
   const [availableChallenges, setAvailableChallenges] = useState<Challenge[]>([]);
@@ -1046,6 +1047,7 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
       {trailOpen ? (
         <TrailSceneHost
           viewActive={active}
+          onOpenWishes={onOpenWishes}
           onOpenChallenge={(id) => setRevealRequest(id)}
           onOpenTasks={() => { setAvailableOpen(true); window.scrollTo({ top: 0, behavior: "auto" }); }}
           onOpenCore={onOpenCore}

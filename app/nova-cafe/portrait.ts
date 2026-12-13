@@ -1,4 +1,5 @@
 import { Application, Graphics, MeshPlane, Sprite, Texture } from "pixi.js";
+import { cafePresence } from "./presence";
 import { eyeLayer } from "./eyes";
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -17,7 +18,8 @@ function weights(x: number, y: number) {
   const hair = smooth((Math.abs(x - 335) - 94) / 55)
     * smooth((1 - Math.hypot((x - 330) / 225, (y - 314) / 140)) * 3);
   const lip = smooth((42 - Math.hypot(x - 347, (y - 303) * 1.6)) / 18);
-  return { x, y, head, shoulders, brow, hair, lip };
+  const steam = smooth((1 - Math.hypot((x - 246) / 39, (y - 395) / 49)) * 1.8);
+  return { x, y, head, shoulders, brow, hair, lip, steam };
 }
 
 // Feather the existing smile at its edges, keeping the nose and jaw from the original pose.
@@ -74,31 +76,25 @@ export async function createPortrait(host: HTMLElement) {
   const points: (ReturnType<typeof weights> & { i: number })[] = [];
   for (let i = 0; i < base.data.length; i += 2) {
     const point = weights(base.data[i], base.data[i + 1]);
-    if (point.head || point.shoulders || point.hair) points.push({ ...point, i });
+    if (point.head || point.shoulders || point.hair || point.steam) points.push({ ...point, i });
   }
 
-  let time = 0, nextBlink = 1.6, repeat = false, nextLook = 2.4;
-  let tx = 0, ty = 0, gx = 0, gy = 0, hx = 0, hy = 0, tap = -5, smile = 0, lag = 0;
+  const presence = cafePresence();
+  let time = 0, nextBlink = 1.6, repeat = false;
+  let gx = 0, gy = 0, hx = 0, hy = 0, smile = 0, lag = 0;
+  let lean = 0, chin = 0, squint = 0;
   function follow(event: PointerEvent) {
     if (!app.ticker.started || !event.isPrimary) return;
     const rect = host.getBoundingClientRect();
     const scale = Math.max(rect.width / 640, rect.height / 960);
     const x = (event.clientX - rect.left - rect.width / 2) / scale + 320;
     const y = (event.clientY - rect.top - (rect.height - 960 * scale) * .2) / scale;
-    tx = Math.tanh((x - 340) / 110);
-    ty = Math.tanh((y - 235) / 145);
-    nextLook = time + 1.45;
-    if (event.type === "pointerdown") tap = time;
+    presence.notice(x, y, event.type === "pointerdown");
   }
 
   function pose(dt: number) {
     time += dt;
-    if (time >= nextLook) {
-      const away = !tx && !ty;
-      tx = away ? (Math.random() < .5 ? -.82 : .64) : 0;
-      ty = away ? Math.random() * .85 - .2 : 0;
-      nextLook = time + (away ? .65 + Math.random() : 1.8 + Math.random() * 3);
-    }
+    const target = presence.step(dt);
     const age = time - nextBlink;
     const closure = smooth(age / .085) * smooth((.235 - age) / .12);
     if (age > .235) {
@@ -107,34 +103,37 @@ export async function createPortrait(host: HTMLElement) {
     }
     // Eyes lead, then the head follows. A touch adds one small nod.
     const eyes = 1 - Math.exp(-dt * 22), neck = 1 - Math.exp(-dt * 4);
-    gx += (tx - gx) * eyes;
-    gy += (ty - gy) * eyes;
+    gx += (target.x - gx) * eyes;
+    gy += (target.y - gy) * eyes;
     hx += (gx - hx) * neck;
     hy += (gy - hy) * neck;
-    const nod = Math.sin(Math.PI * clamp((time - tap) / .52)) ** 2;
+    const posture = 1 - Math.exp(-dt * 2.7);
+    lean += (target.lean - lean) * posture;
+    chin += (target.chin - chin) * posture;
+    squint += (target.squint - squint) * neck;
     const breath = Math.sin(time * 1.42 + .23 * Math.sin(time * .65));
-    const tilt = hx * .024 + .009 * Math.sin(time * .91);
-    const sinceTap = time - tap;
-    const warmth = smooth(sinceTap / .35) * smooth((2.8 - sinceTap) / .95);
-    smile += (warmth - smile) * (1 - Math.exp(-dt * 14));
-    const surprise = Math.sin(Math.PI * clamp(sinceTap / .72));
+    const tilt = lean + hx * .024 + .009 * Math.sin(time * .91);
+    smile += (target.smile - smile) * (1 - Math.exp(-dt * 14));
     lag += (hx - lag) * (1 - Math.exp(-dt * 5));
     const swing = 8 * (lag - hx) + 1.3 * Math.sin(time * 1.6);
-    const lift = hy * 3 + nod * 4 - breath;
+    const lift = chin + hy * 3 + target.nod * 4 - breath;
     eyesLayer.sprite.position.set(340 + hx * 4, 310 + lift);
     eyesLayer.sprite.rotation = tilt;
-    eyesLayer.draw(gx, gy, closure, smile);
+    eyesLayer.draw(gx, gy, closure, Math.max(squint, smile));
     mouth.alpha = smooth((smile - .15) / .65);
     mouth.position.set(347 + hx * 4 + 7 * tilt, 303 + lift + 7 * tilt);
     mouth.rotation = tilt;
     mouth.scale.set(.84 + .16 * smile, .7 + .3 * smile);
     locks(hair, swing);
+    hair.position.set(hx * 3 + lean * 95, lift * .55);
+    const drift = Math.sin(time * 1.8) * 4;
+    const rise = Math.cos(time * 1.25) * 3;
     for (const p of points) {
       const x = p.x + p.head * (hx * 4 - (p.y - 310) * tilt);
       const y = p.y + p.head * (lift + (p.x - 340) * tilt)
         - p.shoulders * breath * 2.6;
-      base.data[p.i] = x + p.hair * swing + p.lip * (p.x - 347) * .17 * smile;
-      base.data[p.i + 1] = y - p.brow * (surprise * (p.x < 340 ? 3 : 4) + smile - closure)
+      base.data[p.i] = x + p.steam * drift + p.hair * swing + p.lip * (p.x - 347) * .17 * smile;
+      base.data[p.i + 1] = y + p.steam * rise - p.brow * (target.brows * (p.x < 340 ? 3 : 4) + smile - closure)
         - p.lip * Math.abs(p.x - 347) * .12 * smile;
     }
     base.update();

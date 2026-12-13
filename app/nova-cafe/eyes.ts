@@ -32,7 +32,7 @@ function eye(c: Brush, left: boolean, gazeX: number, gazeY: number, blink: numbe
     corner.addColorStop(1, "#cc805400");
     disc(c, 31, -3, 10, corner);
   }
-  const top = -14.5 + 27 * blink + smile * 2 * (1 - blink);
+  const top = -14.5 + 24.5 * blink + smile * 2 * (1 - blink);
   const bottom = 10 - 5 * smile * (1 - blink);
   const upper = (path: Path2D) => {
     path.moveTo(-21, 0);

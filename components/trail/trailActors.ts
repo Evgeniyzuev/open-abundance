@@ -217,7 +217,7 @@ export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
     },
     animate(dt, time, pose) {
       const w = pose.walk;
-      phase += dt * 12 * w;
+      phase += dt * 15 * w;
       carry += ((carrying ? 1 : 0) - carry) * Math.min(1, dt * 8);
       const swing = Math.sin(phase) * 0.78 * w;
       const idleSway = Math.sin(time * 1.7) * 0.04 * (1 - w);

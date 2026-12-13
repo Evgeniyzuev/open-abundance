@@ -55,7 +55,7 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
     return anchor;
   };
   const handAnchor = anchorOn(handBone, 0.12);
-  const hatAnchor = anchorOn(head, 0.68);
+  const hatAnchor = anchorOn(head, 0.58);
   hatAnchor.scale.setScalar(1.2 / SCALE);
   const handHolder = new THREE.Group();
   handAnchor.add(handHolder);
@@ -71,7 +71,7 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
   const mixer = new THREE.AnimationMixer(model);
   const idle = mixer.clipAction(source.animations.find((a) => a.name === "Idle")!).play();
   const walk = mixer.clipAction(source.animations.find((a) => a.name === "Walk")!).play();
-  walk.timeScale = WALK_RATE;
+  walk.timeScale = WALK_RATE * 0.47; // a calmer cadence (about 0.3 s a cycle): the full rate looked like fussing
   const carriedPose = carryArm.quaternion.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -CARRY_RAISE));
   let carrying = false;
   let carry = 0;
@@ -157,13 +157,16 @@ function findParts(mesh: THREE.SkinnedMesh): Parts | null {
   return { mesh, cap, jacket, shade, home: read(position), paint: read(color), centre };
 }
 
+const HAIR = new THREE.Color(0.045, 0.02, 0.03);
+
+/** Under a hat the knitted cap turns into hair of the same shape, so there is no bald head and nothing floats. */
 function setCapHidden(parts: Parts, hidden: boolean) {
-  const position = parts.mesh.geometry.attributes.position;
+  const color = parts.mesh.geometry.attributes.color;
   for (const i of parts.cap) {
-    if (hidden) position.setXYZ(i, parts.centre.x, parts.centre.y, parts.centre.z);
-    else position.setXYZ(i, parts.home[i * 3], parts.home[i * 3 + 1], parts.home[i * 3 + 2]);
+    if (hidden) color.setXYZ(i, HAIR.r, HAIR.g, HAIR.b);
+    else color.setXYZ(i, parts.paint[i * 3], parts.paint[i * 3 + 1], parts.paint[i * 3 + 2]);
   }
-  position.needsUpdate = true;
+  color.needsUpdate = true;
 }
 
 function setJacket(parts: Parts, hex: string | null) {

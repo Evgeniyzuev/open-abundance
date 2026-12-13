@@ -73,8 +73,11 @@ export type TrailEngineOptions = {
   onFound: (find: TrailFind) => void;
   /** Mushrooms to gather on the steps: the level (for the places) and the ones already picked. Cosmetic, nothing is paid. */
   forage: { level: number; taken: string[] };
-  /** A mushroom was picked: its id and kind. */
-  onForage: (id: string, kind: "red" | "tan" | "blue") => void;
+  /** A mushroom of the decor was picked. */
+  onForage: (id: string) => void;
+  /** A fish was caught at the pond, and the hero tried to fish without a rod. */
+  onFish: () => void;
+  onNeedRod: () => void;
 };
 
 export type TrailEngine = {
@@ -420,6 +423,9 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       state: () => ({ tier, x, y, z, mode, legs: legs.length, finale: finale?.stage ?? null }),
       slimePos: (id: number) => slimes.position(id),
       pickups: () => pickups.map((pickup) => ({ id: pickup.find.id, item: pickup.find.item, tier: pickup.find.tier, kind: pickup.find.kind, state: pickup.state, x: pickup.x, z: pickup.z })),
+      tapPond: () => tapPond(),
+      tapShroom: (id: string) => tapItem(id),
+      pond: () => (pond ? { x: pond.x, z: pond.z, r: pond.r, tier: pond.tier } : null),
       shrooms: () => shrooms.map((item) => ({ id: item.id, tier: item.tier, x: item.x, z: item.z, taken: item.taken })),
       chestFindTiers: () => [...chestFinds.keys()],
       pickPos: (kind: string, onTier?: number) => {
@@ -444,66 +450,92 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
 
   // Finds: from lying on a step (or coming out of a chest) to the hero's chest and into the backpack.
   const flyTarget = new THREE.Vector3();
-  // Mushrooms to gather: three on every step, in places that stay the same for the same person and level. A red one, a
-  // brown one and a rare blue one that glows. The tap walks the hero over; walking near also picks. Nothing is paid.
-  const FORAGE_KINDS = [
-    { kind: "red" as const, cap: "#e0453b", ring: "#ffd7a8" },
-    { kind: "tan" as const, cap: "#b98a52", ring: "#ffe9b8" },
-    { kind: "blue" as const, cap: "#5fb7ff", ring: "#9be8ff" }
-  ];
-  type Shroom = { id: string; kind: "red" | "tan" | "blue"; tier: number; x: number; z: number; mesh: THREE.Group; hit: THREE.Mesh | null; phase: number; taken: boolean };
-  const shrooms: Shroom[] = [];
-  if (!farewell) {
-    const taken = new Set(options.forage.taken);
-    const geometries = FORAGE_KINDS.map((spec) => mushroomGeometry(spec.cap));
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const ringGeometry = new THREE.RingGeometry(0.34, 0.44, 24);
-    for (let t = 0; t < layout.count; t += 1) {
-      FORAGE_KINDS.forEach((spec, index) => {
-        const id = `F${options.forage.level}:${t}:${spec.kind}`;
-        if (taken.has(id)) return;
-        const rng = mulberry32(hashSeed(`forage|${userId ?? ""}|${id}`));
-        const spot = freeSpot(layout, t, rng, { r: 0.5, edge: 1.1, avoid: kit.avoid[t], tries: 120 });
-        if (!spot) return;
-        const group = new THREE.Group();
-        group.position.set(spot.x, layout.tiers[t].tier.y, spot.z);
-        const body = new THREE.Mesh(geometries[index], material);
-        body.scale.setScalar(spec.kind === "blue" ? 3.6 : 3.0);
-        body.rotation.y = rng() * Math.PI * 2;
-        group.add(body);
-        const ring = new THREE.Mesh(ringGeometry, new THREE.MeshBasicMaterial({ color: spec.ring, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.03;
-        group.add(ring);
-        const hit = hitArea(new THREE.SphereGeometry(0.55, 6, 5), { kind: "item", id });
-        hit.position.y = 0.25;
-        group.add(hit);
-        pickables.push(hit);
-        kit.scene.add(group);
-        kit.avoid[t].push({ x: spot.x, z: spot.z, r: 0.5 });
-        shrooms.push({ id, kind: spec.kind, tier: t, x: spot.x, z: spot.z, mesh: group, hit, phase: rng() * Math.PI * 2, taken: false });
-      });
-    }
-  }
+  // The mushrooms of the decor can be picked: a tap on one, the hero walks over and it vanishes into the backpack counter
+  // (no sound). Fishing: with the rod in hand a tap on the pond sends the hero to the shore; after a while a fish bites.
+  type Shroom = { id: string; index: number; tier: number; x: number; z: number; taken: boolean };
+  const takenShrooms = new Set(options.forage.taken);
+  const shrooms: Shroom[] = farewell ? [] : kit.shrooms.map((item, index) => ({ id: `M${options.forage.level}:${item.tier}:${index}`, index, tier: item.tier, x: item.x, z: item.z, taken: takenShrooms.has(`M${options.forage.level}:${item.tier}:${index}`) }));
+  const hideShroom = (shroom: Shroom) => {
+    const mesh = kit.shroomMesh;
+    const info = kit.shrooms[shroom.index];
+    if (!mesh || !info) return;
+    mesh.setMatrixAt(shroom.index, new THREE.Matrix4().makeScale(0, 0, 0).setPosition(info.x, info.y, info.z));
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  for (const shroom of shrooms) if (shroom.taken) hideShroom(shroom);
   const pickShroom = (shroom: Shroom) => {
     if (shroom.taken) return;
     shroom.taken = true;
-    shroom.mesh.visible = false;
-    if (shroom.hit) {
-      const at = pickables.indexOf(shroom.hit);
-      if (at >= 0) pickables.splice(at, 1);
-      shroom.hit = null;
-    }
-    bursts.emit(spark.set(shroom.x, layout.tiers[shroom.tier].tier.y + 0.3, shroom.z), shroom.kind === "blue" ? "#9be8ff" : "#ffe2a0", 18, 0.7);
-    playUiSound("reward");
+    hideShroom(shroom);
+    bursts.emit(spark.set(shroom.x, layout.tiers[shroom.tier].tier.y + 0.2, shroom.z), "#ffe2a0", 10, 0.5);
     waveNow();
-    options.onForage(shroom.id, shroom.kind);
+    options.onForage(shroom.id);
   };
-  const checkShrooms = () => {
-    if (mode === "jump" || mode === "charge" || mode === "enter") return;
+  const shroomNear = (tierAt: number, px: number, pz: number, reach: number): Shroom | null => {
+    let best: Shroom | null = null;
+    let bestD = reach;
     for (const shroom of shrooms) {
-      if (!shroom.taken && shroom.tier === tier && Math.hypot(shroom.x - x, shroom.z - z) < 0.7) pickShroom(shroom);
+      if (shroom.taken || shroom.tier !== tierAt) continue;
+      const d = Math.hypot(shroom.x - px, shroom.z - pz);
+      if (d < bestD) { best = shroom; bestD = d; }
     }
+    return best;
+  };
+
+  let handKey: string | null = options.loadout.hand;
+  const pond = kit.pond;
+  let pondHit: THREE.Mesh | null = null;
+  if (pond && !farewell) {
+    pondHit = hitArea(new THREE.CylinderGeometry(pond.r + 0.3, pond.r + 0.3, 0.4, 14), { kind: "item", id: "pond" });
+    pondHit.position.set(pond.x, layout.tiers[pond.tier].tier.y + 0.1, pond.z);
+    kit.scene.add(pondHit);
+    pickables.push(pondHit);
+  }
+  type Fishing = { t: number; bite: number; float: THREE.Mesh; phase: "wait" | "bite" };
+  let fishing: Fishing | null = null;
+  const stopFishing = () => {
+    if (!fishing) return;
+    kit.scene.remove(fishing.float);
+    fishing.float.geometry.dispose();
+    (fishing.float.material as THREE.Material).dispose();
+    fishing = null;
+  };
+  const startFishing = () => {
+    if (!pond || handKey !== "rod" || fishing) return;
+    const angle = Math.atan2(z - pond.z, x - pond.x);
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: "#ff4d3d" }));
+    bob.position.set(pond.x + Math.cos(angle) * pond.r * 0.55, layout.tiers[pond.tier].tier.y + 0.08, pond.z + Math.sin(angle) * pond.r * 0.55);
+    kit.scene.add(bob);
+    fishing = { t: 0, bite: 2.5 + Math.random() * 3.5, float: bob, phase: "wait" };
+    yawTarget = Math.atan2(pond.x - x, pond.z - z);
+  };
+  const updateFishing = (dt: number, elapsed: number) => {
+    if (!fishing || !pond) return;
+    if (mode !== "idle" || handKey !== "rod") { stopFishing(); return; }
+    fishing.t += dt;
+    const baseY = layout.tiers[pond.tier].tier.y + 0.08;
+    if (fishing.phase === "wait") {
+      fishing.float.position.y = baseY + Math.sin(elapsed * 2.2) * 0.012;
+      if (fishing.t >= fishing.bite) { fishing.phase = "bite"; fishing.t = 0; }
+    } else {
+      // The float dips a few times, then the fish is on the hook.
+      fishing.float.position.y = baseY - Math.abs(Math.sin(fishing.t * 9)) * 0.06;
+      if (fishing.t >= 0.9) {
+        bursts.emit(spark.set(fishing.float.position.x, baseY + 0.1, fishing.float.position.z), "#bfe9ff", 22, 0.8);
+        waveNow();
+        stopFishing();
+        options.onFish();
+      }
+    }
+  };
+  const tapPond = () => {
+    if (!pond) return;
+    if (handKey !== "rod") { options.onNeedRod(); return; }
+    // Stand on the shore on the hero's side of the pond.
+    const angle = Math.atan2(z - pond.z, x - pond.x);
+    const goal = clampWalk(layout, pond.tier, pond.x + Math.cos(angle) * (pond.r + 0.75), pond.z + Math.sin(angle) * (pond.r + 0.75));
+    if (tier === pond.tier && Math.hypot(goal.x - x, goal.z - z) < 0.9) { startFishing(); return; }
+    goTo(pond.tier, goal.x, goal.z, { item: "pond" });
   };
   const beginFlight = (pickup: Pickup) => {
     if (pickup.state === "fly" || pickup.state === "done") return;
@@ -559,7 +591,6 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   };
   /** The hero walks over something lying on his step: it jumps into the backpack. */
   const checkPickups = () => {
-    checkShrooms();
     if (mode === "jump" || mode === "charge" || mode === "enter") return;
     for (const pickup of pickups) {
       if (pickup.state === "idle" && pickup.hit && pickup.find.tier === tier && Math.hypot(pickup.x - x, pickup.z - z) < 0.85) beginFlight(pickup);
@@ -579,6 +610,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   /** The backpack changed what the hero holds and wears. */
   const equip = (next: TrailLoadout) => {
     lastLoadout = toLoadout(next);
+    handKey = next.hand;
     hero.equip(lastLoadout);
     bursts.emit(spark.set(x, y + 1.0, z), "#ffffff", 16, 0.7);
   };
@@ -691,6 +723,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       options.onSelect({ kind: "stone", index: arrival.step });
       return;
     }
+    if (arrival?.item === "pond") { startFishing(); return; }
     if (arrival?.item !== undefined) {
       const shroom = shrooms.find((item) => item.id === arrival.item);
       if (shroom && !shroom.taken && shroom.tier === tier && Math.hypot(shroom.x - x, shroom.z - z) < 1.4) {
@@ -820,6 +853,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   };
 
   const tapItem = (id: string) => {
+    if (id === "pond") { tapPond(); return; }
     const shroom = shrooms.find((item) => item.id === id);
     if (shroom) { if (!shroom.taken) goTo(shroom.tier, shroom.x, shroom.z, { item: id }); return; }
     const pickup = pickups.find((item) => item.find.id === id);
@@ -906,6 +940,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     }
     if (hitGround) {
       const groundTier = Number(hitGround.object.userData.tier ?? 0);
+      const shroom = shroomNear(groundTier, hitGround.point.x, hitGround.point.z, 0.75);
+      if (shroom) { goTo(shroom.tier, shroom.x, shroom.z, { item: shroom.id }); return; }
       const clamped = clampWalk(layout, groundTier, hitGround.point.x, hitGround.point.z);
       // Keep the goal out of trees and rocks: the same push-out the walk uses, on that terrace.
       let gx = clamped.x;
@@ -1145,6 +1181,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     frameInfo.heroTier = tier;
     checkPickups();
     updatePickups(dt, time);
+    updateFishing(dt, time);
 
     // The camera keeps the angle the person gave it and follows the hero (or shows the whole mountain).
     cameraTarget.copy(cine.on ? (cine.follow ? (dressing ? dressFocus() : focusOf()) : cine.target) : overview ? mountain : focusOf());

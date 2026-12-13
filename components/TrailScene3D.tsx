@@ -9,7 +9,7 @@ import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/compo
 import { renderItemIcons } from "@/components/trail/trailItems";
 import { useEdgeSwipeBack } from "@/lib/historyLayer";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { EMPTY_FORAGE, collectFind, emptyPack, forageTotal, parseForage, pickForage, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailForage, type TrailPack as PackState } from "@/lib/trailPack";
+import { EMPTY_FORAGE, collectFind, emptyPack, catchFish, parseForage, pickMushroom, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailForage, type TrailPack as PackState } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
 import { trailTraits, TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
 import { groveKey, farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
@@ -181,7 +181,9 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
       finds: old ? [] : finds,
       onFound: (find) => foundRef.current(find),
       forage: { level: shown.level, taken: forageRef.current.taken },
-      onForage: (id, kind) => forageCb.current(id, kind),
+      onForage: (id) => forageCb.current(id),
+      onFish: () => fishCb.current(),
+      onNeedRod: () => rodCb.current(),
       chestOpenable: old ? false : chestOpenable,
       gate: old
         // The gate of the old mountain starts locked and opens in front of the hero.
@@ -273,14 +275,28 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
   const [forage, setForage] = useState<TrailForage>(() => { try { return parseForage(window.localStorage.getItem(forageKey)); } catch { return EMPTY_FORAGE; } });
   const forageRef = useRef(forage);
   forageRef.current = forage;
-  const onForage = (id: string, kind: "red" | "tan" | "blue") => {
-    const next = pickForage(forageRef.current, id, kind);
+  const saveForage = (next: TrailForage) => {
     forageRef.current = next;
     setForage(next);
     try { window.localStorage.setItem(forageKey, JSON.stringify(next)); } catch { /* storage off */ }
-    setToast(trailUi("shroomFound", locale, { kind: trailUi(kind === "red" ? "shroomRed" : kind === "tan" ? "shroomTan" : "shroomBlue", locale), total: forageTotal(next) }));
-    trackProductEvent("trail_forage", { kind });
   };
+  const onForage = (id: string) => {
+    const next = pickMushroom(forageRef.current, id);
+    saveForage(next);
+    setToast(trailUi("shroomFound", locale, { total: next.mushrooms }));
+    trackProductEvent("trail_forage", { kind: "mushroom" });
+  };
+  const onFish = () => {
+    const next = catchFish(forageRef.current);
+    saveForage(next);
+    setToast(trailUi("fishCaught", locale, { total: next.fish }));
+    trackProductEvent("trail_forage", { kind: "fish" });
+  };
+  const onNeedRod = () => setToast(trailUi("needRod", locale));
+  const fishCb = useRef(onFish);
+  fishCb.current = onFish;
+  const rodCb = useRef(onNeedRod);
+  rodCb.current = onNeedRod;
   const forageCb = useRef(onForage);
   forageCb.current = onForage;
   const [soundOn, setSoundOn] = useState(false);

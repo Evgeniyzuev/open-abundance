@@ -55,6 +55,11 @@ export type Kit = {
   thin: number;
   /** The step the person's Core stands on: the living things (birds, butterflies, slimes) gather around it. */
   focus: number;
+  /** The mushrooms of the decor (same order as the instances of `shroomMesh`): the hero can pick them. */
+  shrooms: Array<{ tier: number; x: number; y: number; z: number; s: number; ry: number }>;
+  shroomMesh: THREE.InstancedMesh | null;
+  /** The pond, once built. */
+  pond: Pond | null;
 };
 
 export function createKit(scene: THREE.Scene, quality: TrailQuality, layout: TrailLayout, focus = 0): Kit {
@@ -67,7 +72,10 @@ export function createKit(scene: THREE.Scene, quality: TrailQuality, layout: Tra
     blockers: layout.tiers.map(() => []),
     rngs: layout.tiers.map((_, index) => mulberry32(1000 + index * 77)),
     thin: Math.min(1, 12 / layout.tiers.length),
-    focus
+    focus,
+    shrooms: [],
+    shroomMesh: null,
+    pond: null
   };
 }
 
@@ -461,7 +469,11 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
     }
     for (let i = 0; i < n(recipe.mushrooms); i += 1) {
       const spot = place(kit, index, 0.15, { zone: "any", gap: 0.4 });
-      if (spot) bag.mushroom.push({ x: spot.x, y, z: spot.z, s: 0.8 + rng() * 1.0, ry: rng() * TAU });
+      if (spot) {
+        const item = { x: spot.x, y, z: spot.z, s: 0.8 + rng() * 1.0, ry: rng() * TAU };
+        bag.mushroom.push(item);
+        kit.shrooms.push({ tier: index, ...item });
+      }
     }
     for (let i = 0; i < n(recipe.crystals); i += 1) {
       const spot = place(kit, index, 0.5, { zone: i % 3 ? "sides" : "any", block: true, edge: 0.9 });
@@ -595,7 +607,8 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
   }
   add(makeInstanced(new THREE.CylinderGeometry(0.012, 0.014, 0.22, 4).translate(0, 0.11, 0), new THREE.MeshLambertMaterial({ color: "#4f9b45" }), bag.stem));
   add(makeInstanced(bloomGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xffffff, emissive: new THREE.Color("#ffffff"), emissiveIntensity: 0.12 }), bag.head));
-  add(makeInstanced(mushroomGeometry(), soft, bag.mushroom, { cast: true }));
+  kit.shroomMesh = makeInstanced(mushroomGeometry(), soft, bag.mushroom, { cast: true });
+  add(kit.shroomMesh);
   const crystalMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#3f8fff"), emissiveIntensity: 0.55 });
   add(makeInstanced(crystalGeometry(), crystalMaterial, bag.crystal, { cast: true }));
   add(makeInstanced(pillarGeometry(), foliage, bag.pillar, { cast: true }));
@@ -753,7 +766,9 @@ export function buildPond(kit: Kit): Pond | null {
     lilies.forEach((lily, i) => { lily.position.y = 0.045 + Math.sin(time * 1.4 + i) * 0.006; });
     mist.forEach((puff, i) => { puff.material.opacity = 0.35 + Math.sin(time * 1.6 + i) * 0.12; });
   });
-  return { x: px, z: pz, r: radius, tier: 0 };
+  const pond: Pond = { x: px, z: pz, r: radius, tier: 0 };
+  kit.pond = pond;
+  return pond;
 }
 
 export function buildBanners(kit: Kit) {

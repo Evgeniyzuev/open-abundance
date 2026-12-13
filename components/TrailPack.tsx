@@ -2,7 +2,7 @@
 
 import { Lock, X } from "lucide-react";
 import { useState } from "react";
-import { TRAIL_ITEMS, forageTotal, itemName, itemsOfSlot, lockedAtLevel, type TrailForage, type TrailItem, type TrailPack as PackState } from "@/lib/trailPack";
+import { TRAIL_ITEMS, itemName, itemsOfSlot, lockedAtLevel, type TrailForage, type TrailItem, type TrailPack as PackState } from "@/lib/trailPack";
 import { trailUi, type TrailTextKey } from "@/lib/trailScene";
 
 type Tab = "hand" | "wear";
@@ -52,6 +52,20 @@ export default function TrailPack({ locale, pack, level, fresh, icons, traveler,
         ))}
       </div>
       <div className="trail-pack-grid" role="group" aria-label={ui("packTip")}>
+        {tab === "hand" && forage.mushrooms > 0 ? (
+          <div className="trail-pack-tile is-count" role="img" aria-label={`${ui("mushroomsName")}: ${forage.mushrooms}`}>
+            <span className="trail-pack-pic" aria-hidden="true">🍄</span>
+            <span className="trail-pack-name">{ui("mushroomsName")}</span>
+            <i className="trail-pack-mark is-count" aria-hidden="true">{forage.mushrooms}</i>
+          </div>
+        ) : null}
+        {tab === "hand" && forage.fish > 0 ? (
+          <div className="trail-pack-tile is-count" role="img" aria-label={`${ui("fishName")}: ${forage.fish}`}>
+            <span className="trail-pack-pic" aria-hidden="true">🐟</span>
+            <span className="trail-pack-name">{ui("fishName")}</span>
+            <i className="trail-pack-mark is-count" aria-hidden="true">{forage.fish}</i>
+          </div>
+        ) : null}
         {items.map((item) => {
           const found = pack.found.includes(item.key);
           const on = pack[item.slot] === item.key;
@@ -78,7 +92,6 @@ export default function TrailPack({ locale, pack, level, fresh, icons, traveler,
       </div>
       <footer className="trail-pack-foot">
         <p>{pack.found.length === 0 ? ui("packEmpty") : pack.found.length >= TRAIL_ITEMS.length - locked && locked > 0 ? ui("packMore") : ""}</p>
-        {forageTotal(forage) > 0 ? <p>{ui("forageLine", { red: forage.red, tan: forage.tan, blue: forage.blue })}</p> : null}
         <button type="button" className={traveler ? "is-on" : undefined} aria-pressed={traveler} onClick={onTraveler}>{ui("heroTraveler")}</button>
         <button type="button" disabled={!wearing} onClick={onTakeOff}>{ui("packOff")}</button>
       </footer>

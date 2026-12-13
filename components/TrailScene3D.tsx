@@ -9,7 +9,7 @@ import { startTrailEngine, type TrailEngine, type TrailSelection } from "@/compo
 import { renderItemIcons } from "@/components/trail/trailItems";
 import { useEdgeSwipeBack } from "@/lib/historyLayer";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { EMPTY_FORAGE, collectFind, emptyPack, catchFish, parseForage, pickMushroom, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, type TrailFind, type TrailForage, type TrailPack as PackState } from "@/lib/trailPack";
+import { EMPTY_FORAGE, collectFind, emptyPack, catchFish, parseForage, pickMushroom, equipItem, itemName, loadoutOf, markSeen, parseTrailPack, planFinds, serializeTrailPack, takeOffAll, trailItem, trailPackKey, unseenCount, withRod, type TrailFind, type TrailForage, type TrailPack as PackState } from "@/lib/trailPack";
 import { playUiSound } from "@/lib/ui/sound";
 import { trailTraits, TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
 import { groveKey, farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
@@ -110,8 +110,8 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
   // The backpack: what was found, what the hero holds and wears. It lives on this device; every change is written at once
   // (a find that lands while the scene closes must not be lost). What lies where on this mountain is decided once per opening.
   const [pack, setPack] = useState<PackState>(() => {
-    if (typeof window === "undefined") return emptyPack();
-    try { return parseTrailPack(window.localStorage.getItem(trailPackKey(userId))); } catch { return emptyPack(); }
+    if (typeof window === "undefined") return withRod(emptyPack());
+    try { return withRod(parseTrailPack(window.localStorage.getItem(trailPackKey(userId)))); } catch { return withRod(emptyPack()); }
   });
   const packRef = useRef(pack);
   const commitPack = (next: PackState) => {

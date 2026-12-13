@@ -44,6 +44,12 @@ export default function TrailPack({ locale, pack, level, fresh, icons, traveler,
         </div>
         <button type="button" className="trail-pack-x" aria-label={ui("close")} onClick={onClose}><X size={18} /></button>
       </header>
+      {forage.mushrooms > 0 || forage.fish > 0 ? (
+        <p className="trail-pack-gathered">
+          {forage.mushrooms > 0 ? <span>🍄 {ui("mushroomsName")}: <b>{forage.mushrooms}</b></span> : null}
+          {forage.fish > 0 ? <span>🐟 {ui("fishName")}: <b>{forage.fish}</b></span> : null}
+        </p>
+      ) : null}
       <div className="trail-pack-tabs" role="tablist">
         {(["hand", "wear"] as const).map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>
@@ -52,20 +58,6 @@ export default function TrailPack({ locale, pack, level, fresh, icons, traveler,
         ))}
       </div>
       <div className="trail-pack-grid" role="group" aria-label={ui("packTip")}>
-        {tab === "hand" && forage.mushrooms > 0 ? (
-          <div className="trail-pack-tile is-count" role="img" aria-label={`${ui("mushroomsName")}: ${forage.mushrooms}`}>
-            <span className="trail-pack-pic" aria-hidden="true">🍄</span>
-            <span className="trail-pack-name">{ui("mushroomsName")}</span>
-            <i className="trail-pack-mark is-count" aria-hidden="true">{forage.mushrooms}</i>
-          </div>
-        ) : null}
-        {tab === "hand" && forage.fish > 0 ? (
-          <div className="trail-pack-tile is-count" role="img" aria-label={`${ui("fishName")}: ${forage.fish}`}>
-            <span className="trail-pack-pic" aria-hidden="true">🐟</span>
-            <span className="trail-pack-name">{ui("fishName")}</span>
-            <i className="trail-pack-mark is-count" aria-hidden="true">{forage.fish}</i>
-          </div>
-        ) : null}
         {items.map((item) => {
           const found = pack.found.includes(item.key);
           const on = pack[item.slot] === item.key;

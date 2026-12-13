@@ -1084,8 +1084,6 @@
 .trail-pack-img { display: block; width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; background-size: contain; }
 .trail-pack-name { display: block; flex: none; width: 100%; height: 2.3em; overflow: hidden; font-size: 0.7rem; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .trail-pack-mark { position: absolute; top: 4px; left: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #ff9a3d; color: #fff; font-size: 0.7rem; font-style: normal; font-weight: 900; }
-.trail-pack-tile.is-count { cursor: default; }
-.trail-pack-mark.is-count { left: auto; right: 5px; width: auto; min-width: 20px; padding: 0 5px; border-radius: 10px; background: #6a5fd6; }
 .trail-pack-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; padding-top: 6px; }
 .trail-pack-foot p { flex: 1 1 100%; }
 .trail-pack-foot p:empty { display: none; }
@@ -1136,3 +1134,5 @@
   .trail-scene-news, .trail-scene-toast, .trail-pack { animation: none; }
 }
 .path-scenes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.trail-pack-gathered { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0 2px; font-size: 0.82rem; font-weight: 700; color: #4a4478; }
+.trail-pack-gathered b { color: #2e2760; font-weight: 900; }

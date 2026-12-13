@@ -195,3 +195,8 @@ export const pickMushroom = (forage: TrailForage, id: string): TrailForage =>
   forage.taken.includes(id) ? forage : { ...forage, taken: [...forage.taken, id].slice(-3000), mushrooms: forage.mushrooms + 1 };
 
 export const catchFish = (forage: TrailForage): TrailForage => ({ ...forage, fish: forage.fish + 1 });
+
+/** The fishing rod is always in the backpack: it does not have to be found. */
+export function withRod(pack: TrailPack): TrailPack {
+  return pack.found.includes("rod") ? pack : { ...pack, found: ["rod", ...pack.found], seen: [...pack.seen, "rod"] };
+}

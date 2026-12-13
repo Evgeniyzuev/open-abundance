@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { wishLevelForPrice } from "@/lib/wishPrice";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
 import { getAuthenticatedUser } from "@/lib/serverSupabase";
 
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   const db = supabase as unknown as Db;
 
   const [wishes, likes, own, noticed] = await Promise.all([
-    db.from("wishes").select("id,title,status,image_url,category,cloned_from_wish_id,original_wish_id,created_at").eq("owner_user_id", user.id).is("deleted_at", null).in("status", ["active", "completed"]).order("created_at", { ascending: false }).limit(24),
+    db.from("wishes").select("id,title,status,difficulty_level,target_amount,target_currency,image_url,category,cloned_from_wish_id,original_wish_id,created_at").eq("owner_user_id", user.id).is("deleted_at", null).in("status", ["active", "completed"]).order("created_at", { ascending: false }).limit(200),
     db.from("feed_post_likes").select("post_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(24),
     db.from("feed_posts").select("id,title,body,post_type,published_at").eq("author_user_id", user.id).is("deleted_at", null).eq("status", "published").order("published_at", { ascending: false }).limit(16),
     db.from("noticed_entries").select("id,text,action,created_at").eq("user_id", user.id).eq("status", "active").order("created_at", { ascending: false }).limit(12)
@@ -41,7 +42,15 @@ export async function GET(request: NextRequest) {
   const likedById = new Map(((liked.data ?? []) as Array<{ id: string; title: string | null; body: string | null; post_type: string }>).map((row) => [row.id, row]));
 
   return NextResponse.json({
-    wishes: ((wishes.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    islandWishes: ((wishes.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+      id: String(row.id),
+      title: clip(row.title),
+      done: row.status === "completed",
+      level: row.target_currency === "USD" && Number(row.target_amount) > 0
+        ? wishLevelForPrice(Number(row.target_amount))
+        : Number(row.difficulty_level ?? 0)
+    })),
+    wishes: ((wishes.data ?? []) as Array<Record<string, unknown>>).slice(0, 24).map((row) => ({
       id: String(row.id),
       title: clip(row.title),
       done: row.status === "completed",

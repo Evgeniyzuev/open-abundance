@@ -358,3 +358,41 @@
     opacity: 0;
   }
 }
+.archipelago .range select {
+  min-width: 0;
+  flex: 1;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 12px;
+  color: #1553a4;
+  background: #e8f2ff;
+  font: 600 14px system-ui;
+  margin: 4px 0;
+}
+.archipelago .range select:first-child {
+  color: #a72961;
+  background: #ffedf5;
+}
+.archipelago .goal-pin span {
+  width: auto;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 20px;
+  transform: none;
+  padding: 0 5px;
+  color: white;
+  font: 700 14px system-ui;
+}
+.archipelago .goal-pin.wish span {
+  background: #c33271;
+}
+.archipelago .goal-pin.ahead span {
+  background: #536581;
+  border-style: dashed;
+}
+.archipelago .goal-pin.chosen span {
+  box-shadow: 0 0 0 5px #ffcb48;
+}
+.archipelago .info h2 {
+  overflow-wrap: anywhere;
+}

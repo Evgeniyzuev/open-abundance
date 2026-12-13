@@ -886,6 +886,7 @@ export default function AppNavigation() {
         <div className="app-view" hidden={!showHome}>
           {pathHome ? (
             <PathHome
+              key={user?.id ?? "guest"}
               active={showHome}
               refreshNonce={refreshNonce}
               onOpenChallenge={(id) => { questFromPathRef.current = true; openJourneyChallenge(id); }}

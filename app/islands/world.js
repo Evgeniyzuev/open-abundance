@@ -1,3 +1,4 @@
+import { personalMap } from "./personal";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { miniature } from "./land";
@@ -43,22 +44,33 @@ const themes = [
   ["beach", "Путешествие вдоль берега", "Отметь три остановки на карте."],
   ["stars", "Снять Млечный Путь", "Найди место без городской засветки."],
 ];
-const places = [
-  themes[0],
-  ...Array.from(
-    {
-      length: Array.from({ length: MAX_LEVEL + 1 }, (_, n) => slots(n)).reduce(
-        (a, b) => a + b,
-        0,
-      ),
-    },
-    (_, i) =>
-      themes[1 + ((i * 7 + Math.floor(i / 6) * 2) % (themes.length - 1))],
-  ),
-];
+function buildPlaces(max) {
+  return [
+    themes[0],
+    ...Array.from(
+      {
+        length: Array.from({ length: max + 1 }, (_, n) => slots(n)).reduce(
+          (a, b) => a + b,
+          0,
+        ),
+      },
+      (_, i) =>
+        themes[1 + ((i * 7 + Math.floor(i / 6) * 2) % (themes.length - 1))],
+    ),
+  ];
+}
 const vec = (...a) => new T.Vector3(...a);
-/** @param {HTMLElement} root @param {number} [initialLevel] @param {(() => void) | null} [onExit] */
-export function mountIslands(root, initialLevel = 1, onExit = null) {
+/** @param {HTMLElement} root @param {number} [initialLevel] @param {(() => void) | null} [onExit] @param {{points: import("../../lib/islandPoints").IslandPoint[],open:(point:import("../../lib/islandPoints").IslandPoint)=>void} | null} [profile] */
+export function mountIslands(
+  root,
+  initialLevel = 1,
+  onExit = null,
+  profile = null,
+) {
+  const max = profile
+    ? Math.max(MAX_LEVEL, initialLevel, ...profile.points.map((p) => p.level))
+    : MAX_LEVEL;
+  const places = buildPlaces(max);
   const exit = onExit
     ? '<button class="glass" data-exit aria-label="Вернуться на Путь">‹ Путь</button>'
     : '<b class="glass">Острова</b>';
@@ -171,7 +183,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     );
   }
   const coordinates = [{ level: 0, slot: 0 }];
-  for (let level = 3; level <= MAX_LEVEL; level++)
+  for (let level = 3; level <= max; level++)
     for (let slot = 0; slot < slots(level); slot++)
       coordinates.push({ level, slot });
   const islands = places.map(([kind, name, desc], i) => {
@@ -281,12 +293,13 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     const pin = document.createElement("button");
     pin.className = "pin";
     pin.innerHTML = "<span><i>✦</i></span>";
-    $(".markers").append(pin);
+    if (!profile) $(".markers").append(pin);
     const snow = kind === "peaks" || kind === "stars",
       coast = kind === "beach";
     const species = snow ? 2 : coast ? 1 : 0;
     group.scale.set(sx, 1, sz);
     const entry = {
+      slot,
       species,
       reward:
         kind === "japan"
@@ -338,14 +351,42 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     refresh();
   };
   const finds = new Set();
-  let level = T.MathUtils.clamp(Math.floor(initialLevel) || 1, 1, MAX_LEVEL),
-    radius = worldRadius(level),
+  let level = profile
+      ? initialLevel
+      : T.MathUtils.clamp(Math.floor(initialLevel) || 1, 1, MAX_LEVEL),
+    radius = worldRadius(Math.max(0.55, level)),
     selected = null,
     flight = null,
     frame,
     width,
     height,
+    dockTop,
     fit;
+  const allRadius = Math.max(
+    1,
+    level,
+    ...(profile?.points.map((p) => p.level) ?? []),
+  );
+  const personal = profile
+    ? personalMap(
+        root,
+        profile,
+        islands,
+        level,
+        (island, position) => {
+          if (!island) {
+            controls.minDistance = 4.5;
+            move(vec(0, 0, 0), fit * worldRadius(allRadius) * 1.14, true);
+          } else if (!island.level && position) {
+            selected = island;
+            controls.minDistance = 4.5;
+            move(position, fit * 3);
+            refresh();
+          } else choose(island);
+        },
+        reset,
+      )
+    : null;
   function move(target, distance, reset = false) {
     const dir = reset
       ? vec(0, 0.7, 0.714)
@@ -377,6 +418,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
   window.visualViewport?.addEventListener("scroll", fitViewport);
   function resize() {
     width = root.clientWidth;
+    dockTop = $(".dock").offsetTop;
     height = root.clientHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
     renderer.setSize(width, height);
@@ -392,11 +434,11 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     );
     camera.updateProjectionMatrix();
     fit = 1 / Math.min(camera.aspect * 0.35, 0.245);
-    controls.maxDistance = fit * worldRadius(MAX_LEVEL) * 1.6;
+    controls.maxDistance = fit * worldRadius(max) * 1.6;
   }
   function overview() {
     controls.minDistance = 4.5;
-    move(vec(0, 0, 0), fit * worldRadius(level) * 1.14, true);
+    move(vec(0, 0, 0), fit * worldRadius(Math.max(1, level)) * 1.14, true);
   }
   function choose(item) {
     selected = item;
@@ -420,6 +462,12 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     refresh();
   }
   function refresh() {
+    if (personal) {
+      $("#rank").textContent = "Core " + level;
+      personal.render(selected);
+      resize();
+      return;
+    }
     const count = islands.filter((x) => x.level > 0 && x.level <= level).length;
     $("#rank").textContent = "Радиус " + level;
 
@@ -490,6 +538,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     resize();
   }
   function reset() {
+    personal?.clear();
     selected = null;
     down = null;
     fitViewport();
@@ -511,18 +560,22 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     if (selected === islands[0]) choose(selected);
     else if (!selected) move(vec(0, 0, 0), fit * worldRadius(level) * 1.14);
   }
-  $("input").oninput = (e) => change(+e.target.value);
-  $(".next").onclick = () => {
-    if (selected && selected.level > level) {
-      change(selected.level);
-      choose(selected);
-    } else if (selected) reset();
-    else if (level === MAX_LEVEL) {
-      change(1);
-      overview();
-    } else change(level + 1);
+  if (!personal) $("input").oninput = (e) => change(+e.target.value);
+  if (!personal)
+    $(".next").onclick = () => {
+      if (selected && selected.level > level) {
+        change(selected.level);
+        choose(selected);
+      } else if (selected) reset();
+      else if (level === MAX_LEVEL) {
+        change(1);
+        overview();
+      } else change(level + 1);
+    };
+  $("[data-home]").onclick = () => {
+    personal?.clear();
+    choose(islands[0]);
   };
-  $("[data-home]").onclick = () => choose(islands[0]);
   $("[data-reset]").onclick = reset;
   for (const [selector, mult] of [
     ["[data-in]", 0.75],
@@ -610,8 +663,10 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
       islands.filter((x) => x.group.visible).map((x) => x.body),
       false,
     )[0];
-    if (hit) choose(islands.find((x) => x.body === hit.object));
-    else if (selected) reset();
+    if (hit) {
+      personal?.clear();
+      choose(islands.find((x) => x.body === hit.object));
+    } else if (selected) reset();
   };
   refresh();
   camera.position.set(0, 0.7, 0.714).multiplyScalar(fit * radius * 1.14);
@@ -654,7 +709,8 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
     scene.fog.far = dist * 2.25;
     // Let the wave spread before the camera has finished backing away.
     radius +=
-      (worldRadius(level) - radius) * (reduced ? 1 : 1 - Math.exp(-dt * 8));
+      (worldRadius(Math.max(0.55, level)) - radius) *
+      (reduced ? 1 : 1 - Math.exp(-dt * 8));
     boundary.value = radius;
     darkness.value = night ? 1 : 0;
     ring.scale.setScalar(radius);
@@ -671,8 +727,9 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
       level,
     );
     const twilight = shutters(night, dt, t, reduced, dist);
-    const top = develop(level, finds, twilight, dist, t);
-    const orb = 0.72 * growthFactor(level);
+    const visualLevel = T.MathUtils.clamp(level, 1, MAX_LEVEL);
+    const top = develop(visualLevel, finds, twilight, dist, t);
+    const orb = 0.72 * growthFactor(visualLevel);
     core.scale.setScalar(orb);
     core.position.y = top + 0.28 + 0.54 * orb + 0.065 * Math.sin(t * 2);
 
@@ -713,6 +770,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
         s.visible = reveal < 1;
         s.material.opacity = 0.72 * (1 - reveal);
       });
+      if (personal) continue;
       const anchor = group.position.clone();
       anchor.y += item.size * 1.14;
       anchor.project(camera);
@@ -745,6 +803,7 @@ export function mountIslands(root, initialLevel = 1, onExit = null) {
           "px,0)";
       }
     }
+    personal?.draw(camera, width, height, dockTop);
     renderer.render(scene, camera);
   }
   frame = requestAnimationFrame(animate);

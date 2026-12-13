@@ -1,5 +1,6 @@
 "use client";
 
+import { islandPoints, type IslandWish } from "@/lib/islandPoints";
 import PathHomeSky from "@/components/PathHomeSky";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -39,7 +40,7 @@ type CallsPayload = {
   mine?: Array<{ id: string; status: string; reward: number; call: { kind: "call" | "mission"; title: string; baseReward: number } | null }>;
   missions?: Array<{ id: string; baseReward: number }>;
 };
-type MapPayload = { wishes?: Array<MapItem & { done: boolean }>; caught?: MapItem[]; own?: MapItem[]; notes?: MapItem[] };
+type MapPayload = { islandWishes?: IslandWish[]; wishes?: Array<MapItem & { done: boolean }>; caught?: MapItem[]; own?: MapItem[]; notes?: MapItem[] };
 type StoredLife = { look?: LifeLook; answers?: LifeAnswers; main?: { sphere?: string } | null };
 
 /** The card's picture when a star has none: the kind's icon on its colour. */
@@ -93,7 +94,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const [mapData, setMapData] = useState<MapPayload | null>(null);
   const [selected, setSelected] = useState<Star | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
-  const [islandLevel, setIslandLevel] = useState<number | null>(null);
+  const [islandOwner, setIslandOwner] = useState<string | null>(null);
+  const points = useMemo(() => islandPoints(mapData?.islandWishes ?? [], rows ?? []), [rows, mapData]);
   const [trailOpen, setTrailOpen] = useState(false);
   const router = useRouter();
   const { state: chest } = useChestState(refreshNonce);
@@ -182,7 +184,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   // Leaving Home (a tab, Back) closes its sheets, so they do not wait on a hidden screen.
   useEffect(() => {
     if (active) return;
-    setIslandLevel(null);
+    setIslandOwner(null);
     setSelected(null);
     setChestOpen(false);
   }, [active]);
@@ -355,13 +357,21 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
               <Mountain size={16} aria-hidden="true" />{trailUi("open3d", locale)}
             </button>
           ) : null}
-          {locale === "ru" && (
-            <button type="button" className="path-trail-open" onClick={() => setIslandLevel(core?.level ?? cachedLevel ?? 1)}>
-              <Sparkles size={16} aria-hidden="true" />Острова · демо
+          {locale === "ru" && userId && (
+            <button type="button" className="path-trail-open" disabled={!rows || !mapData || (core?.level == null && cachedLevel == null)} onClick={() => setIslandOwner(userId)}>
+              <Sparkles size={16} aria-hidden="true" />Острова
             </button>
           )}
         </div>
-        {active && islandLevel !== null && <IslandSceneHost level={islandLevel} onClose={() => setIslandLevel(null)} />}
+        {active && islandOwner && islandOwner === userId && (
+          <IslandSceneHost level={core?.level ?? cachedLevel ?? 0} points={points}
+            onClose={() => setIslandOwner(null)}
+            onOpen={(point) => {
+              setIslandOwner(null);
+              if (point.kind === "wish") onOpenWish(point.id);
+              else onOpenChallenge(point.id);
+            }} />
+        )}
       </div>
 
       <div className="path-next">

@@ -13,8 +13,14 @@ export function createFace() {
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
-    const x = position.getX(i) * (1 - 0.23 * Math.max(0, -y) ** 1.5);
+    const x = position.getX(i) * (1 - 0.37 * Math.max(0, -y) ** 1.8);
     position.setX(i, x);
+    if (position.getZ(i) > 0) {
+      const nose =
+        0.082 * Math.exp(-((x / 0.096) ** 2 + ((y + 0.32) / 0.115) ** 2)) +
+        0.044 * Math.exp(-((x / 0.088) ** 2 + ((y + 0.18) / 0.21) ** 2));
+      position.setZ(i, position.getZ(i) + nose);
+    }
     uv.setXY(i, position.getZ(i) > 0 ? 0.5 + x * 0.5 : 0, 0.5 + y * 0.5);
   }
   geometry.computeVertexNormals();
@@ -58,7 +64,11 @@ export function createFace() {
     round: number,
     stage: boolean,
   ) {
-    c.fillStyle = "#ffcfac";
+    const skin = c.createRadialGradient(256, 279, 80, 256, 269, 270);
+    skin.addColorStop(0, "#ffe0ce");
+    skin.addColorStop(0.68, "#ffcfba");
+    skin.addColorStop(1, "#e89587");
+    c.fillStyle = skin;
     c.fillRect(0, 0, 512, 512);
     c.lineCap = "round";
     const wow = p.mood === "wow",
@@ -66,17 +76,27 @@ export function createFace() {
       laugh = p.mood === "laugh";
     for (const side of [-1, 1]) {
       c.save();
-      c.translate(256 + side * 96, 290);
+      c.translate(256 + side * 95, 270);
       c.scale(side, 1);
-      const blush = c.createRadialGradient(25, 57, 1, 25, 57, 64);
-      blush.addColorStop(0, "#ff6e79a8");
+      c.rotate(-0.083);
+      const blush = c.createRadialGradient(28, 62, 1, 28, 62, 64);
+      blush.addColorStop(0, "#fc687c89");
       blush.addColorStop(1, "#ff938000");
-      oval(25, 57, 68, 43, blush);
+      oval(28, 62, 71, 51, blush);
       const shut = Math.max(p.blink, side === 1 ? p.wink : 0, laugh ? 1 : 0);
-      const y = wow ? -88 : focus ? -54 : -71 - (side === -1 ? 12 * p.wink : 0);
-      arc(-43, y + (focus ? 14 : 0), 4, y - 27, 55, y + 4, 10, "#563032");
-      const h = (wow ? 53 : focus ? 29 : 41) * (1 - shut);
-      if (h < 6) arc(-44, 2, 0, -29, 52, 1, 9, ink);
+      const y = wow ? -77 : focus ? -45 : -58 - (side === -1 ? 12 * p.wink : 0);
+      c.beginPath();
+      c.moveTo(-44, y + (focus ? 14 : 0));
+      c.quadraticCurveTo(22, y - 29, 66, y + 3);
+      c.quadraticCurveTo(28, y - 16, -43, y + 8 + (focus ? 14 : 0));
+      c.fillStyle = stage ? "#482037" : "#774136";
+      c.fill();
+      const shadow = c.createRadialGradient(8, -13, 4, 8, -13, 68);
+      shadow.addColorStop(0, "#b64f58a6");
+      shadow.addColorStop(1, "#d5616300");
+      oval(8, -14, 70, 44, shadow);
+      const h = (wow ? 36 : focus ? 17 : 26) * (1 - shut);
+      if (h < 6) arc(-48, 2, 0, -22, 52, 1, 7, ink);
       else {
         c.save();
         c.beginPath();
@@ -87,43 +107,89 @@ export function createFace() {
         c.fill();
         c.clip();
         const x = -2 + side * p.glance * 12;
-        const iris = c.createLinearGradient(0, -35, 0, 38);
+        const iris = c.createLinearGradient(0, -24, 0, 24);
         iris.addColorStop(0, "#10192c");
         iris.addColorStop(0.63, stage ? "#8658cf" : "#368775");
         iris.addColorStop(1, stage ? "#ffbbf4" : "#d4ed88");
-        oval(x, 0, 37, 44, ink);
-        oval(x, 0, 34, 41, iris);
-        oval(x, -5, 22, 29, "#18172b");
-        oval(x - side * 14, -19, 10, 10, "white");
-        oval(x + side * 13, 14, 4, 4, "#fff9e2");
+        oval(x, 0, 27, 29, ink);
+        oval(x, 0, 24, 27, iris);
+        oval(x, -5, 14, 18, "#18172b");
+        oval(x - side * 10, -12, 6, 6, "white");
+        oval(x + side * 9, 12, 3, 3, "#fff9e2");
         c.restore();
         c.beginPath();
         c.moveTo(-53, 7);
         c.bezierCurveTo(-40, -h * 1.35, 27, -h * 1.45, 54, -8);
-        c.lineTo(65, -18);
+        c.lineTo(69, -21);
         c.strokeStyle = ink;
-        c.lineWidth = 8;
+        c.lineWidth = 6;
         c.stroke();
-        arc(39, -h * 0.64, 52, -h * 0.7, 56, -h, 5, ink);
+        for (let i = 0; i < 4; i++)
+          arc(
+            29 + i * 7,
+            -h * (0.95 - i * 0.18),
+            39 + i * 7,
+            -h * (1.12 - i * 0.18),
+            40 + i * 8,
+            -h * (1.38 - i * 0.18),
+            2.6,
+            ink,
+          );
+        arc(-40, -h * 0.59, -2, -h * 1.86, 45, -h * 0.72, 1.8, "#a959498a");
+        arc(-26, h * 0.71, 24, h * 1.24, 52, -4, 1.8, "#8e4a449e");
       }
       c.restore();
     }
-    arc(249, 356, 256, 360, 263, 356, 4, "#c77862");
-    oval(254, 345, 6, 3, "#ffe5cf");
+    oval(256, 349, 12, 4, "#d5897760");
+    for (const s of [-1, 1]) oval(256 + s * 11, 348, 3.8, 1.8, "#a6524ca8");
+    oval(254, 333, 6, 3, "#ffe5cf");
     const amount = lip;
-    const wide = (focus ? 29 : 47) * (1 - 0.52 * (wow ? 1 : round * amount));
+    const wide = (focus ? 41 : 54) * (1 - 0.52 * (wow ? 1 : round * amount));
     const height = amount * 31;
     const smile = wow || focus ? 0 : laugh ? 18 : 12;
     c.save();
-    c.translate(256, 409);
+    c.translate(256, 398);
+    const lipstick = c.createLinearGradient(0, -14, 0, height + 18);
+    lipstick.addColorStop(0, "#c64e61");
+    lipstick.addColorStop(0.63, "#ee6574");
+    lipstick.addColorStop(1, "#f8938d");
+    c.beginPath();
+    c.moveTo(-wide, -smile);
+    c.bezierCurveTo(
+      -wide * 0.55,
+      -smile - 2 - height * 0.5,
+      -wide * 0.34,
+      -21 - height * 0.42,
+      0,
+      -12 - height * 0.48,
+    );
+    c.bezierCurveTo(
+      wide * 0.34,
+      -21 - height * 0.42,
+      wide * 0.55,
+      -smile - 2 - height * 0.5,
+      wide,
+      -smile,
+    );
+    c.bezierCurveTo(
+      wide * 0.55,
+      height + 23,
+      -wide * 0.55,
+      height + 23,
+      -wide,
+      -smile,
+    );
+    c.fillStyle = lipstick;
+    c.fill();
+    oval(-5, height * 0.85 + 7, wide * 0.24, 1.85, "#ffcabfd9");
     c.beginPath();
     c.moveTo(-wide, -smile);
     c.quadraticCurveTo(0, smile - height, wide, -smile);
     c.quadraticCurveTo(0, smile + height * 1.9, -wide, -smile);
     c.fillStyle = "#611f38";
     c.fill();
-    c.strokeStyle = "#bb5154";
-    c.lineWidth = 5;
+    c.strokeStyle = "#992e49";
+    c.lineWidth = 2.8;
     c.stroke();
     c.clip();
     if (amount > 0.15) {

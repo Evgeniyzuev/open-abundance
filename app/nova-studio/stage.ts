@@ -13,7 +13,7 @@ import {
   type Mood,
   type Routine,
 } from "@/lib/world/performance";
-import { avatar } from "./avatar";
+import { avatar, frameAvatar } from "./avatar";
 
 export function studio(
   host: HTMLElement,
@@ -111,15 +111,7 @@ export function studio(
         (target - focus) *
         (motion && !audio.paused ? 1 - Math.exp(-dt * 8) : 1);
       const aspect = host.clientWidth / host.clientHeight;
-      const size = Math.max(5.3 - 2.52 * focus, (3.75 - 1.6 * focus) / aspect);
-      const y = 2.34 + 1.36 * focus;
-      camera.position.set(0, y + 1.3 - focus, 10);
-      camera.lookAt(0, y, 0);
-      camera.top = size / 2;
-      camera.bottom = -size / 2;
-      camera.right = (size * aspect) / 2;
-      camera.left = -camera.right;
-      camera.updateProjectionMatrix();
+      frameAvatar(camera, aspect, focus);
       renderer.render(scene, camera);
     },
     {

@@ -2372,6 +2372,7 @@ const en = {
   "social.feed.loadFailed": "Could not load the feed.",
   "social.feed.filter.following": "Following",
   "reality.title": "Reality",
+  "reality.moments": "Highlights",
   "reality.watch": "Watch the days",
   "reality.since": "since {date}",
   "reality.turnover30": "Turnover, 30 days",

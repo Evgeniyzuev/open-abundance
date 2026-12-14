@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addDays, buildRealityDays, realityCalendar, realitySeries, summarizeReality } from "../lib/realityTimeline.ts";
+import { realityHighlights, realityCaption, addDays, buildRealityDays, realityCalendar, realitySeries, summarizeReality } from "../lib/realityTimeline.ts";
 
 const row = (postId, date, blocks, postType = "daily_progress") => ({ postId, postType, body: null, date, cover: null, blocks });
 const days = buildRealityDays([
@@ -57,3 +57,15 @@ assert.match(blogPage, /openGraph: \{ images: \[\{ url: image, width: 1080, heig
 assert.match(blogPage, /post\.status !== "published" \|\| post\.visibility !== "public"/);
 
 console.log("reality timeline contract ok");
+
+const routine = { ...days[0], body: "My Growth: 10 October", wins: 0 };
+assert.equal(realityCaption(routine), null);
+assert.deepEqual(realityHighlights([routine, { ...routine, body: "Daily Core progress for 1" }]), []);
+const moments = [
+  { ...routine, body: "Первая съёмка" },
+  { ...routine, cover: { type: "image", url: "/photo" } },
+  { ...routine, level: 4 },
+  { ...routine, wins: 1 }
+];
+assert.deepEqual(realityHighlights([routine, ...moments]), moments);
+assert.deepEqual(realityHighlights([...moments, ...moments]), [...moments, ...moments].slice(1));

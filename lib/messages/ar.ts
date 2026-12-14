@@ -1440,6 +1440,7 @@ const ar: Record<string, string> = {
   "installGuide.official.ios": "دليل Apple الرسمي",
   "installGuide.official.android": "دليل Google Chrome الرسمي",
   "reality.title": "الواقع",
+  "reality.moments": "أبرز اللحظات",
   "reality.watch": "شاهد الأيام",
   "reality.since": "منذ {date}",
   "reality.turnover30": "الدوران، 30 يومًا",

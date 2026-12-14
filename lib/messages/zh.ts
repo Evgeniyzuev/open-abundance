@@ -1440,6 +1440,7 @@ const zh: Record<string, string> = {
   "installGuide.official.ios": "Apple 官方指南",
   "installGuide.official.android": "Google Chrome 官方指南",
   "reality.title": "现实",
+  "reality.moments": "精彩瞬间",
   "reality.watch": "查看这些天",
   "reality.since": "自 {date} 起",
   "reality.turnover30": "30 天流水",

@@ -1,5 +1,6 @@
 "use client";
 
+import { MentorGrowth } from "@/components/ProfileGrowth";
 import { leadMentorFor, mentorBySystemAccount } from "@/lib/mentors";
 import { OA_RELAY_LEAD_ID } from "@/lib/qaAccounts";
 import FeedbackButton from "@/components/FeedbackButton";
@@ -3008,7 +3009,8 @@ function SystemProfileView({
 
   return (
     <section className="feed-layout system-profile-view">
-      <section className="system-profile-header">
+      <section className={mentor ? "system-profile-header oa-mentor-head" : "system-profile-header"}>
+        {mentor ? <img className="oa-cover" src={mentor.coverUrl} alt="" /> : null}
         <button className="system-profile-back" type="button" onClick={onBack}>
           <ArrowLeft size={18} />
           {t("social.systemProfile.backToFeed")}
@@ -3023,11 +3025,16 @@ function SystemProfileView({
         </div>
       </section>
       {mentor ? (
+        <>
+        <MentorGrowth ru={locale === "ru"} days={posts.flatMap(({systemStory: story}) =>
+          story?.series_key === mentor.key + "_season" ? [story.series_order] : [])} />
         <section className="system-profile-invite">
           <strong>{mentor.invite.title[locale === "ru" ? "ru" : "en"]}</strong>
           <p>{mentor.invite.short[locale === "ru" ? "ru" : "en"]}</p>
           <a className="legal-primary-action" href={`${mentor.path}#chat`}>{mentor.writeTo[locale === "ru" ? "ru" : "en"]}</a>
+          <a href={mentor.path}>{locale === "ru" ? "Все истории" : "All stories"}</a>
         </section>
+        </>
       ) : null}
       <PostList
         copyingWishId={copyingWishId}

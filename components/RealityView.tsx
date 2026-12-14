@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
 import { formatAdaptiveMoney } from "@/lib/moneyFormat";
 import RealityVideoButton from "@/components/RealityVideoButton";
-import { realityCalendar, realitySeries, summarizeReality, type RealityDay, type RealityMetric } from "@/lib/realityTimeline";
+import { GrowthLine } from "./ProfileGrowth";
+import { realityCaption, realityHighlights, realityCalendar, realitySeries, summarizeReality, type RealityDay, type RealityMetric } from "@/lib/realityTimeline";
 
 type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
 type Tab = "chart" | "calendar";
@@ -18,6 +19,7 @@ const STORY_MS = 5000;
 export default function RealityView({ userId, locale, t, isOwner = false }: { userId: string; locale: AppLocale; t: Translate; isOwner?: boolean }) {
   const [days, setDays] = useState<RealityDay[] | null>(null);
   const [tab, setTab] = useState<Tab>("chart");
+  const [highlightsOnly, setHighlightsOnly] = useState(false);
   const [storyIndex, setStoryIndex] = useState<number | null>(null);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -37,6 +39,8 @@ export default function RealityView({ userId, locale, t, isOwner = false }: { us
   }, [userId]);
 
   if (!days?.length) return null;
+  const highlights = realityHighlights(days);
+  const growth = days.flatMap(day => day.coreGrowth === null ? [] : [day.coreGrowth]).slice(-14);
   const summary = summarizeReality(days, today);
   const money = (value: number) => formatAdaptiveMoney(value, locale);
 
@@ -47,15 +51,27 @@ export default function RealityView({ userId, locale, t, isOwner = false }: { us
           <Play size={18} aria-hidden="true" />
         </button>
         <div className="reality-kpis">
-          <span>
+          {summary.level !== null ? <span>
             <strong>{summary.levelStart !== null && summary.level !== null && summary.levelStart !== summary.level ? `${summary.levelStart} → ${summary.level}` : `Lvl ${summary.level ?? 0}`}</strong>
             <small>{summary.firstDate ? t("reality.since", { date: formatShortDate(summary.firstDate, locale) }) : t("social.post.level")}</small>
-          </span>
+          </span> : null}
           {summary.hasTurnover ? <span><strong>+{money(summary.turnover30)}</strong><small>{t("reality.turnover30")}</small></span> : null}
           <span><strong>{summary.activeDays}</strong><small>{t("reality.days")}</small></span>
         </div>
       </div>
 
+      {highlights.length ? (
+        <button type="button" className="oa-moments" onClick={() => { setHighlightsOnly(true); setStoryIndex(0); }}>
+          <Play size={16} /> {t("reality.moments")} · {highlights.length}
+        </button>
+      ) : null}
+      <details className="oa-growth">
+        <summary>
+          <span><strong>{t("reality.tab.chart")} · {t("reality.tab.calendar")}</strong>
+            {growth.length > 1 ? <small>{t("social.post.totalCoreGrowth")}</small> : null}
+          </span>
+          <GrowthLine values={growth} /><ChevronDown size={18} />
+        </summary>
       <div className="reality-tabs" role="group" aria-label={t("reality.title")}>
         <button type="button" aria-pressed={tab === "chart"} className={tab === "chart" ? "active" : ""} onClick={() => setTab("chart")}>{t("reality.tab.chart")}</button>
         <button type="button" aria-pressed={tab === "calendar"} className={tab === "calendar" ? "active" : ""} onClick={() => setTab("calendar")}>{t("reality.tab.calendar")}</button>
@@ -66,10 +82,11 @@ export default function RealityView({ userId, locale, t, isOwner = false }: { us
         <RealityCalendar days={days} today={today} locale={locale} t={t} onOpen={(day) => setStoryIndex(days.findIndex((item) => item.postId === day.postId))} />
       ) : null}
 
+      </details>
       {isOwner ? <RealityVideoButton userId={userId} /> : null}
 
       {storyIndex !== null && storyIndex >= 0 ? (
-        <StoryPlayer days={days} startIndex={storyIndex} locale={locale} t={t} onClose={() => setStoryIndex(null)} />
+        <StoryPlayer days={highlightsOnly ? highlights : days} startIndex={storyIndex} locale={locale} t={t} onClose={() => {setStoryIndex(null); setHighlightsOnly(false);}} />
       ) : null}
     </section>
   );
@@ -189,14 +206,10 @@ function StoryPlayer({ days, startIndex, locale, t, onClose }: { days: RealityDa
   const day = days[index];
 
   const go = useCallback((delta: number) => {
+    if (index + delta >= days.length) return onClose();
     setElapsed(0);
-    setIndex((current) => {
-      const next = current + delta;
-      if (next < 0) return 0;
-      if (next >= days.length) { onClose(); return current; }
-      return next;
-    });
-  }, [days.length, onClose]);
+    setIndex(Math.max(0, index + delta));
+  }, [index, days.length, onClose]);
 
   useEffect(() => {
     reducedMotion.current = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -223,13 +236,15 @@ function StoryPlayer({ days, startIndex, locale, t, onClose }: { days: RealityDa
   }, [index, go]);
 
   if (!day) return null;
-  const caption = day.body && !/^(My Growth: |Daily Core progress for )/.test(day.body) ? day.body : null;
+  const caption = realityCaption(day);
   const stats: Array<[MessageKey, string]> = [];
   if (day.level !== null) stats.push(["social.post.level", day.levelBefore !== null && day.levelBefore !== day.level ? `${day.levelBefore} → ${day.level}` : String(day.level)]);
   if (day.turnover !== null) stats.push(["social.post.turnover", `+${formatAdaptiveMoney(day.turnover, locale)}`]);
   if (day.wins !== null) stats.push(["social.post.wins", String(day.wins)]);
   if (day.coreGrowth !== null) stats.push(["social.post.totalCoreGrowth", `+${formatAdaptiveMoney(day.coreGrowth, locale)}`]);
 
+  const feature = day.levelBefore !== null && day.level !== null && day.level > day.levelBefore
+    ? stats[0] : stats.find(([label]) => label === "social.post.wins" && day.wins) ?? stats.at(-1);
   return (
     <div className="reality-story-backdrop" role="dialog" aria-modal="true" aria-label={t("reality.watch")}>
       <div className="reality-story">
@@ -243,7 +258,9 @@ function StoryPlayer({ days, startIndex, locale, t, onClose }: { days: RealityDa
             ? <video className="reality-story-media" src={day.cover.url} autoPlay muted playsInline loop />
             // eslint-disable-next-line @next/next/no-img-element
             : <img className="reality-story-media" src={day.cover.url} alt="" />
-        ) : <div className="reality-story-media placeholder" />}
+        ) : <div className="reality-story-media placeholder oa-day-art">
+          {caption && caption.length <= 110 ? <strong>{caption}</strong> : feature ? <><small>{t(feature[0])}</small><strong>{feature[1]}</strong></> : formatShortDate(day.date,locale)}
+        </div>}
         <div className="reality-story-top">
           <strong>{formatLongDate(day.date, locale)}</strong>
           <button type="button" aria-label={t("app.common.close")} onClick={onClose}><X size={20} /></button>
@@ -251,7 +268,7 @@ function StoryPlayer({ days, startIndex, locale, t, onClose }: { days: RealityDa
         <button className="reality-story-tap prev" type="button" aria-label={t("reality.prev")} onClick={() => go(-1)}><ChevronLeft size={22} aria-hidden="true" /></button>
         <button className="reality-story-tap next" type="button" aria-label={t("reality.next")} onClick={() => go(1)}><ChevronRight size={22} aria-hidden="true" /></button>
         <div className="reality-story-bottom">
-          {caption ? <p>{caption}</p> : null}
+          {caption && (day.cover?.url || caption.length > 110) ? <p>{caption}</p> : null}
           <div className="reality-story-stats">
             {stats.map(([label, value]) => <span key={label}><small>{t(label)}</small><strong>{value}</strong></span>)}
           </div>

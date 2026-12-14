@@ -18,9 +18,10 @@ assert.match(api, /targetUserId === user\.id/);
 assert.match(api, /ignoreDuplicates: true/);
 assert.match(api, /\.delete\(\)\s*\.eq\("follower_user_id", user\.id\)/);
 
-// Signed-out visitors: only an author's public blog and the public part of a profile.
+// Signed-out visitors: public author blogs, the public feed without follows or type filters, and public profiles.
 const feed = readFileSync("app/api/social/feed/route.ts", "utf8");
-assert.match(feed, /if \(!user && !\(publicBlog && requestedAuthorId\)\)/);
+assert.match(feed, /const guestFeed = scope === "feed" && !user && category !== "following" && !postType;/);
+assert.match(feed, /if \(!user && !\(publicBlog && requestedAuthorId\) && !guestFeed\)/);
 const getHandler = feed.slice(feed.indexOf("export async function GET"), feed.indexOf("export async function POST"));
 assert.doesNotMatch(getHandler, /user\.id/, "GET uses the nullable viewer id");
 assert.match(feed, /if \(category === "following"\)/);

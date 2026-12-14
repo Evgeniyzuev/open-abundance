@@ -2372,6 +2372,7 @@ const ru: Record<string, string> = {
   "social.feed.loadFailed": "Не удалось загрузить ленту.",
   "social.feed.filter.following": "Подписки",
   "reality.title": "Реалити",
+  "reality.moments": "Яркие моменты",
   "reality.watch": "Смотреть дни",
   "reality.since": "с {date}",
   "reality.turnover30": "Оборот за 30 дней",

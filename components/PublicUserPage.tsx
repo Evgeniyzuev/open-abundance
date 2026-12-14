@@ -161,7 +161,7 @@ export default function PublicUserPage({ userId, initialView, initialPostId = nu
             {pageError ? <p className="finance-error">{pageError}</p> : null}
             {view === "profile" && pageLoading && !profilePayload ? <p className="finance-error neutral">{t("app.common.loading")}</p> : null}
             {view === "profile" && profilePayload ? (
-              <PublicProfileView locale={locale} payload={profilePayload} t={t} />
+              <PublicProfileView key={profilePayload.profile.user_id} locale={locale} payload={profilePayload} t={t} />
             ) : null}
             {view === "blog" ? (
               <PublicBlog key={userId} authorId={userId} initialPostId={initialPostId} locale={locale} t={t} onOpenPost={setSelectedPost} />
@@ -217,8 +217,9 @@ function PublicProfileView({
         </div>
       ) : null}
       {payload.economyMetrics?.length ? (
+        <details className="oa-profile-more"><summary>{t("wallet.economy.title")}</summary>
         <section className="economy-metrics-panel public-economy-panel">
-          <div className="economy-metrics-header"><div><h2>{t("wallet.economy.title")}</h2><p>{t("wallet.economy.explainer")}</p></div></div>
+          <div className="economy-metrics-header"><div><p>{t("wallet.economy.explainer")}</p></div></div>
           {payload.economyMetrics.map((metric) => {
             const periodType = String(metric.periodType ?? "lifetime") as "day" | "month" | "year" | "lifetime";
             const periodKey = String(metric.periodKey ?? "lifetime");
@@ -243,11 +244,11 @@ function PublicProfileView({
               </div>
             );
           })}
-        </section>
+        </section></details>
       ) : null}
       {payload.publicWishes.length ? (
+        <details className="oa-profile-more"><summary>{t("wishes.publicTitle")} · {payload.publicWishes.length}</summary>
         <section className="public-wishes-panel">
-          <h3>{t("wishes.publicTitle")}</h3>
           <div className="public-wish-list">
             {payload.publicWishes.map((wish) => (
               <article className="public-wish-card" key={wish.id}>
@@ -263,7 +264,7 @@ function PublicProfileView({
               </article>
             ))}
           </div>
-        </section>
+        </section></details>
       ) : null}
     </section>
   );

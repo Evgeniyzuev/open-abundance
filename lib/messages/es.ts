@@ -1440,6 +1440,7 @@ const es: Record<string, string> = {
   "installGuide.official.ios": "Guía oficial de Apple",
   "installGuide.official.android": "Guía oficial de Google Chrome",
   "reality.title": "Realidad",
+  "reality.moments": "Momentos destacados",
   "reality.watch": "Ver los días",
   "reality.since": "desde {date}",
   "reality.turnover30": "Volumen, 30 días",

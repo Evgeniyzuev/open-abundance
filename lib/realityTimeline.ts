@@ -96,3 +96,16 @@ function readNumber(value: unknown, key: string): number | null {
   const parsed = Number((value as Record<string, unknown>)[key]);
   return Number.isFinite(parsed) ? parsed : null;
 }
+
+export function realityCaption(day: RealityDay) {
+  const text = day.body?.trim();
+  return text && !/^(My Growth:|Daily Core progress for )/.test(text) ? text : null;
+}
+
+/** A short cut of public days. Keep the calendar and full playback intact. */
+export function realityHighlights(days: RealityDay[]) {
+  const selected = days.filter(day => day.cover?.url || realityCaption(day) ||
+    (day.level !== null && day.levelBefore !== null && day.level > day.levelBefore) ||
+    (day.wins ?? 0) > 0);
+  return selected.slice(-7);
+}

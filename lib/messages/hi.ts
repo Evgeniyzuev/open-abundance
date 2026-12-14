@@ -1440,6 +1440,7 @@ const hi: Record<string, string> = {
   "installGuide.official.ios": "Apple की आधिकारिक गाइड",
   "installGuide.official.android": "Google Chrome की आधिकारिक गाइड",
   "reality.title": "हक़ीक़त",
+  "reality.moments": "खास पल",
   "reality.watch": "दिन देखें",
   "reality.since": "{date} से",
   "reality.turnover30": "टर्नओवर, 30 दिन",

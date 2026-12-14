@@ -44,7 +44,7 @@ assert.doesNotMatch(api, /getAuthenticatedUser/);
 const view = readFileSync("components/RealityView.tsx", "utf8");
 assert.match(view, /prefers-reduced-motion: reduce/);
 assert.match(view, /if \(!days\?\.length\) return null;/);
-assert.match(readFileSync("components/PublicUserPage.tsx", "utf8"), /<RealityView userId=\{payload\.profile\.user_id\}/);
+assert.match(readFileSync("components/PublicProfileView.tsx", "utf8"), /<RealityView userId=\{payload\.profile\.user_id\}/);
 
 // Day card image: only a published public day post, only its public blocks; fonts with Cyrillic are bundled.
 const card = readFileSync("app/api/reality/card/[postId]/route.tsx", "utf8");

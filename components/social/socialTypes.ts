@@ -181,6 +181,10 @@ export type SocialProfilePayload = {
   error?: string;
 };
 export type PublicProfilePayload = {
+  viewerSignedIn?: boolean;
+  mentorEpisodes?: Array<{day: number; id: string; cover: string | null; title: string | null}>;
+  economyMetrics?: Array<Record<string, string | number>>;
+  followersCount?: number;
   profile: {
     user_id: string;
     username: string | null;

@@ -1,7 +1,9 @@
 "use client";
 
+import { MentorPortrait } from "./ProfilePortrait";
+import { PublicPortrait, PublicProfileView } from "./PublicProfileView";
 import { MentorGrowth } from "@/components/ProfileGrowth";
-import { leadMentorFor, mentorBySystemAccount } from "@/lib/mentors";
+import { MENTORS, leadMentorFor, mentorBySystemAccount } from "@/lib/mentors";
 import { OA_RELAY_LEAD_ID } from "@/lib/qaAccounts";
 import FeedbackButton from "@/components/FeedbackButton";
 import ReferralProgramSummary from "@/components/ReferralProgramSummary";
@@ -1609,13 +1611,13 @@ export default function SocialApp({
                     </span>
                     <UserNameWithLevel
                       label={t("profile.levelBadge", { level: teamContext.leader.profile?.level ?? 0 })}
-                      level={teamContext.leader.profile?.level}
+                      level={teamContext.membership.leader_user_id === OA_RELAY_LEAD_ID ? undefined : teamContext.leader.profile?.level}
                     >
                       {formatLeader(teamContext, locale, leadMentor)}
                     </UserNameWithLevel>
                   </button>
                 ) : (
-                  <strong>{formatLeader(teamContext, locale, leadMentor)}</strong>
+                  <a className="inline-profile-button" href={MENTORS[leadMentor].path}>{formatLeader(teamContext, locale, leadMentor)}</a>
                 )}
                 {teamContext?.leader.type === "user" && teamContext.membership?.leader_user_id ? (
                   <button className="text-button" type="button" onClick={() => { void openDirectMessage(teamContext.membership?.leader_user_id ?? ""); }}>
@@ -1939,17 +1941,7 @@ export default function SocialApp({
       ) : null}
       {publicProfile ? (
         <Sheet bare fullscreen className="public-profile-modal" ariaLabel={t("profile.public.title")} closeLabel={t("app.common.close")} onClose={() => setPublicProfile(null)}>
-            <div className="profile-avatar">
-              {publicProfile.profile.avatar_url ? <img alt="" src={publicProfile.profile.avatar_url} style={{ objectPosition: publicProfile.profile.avatar_position ?? "50% 50%" }} /> : <UserRound size={34} />}
-            </div>
-            <strong>
-              <UserNameWithLevel
-                label={t("profile.levelBadge", { level: publicProfile.profile.level })}
-                level={publicProfile.profile.level}
-              >
-                {formatProfileName(publicProfile.profile, publicProfile.profile.user_id)}
-              </UserNameWithLevel>
-            </strong>
+            <PublicPortrait payload={publicProfile} name={formatProfileName(publicProfile.profile, publicProfile.profile.user_id)} locale={locale} t={t} />
             <div className="profile-facts">
               {publicProfile.relation.isTeam ? <span>{t("profile.visibility.team")}</span> : null}
               {publicProfile.relation.isContact ? <span>{t("profile.visibility.contacts")}</span> : null}
@@ -1972,18 +1964,7 @@ export default function SocialApp({
                 ) : null}
               </div>
             ) : null}
-            {publicProfile.profile.bio ? <p>{publicProfile.profile.bio}</p> : null}
-            {publicProfile.links.length ? (
-              <div className="profile-links">
-                {publicProfile.links.map((item) => (
-                  <a href={item.url} target="_blank" rel="noreferrer" key={item.id}>
-                    <ExternalLink size={15} />
-                    {item.label ?? readableHost(item.url)}
-                  </a>
-                ))}
-              </div>
-            ) : null}
-            {publicProfile.publicWishes.length ? (
+            <PublicProfileView key={publicProfile.profile.user_id} payload={publicProfile} locale={locale} t={t} wishes={
               <PublicWishesPanel
                 copyingWishId={copyingWishId}
                 isSelf={publicProfile.relation.isSelf}
@@ -1992,7 +1973,7 @@ export default function SocialApp({
                 wishes={publicProfile.publicWishes}
                 onCopy={copyPublicWishToMine}
               />
-            ) : null}
+            } />
         </Sheet>
       ) : null}
       {selectedPost ? (
@@ -3007,14 +2988,20 @@ function SystemProfileView({
   const posts = payload?.posts ?? [];
   const mentor = mentorBySystemAccount(account?.account_key);
 
+  const days = posts.flatMap(({systemStory: story}) =>
+    mentor && story?.series_key === mentor.key + "_season" ? [story.series_order] : []);
+  const back = <button className="system-profile-back" type="button" onClick={onBack}>
+    <ArrowLeft size={18} />
+    {t("social.systemProfile.backToFeed")}
+  </button>;
+
   return (
     <section className="feed-layout system-profile-view">
-      <section className={mentor ? "system-profile-header oa-mentor-head" : "system-profile-header"}>
-        {mentor ? <img className="oa-cover" src={mentor.coverUrl} alt="" /> : null}
-        <button className="system-profile-back" type="button" onClick={onBack}>
-          <ArrowLeft size={18} />
-          {t("social.systemProfile.backToFeed")}
-        </button>
+      {mentor ? (
+        <MentorPortrait mentor={mentor} days={days} ru={locale === "ru"}>{back}</MentorPortrait>
+      ) : (
+      <section className="system-profile-header">
+        {back}
         <span className="system-profile-avatar">
           <img alt="" src={account?.avatar_url ?? "/icons/twenty-levels-app-icon-192.png"} />
         </span>
@@ -3024,15 +3011,15 @@ function SystemProfileView({
           <span>{t("social.systemProfile.chapterCount", { count: posts.length })}</span>
         </div>
       </section>
+      )}
       {mentor ? (
         <>
-        <MentorGrowth ru={locale === "ru"} days={posts.flatMap(({systemStory: story}) =>
-          story?.series_key === mentor.key + "_season" ? [story.series_order] : [])} />
+        <MentorGrowth ru={locale === "ru"} days={days} />
         <section className="system-profile-invite">
           <strong>{mentor.invite.title[locale === "ru" ? "ru" : "en"]}</strong>
           <p>{mentor.invite.short[locale === "ru" ? "ru" : "en"]}</p>
           <a className="legal-primary-action" href={`${mentor.path}#chat`}>{mentor.writeTo[locale === "ru" ? "ru" : "en"]}</a>
-          <a href={mentor.path}>{locale === "ru" ? "Все истории" : "All stories"}</a>
+          <a href={mentor.path}>{locale === "ru" ? "Все истории" : "All stories"} · {posts.length}</a>
         </section>
         </>
       ) : null}

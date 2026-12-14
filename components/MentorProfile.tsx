@@ -1,3 +1,4 @@
+import { MentorPortrait } from "./ProfilePortrait";
 import { MentorGrowth } from "./ProfileGrowth";
 import Link from "next/link";
 import AlinaChat from "@/components/AlinaChat";
@@ -14,16 +15,9 @@ export default async function MentorProfile({ mentorKey }: { mentorKey: MentorKe
   return (
     <main className="legal-page alina-page">
       <article className="oa-mentor">
-        <header className="oa-portrait">
-          <img alt="" src={mentor.coverUrl} style={{ objectPosition: mentorKey === "mark" ? "50% 40%" : "50% 12%" }} />
+        <MentorPortrait mentor={mentor} days={season.map((s) => s.day)}>
           <Link href={cta}>Open Abundance</Link>
-          <div>
-            <h1>{mentor.name.ru}</h1>
-            <span>
-              @{mentor.key} · {mentorKey === "mark" ? "ИИ-наставник" : "ИИ-наставница"}
-            </span>
-          </div>
-        </header>
+        </MentorPortrait>
         <p>{mentor.hero}</p>
         <nav>
           <a href="#chat">{mentor.writeTo.ru}</a>

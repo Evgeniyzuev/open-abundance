@@ -1,4 +1,4 @@
-import { ChevronDown, Gem } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { levelForCore } from "@/lib/wishPrice";
 
 export function GrowthLine({ values }: { values: number[] }) {
@@ -28,10 +28,17 @@ const balances = [
   4, 6, 6.9, 7, 7.8, 7.8, 8.8, 9.3, 9.3, 10.3, 13.3, 13.3, 14.3, 16.3, 16.3, 16.3, 17.3, 17.3, 17.3, 18.3, 18.3, 18.3,
 ];
 
+function publishedDays(days: number[]) {
+  return [...new Set(days)].filter((d) => Number.isInteger(d) && d > 0 && d <= balances.length).sort((a, b) => a - b);
+}
+
+export function mentorLevel(days: number[]) {
+  const last = publishedDays(days).at(-1);
+  return last ? levelForCore(balances[last - 1]) : undefined;
+}
+
 export function MentorGrowth({ days, ru = true }: { days: number[]; ru?: boolean }) {
-  const published = [...new Set(days)]
-    .filter((d) => Number.isInteger(d) && d > 0 && d <= balances.length)
-    .sort((a, b) => a - b);
+  const published = publishedDays(days);
   const last = published.at(-1);
   if (!last) return null;
   const values = published.map((d) => balances[d - 1]);
@@ -44,7 +51,7 @@ export function MentorGrowth({ days, ru = true }: { days: number[]; ru?: boolean
           <small>{ru ? "Ядро · Данные реалити" : "Core · Fictional data"}</small>
           <strong>{amount(balances[last - 1])}</strong>
           <small>
-            <Gem size={14} /> {ru ? "Уровень" : "Level"} {levelForCore(balances[last - 1])} · {label} {last}
+            {label} {last}
           </small>
         </span>
         <GrowthLine values={values} />

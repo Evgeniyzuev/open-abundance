@@ -66,7 +66,7 @@ const metricsRoute = readFileSync(join(root, "app", "api", "economy", "metrics",
 if (!metricsRoute.includes("fetchCache = \"force-no-store\"") || !metricsRoute.includes("NO_STORE_HEADERS")) {
   throw new Error("Metrics API must use no-store semantics.");
 }
-for (const uiPath of ["components/WalletApp.tsx", "components/PublicUserPage.tsx"]) {
+for (const uiPath of ["components/WalletApp.tsx", "components/PublicUserPage.tsx", "components/PublicProfileView.tsx"]) {
   if (readFileSync(join(root, uiPath), "utf8").includes(legacyCurrencyMarker)) throw new Error(`${uiPath} must not expose the legacy currency marker.`);
 }
 

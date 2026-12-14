@@ -60,6 +60,8 @@ export type Kit = {
   shroomMesh: THREE.InstancedMesh | null;
   /** The pond, once built. */
   pond: Pond | null;
+  /** Where lanterns hang: at night they glow like torches. */
+  lamps: Array<{ x: number; y: number; z: number }>;
 };
 
 export function createKit(scene: THREE.Scene, quality: TrailQuality, layout: TrailLayout, focus = 0): Kit {
@@ -75,7 +77,8 @@ export function createKit(scene: THREE.Scene, quality: TrailQuality, layout: Tra
     focus,
     shrooms: [],
     shroomMesh: null,
-    pond: null
+    pond: null,
+    lamps: []
   };
 }
 
@@ -492,6 +495,7 @@ export function buildFlora(kit: Kit, anisotropy: number): FloraResult {
       if (!spot) continue;
       bag.pole.push({ x: spot.x, y, z: spot.z });
       bag.lamp.push({ x: spot.x, y: y + 1.33, z: spot.z });
+      kit.lamps.push({ x: spot.x, y: y + 1.33, z: spot.z });
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.glow, color: "#ffc86a", transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
       glow.scale.setScalar(1.7);
       glow.position.set(spot.x, y + 1.33, spot.z);
@@ -1001,4 +1005,50 @@ export function buildLights(kit: Kit, day: Daylight = daylightFor(12)): Lights {
   });
   scene.fog = new THREE.Fog(day.fog, day.fogNear, day.fogFar);
   return { sun };
+}
+
+/**
+ * The night trail: lanterns glow warm and flicker like torches, and fireflies drift around the hero. Only when the phone clock
+ * says it is dark; by day nothing is added. Two draw calls, no lights.
+ */
+export function buildNight(kit: Kit, day: Daylight): void {
+  if (day.night < 0.25) return;
+  const strength = Math.min(1, (day.night - 0.15) / 0.6);
+  const glow = textures.glowTexture();
+  if (kit.lamps.length) {
+    const positions = new Float32Array(kit.lamps.length * 3);
+    kit.lamps.forEach((lamp, i) => { positions[i * 3] = lamp.x; positions[i * 3 + 1] = lamp.y + 0.05; positions[i * 3 + 2] = lamp.z; });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const material = new THREE.PointsMaterial({ map: glow, color: "#ffb25c", size: 2.6, sizeAttenuation: true, transparent: true, opacity: 0.85 * strength, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const points = new THREE.Points(geometry, material);
+    points.frustumCulled = false;
+    kit.scene.add(points);
+    if (!kit.quality.reduced) {
+      kit.updaters.push((_dt, time) => {
+        material.size = 2.6 + Math.sin(time * 9) * 0.12 + Math.sin(time * 23.7) * 0.08;
+        material.opacity = (0.8 + Math.sin(time * 7.3) * 0.08 + Math.sin(time * 17) * 0.05) * strength;
+      });
+    }
+  }
+  // Fireflies: slow, blinking, kept around the hero.
+  const count = kit.quality.tier === "low" ? 14 : kit.quality.tier === "mid" ? 26 : 40;
+  const seeds = Array.from({ length: count }, (_, i) => ({ x: ((i * 0.618) % 1) * 2 - 1, y: ((i * 0.331) % 1), z: ((i * 0.771) % 1) * 2 - 1, speed: 0.25 + ((i * 0.37) % 0.4), phase: (i * 1.37) % (Math.PI * 2) }));
+  const fly = new Float32Array(count * 3);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(fly, 3));
+  const material = new THREE.PointsMaterial({ map: glow, color: "#d8ff7a", size: 0.8, sizeAttenuation: true, transparent: true, opacity: 0.9 * strength, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  kit.scene.add(points);
+  kit.updaters.push((_dt, time, frame) => {
+    seeds.forEach((seed, i) => {
+      const t = kit.quality.reduced ? 0 : time * seed.speed + seed.phase;
+      fly[i * 3] = frame.hero.x + seed.x * 8 + Math.sin(t) * 0.7;
+      fly[i * 3 + 1] = frame.hero.y + 0.4 + seed.y * 2.2 + Math.sin(t * 1.3) * 0.3;
+      fly[i * 3 + 2] = frame.hero.z + seed.z * 8 + Math.cos(t * 0.9) * 0.7;
+    });
+    geometry.attributes.position.needsUpdate = true;
+    material.opacity = (0.55 + Math.sin(time * 2.1) * 0.35) * strength;
+  });
 }

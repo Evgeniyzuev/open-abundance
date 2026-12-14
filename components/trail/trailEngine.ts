@@ -16,7 +16,7 @@ import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, build
 import { buildDisplay, buildHat, buildHeld, buildTop, rarityColor } from "./trailItems";
 import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, hitArea, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
 import * as textures from "./trailTextures";
-import { buildBanners, buildCamp, buildFlora, buildLights, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, mushroomGeometry, trailQuality, type FrameInfo } from "./trailWorld";
+import { buildBanners, buildCamp, buildFlora, buildLights, buildNight, buildPaths, buildPond, buildSky, buildTerrain, createKit, disposeScene, mushroomGeometry, trailQuality, type FrameInfo } from "./trailWorld";
 
 export type TrailSelection =
   | { kind: "grove" }
@@ -174,6 +174,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     const material = (child as THREE.Mesh).material as THREE.Material | undefined;
     if (material && (material instanceof THREE.SpriteMaterial || material instanceof THREE.MeshBasicMaterial) && material.transparent && material.fog) material.color.multiply(cloudTint);
   });
+  buildNight(kit, day);
   // The stage: stones, platforms, gate, chests.
   const summitTier = layout.tiers.length - 1;
   const doneCount = steps.filter((step) => step.state === "done").length;

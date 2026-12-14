@@ -13,6 +13,13 @@ export function skyLight(scene: T.Scene, preset: "valley" | "sea") {
     sun.color.set(night ? 0xcad3ff : valley ? 0xfff0d4 : 0xffe6bc);
     sun.intensity = night ? 0.58 : valley ? 2.7 : 2.1;
   }
+  /** The hour's look (lib/trailDaylight): warms or cools the light of the day. At night `setNight` already does it. */
+  function setTone(tone: { sunLight: string; sunIntensity: number; ambient: string }) {
+    const base = valley ? 1 : 0.78;
+    sun.color.set(tone.sunLight);
+    sun.intensity = Math.min(3, tone.sunIntensity * base);
+    ambient.color.lerp(new T.Color(tone.ambient), 0.55);
+  }
   setNight(false);
-  return { sun, ambient, setNight };
+  return { sun, ambient, setNight, setTone };
 }

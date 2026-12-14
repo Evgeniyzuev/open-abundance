@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { miniature } from "./land";
 
 import { dusk } from "./dusk";
+import { daylightFor, trailHour } from "../../lib/trailDaylight";
 import {
   districts,
   settlement,
@@ -339,13 +340,38 @@ export function mountIslands(
   const develop = settlement(scene, islands);
   const shutters = dusk(scene, core, orbit, halo, lamp, ring);
   let night = false;
-  $("[data-night]").onclick = () => {
-    night = !night;
+  // The look follows the clock of the phone (`?time=HH` to look at another hour); the moon button flips day and night by hand.
+  let tone = daylightFor(
+    trailHour(
+      new Date(),
+      (() => {
+        try {
+          return new URLSearchParams(window.location.search).get("time") ?? window.localStorage.getItem("oa.trail.time");
+        } catch {
+          return null;
+        }
+      })(),
+    ),
+  );
+  let fogColor = 0xcce7ff;
+  function applyLook(next, announce) {
+    night = next;
     root.classList.toggle("dark", night);
     $("[data-night]").setAttribute("aria-pressed", String(night));
     $("[data-night]").textContent = night ? "☀" : "☾";
     sky.setNight(night);
-    refresh();
+    if (!night) sky.setTone(tone);
+    // The CSS sky behind the sea takes the colours of the hour.
+    root.style.background = night
+      ? ""
+      : `radial-gradient(ellipse at 75% 23%, ${tone.sunColor}, transparent 37%), linear-gradient(${tone.top}, ${tone.mid} 44%, ${tone.horizon} 76%, ${tone.below})`;
+    fogColor = night ? 0x263957 : parseInt(tone.fog.slice(1), 16);
+    if (announce) refresh();
+  }
+  $("[data-night]").onclick = () => {
+    // By hand: a plain day, or the night.
+    tone = daylightFor(night ? 12 : 23);
+    applyLook(!night, true);
   };
   const finds = new Set();
   let level = profile
@@ -696,7 +722,7 @@ export function mountIslands(
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     scene.fog ||= new T.Fog(0xcce7ff, 1, 10);
-    scene.fog.color.set(night ? 0x263957 : 0xcce7ff);
+    scene.fog.color.set(fogColor);
     scene.fog.near = dist * 1.16;
     scene.fog.far = dist * 2.25;
     // Let the wave spread before the camera has finished backing away.
@@ -799,6 +825,7 @@ export function mountIslands(
     renderer.render(scene, camera);
   }
   const sample = resolutionGovernor(renderer.getPixelRatio(), (ratio) => renderer.setPixelRatio(ratio));
+  applyLook(tone.night > 0.5, false);
   const loop = startWorldLoop(root, animate, { minInterval: 30, maxDelta: 0.1, sample });
   return () => {
     loop.dispose();

@@ -239,7 +239,7 @@ export type DirectMessage = {
   deleted_at: string | null;
 };
 export type DirectConversationPayload = {
-  targetProfile: TeamProfile;
+  targetProfile: TeamProfile & { mentorDays?: number[] };
   conversation: {
     id: string;
     conversation_key: string;

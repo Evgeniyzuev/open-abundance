@@ -1,3 +1,4 @@
+import { socialHandle } from "@/lib/personName";
 import type { ReactNode } from "react";
 import type { PublicProfilePayload as ProfileData } from "./social/socialTypes";
 import { ProfilePortrait, MentorPortrait } from "./ProfilePortrait";
@@ -30,6 +31,7 @@ export function PublicPortrait({
   return (
     <ProfilePortrait
       name={name}
+      subtitle={socialHandle(profile) === name ? undefined : socialHandle(profile)}
       level={profile.level}
       label={t("profile.levelBadge", { level: profile.level })}
       photo={profile.avatar_url}

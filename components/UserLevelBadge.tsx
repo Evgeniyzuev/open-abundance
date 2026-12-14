@@ -1,3 +1,4 @@
+import { Triangle } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function UserLevelBadge({
@@ -11,7 +12,7 @@ export function UserLevelBadge({
 
   return (
     <span className="user-level-badge" aria-label={label} title={label}>
-      <span aria-hidden="true">🔼</span>
+      <Triangle size={10} fill="currentColor" strokeWidth={1} aria-hidden="true" />
       <span aria-hidden="true">{normalizedLevel}</span>
     </span>
   );

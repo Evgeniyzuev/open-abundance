@@ -2,7 +2,8 @@
 
 import { MentorPortrait } from "./ProfilePortrait";
 import { PublicPortrait, PublicProfileView } from "./PublicProfileView";
-import { MentorGrowth } from "@/components/ProfileGrowth";
+import { personName, socialHandle } from "@/lib/personName";
+import { MentorGrowth, mentorLevel } from "@/components/ProfileGrowth";
 import { MENTORS, leadMentorFor, mentorBySystemAccount } from "@/lib/mentors";
 import { OA_RELAY_LEAD_ID } from "@/lib/qaAccounts";
 import FeedbackButton from "@/components/FeedbackButton";
@@ -1668,7 +1669,7 @@ export default function SocialApp({
                         </span>
                         <UserNameWithLevel
                           label={t("profile.levelBadge", { level: member.profile?.level ?? 0 })}
-                          level={member.profile?.level}
+                          level={member.userId === OA_RELAY_LEAD_ID ? undefined : member.profile?.level}
                         >
                           {formatProfileName(member.profile, member.userId)}
                         </UserNameWithLevel>
@@ -2435,7 +2436,8 @@ function DirectMessageModal({
   onSend: () => void;
 }) {
   const targetProfile = payload?.targetProfile ?? null;
-  const targetName = targetProfile ? formatProfileName(targetProfile, targetProfile.user_id) : t("social.people.message");
+  const targetLevel = targetProfile?.mentorDays ? mentorLevel(targetProfile.mentorDays) : targetProfile?.level;
+  const targetName = targetProfile ? personName(targetProfile, t("profile.guest")) : t("social.people.message");
 
   return (
     <Sheet bare className="direct-message-modal" ariaLabel={t("social.direct.title")} onClose={onClose}>
@@ -2448,8 +2450,8 @@ function DirectMessageModal({
               {targetProfile?.avatar_url ? <img alt="" src={targetProfile.avatar_url} style={{ objectPosition: targetProfile.avatar_position ?? "50% 50%" }} /> : <UserRound size={18} />}
             </span>
             <UserNameWithLevel
-              label={targetProfile ? t("profile.levelBadge", { level: targetProfile.level }) : undefined}
-              level={targetProfile?.level}
+              label={targetLevel !== undefined ? t("profile.levelBadge", { level: targetLevel }) : undefined}
+              level={targetLevel}
             >
               {targetName}
             </UserNameWithLevel>
@@ -2863,9 +2865,9 @@ function PeopleView({
                     <button className="people-row-main" type="button" onClick={() => { void onOpenProfile(row.profile.user_id); }}>
                       <span className="people-avatar">{row.profile.avatar_url ? <img alt="" src={row.profile.avatar_url} style={{ objectPosition: row.profile.avatar_position ?? "50% 50%" }} /> : <UserRound size={20} />}</span>
                       <span className="people-row-copy">
-                        <span className="people-row-title"><strong><UserNameWithLevel label={t("profile.levelBadge", { level: row.profile.level })} level={row.profile.level}>{name}</UserNameWithLevel></strong></span>
-                        <small>{row.profile.username ? `@${row.profile.username}` : row.headline ?? t("social.people.noHeadline")}</small>
-                        {row.headline && row.profile.username ? <p>{row.headline}</p> : null}
+                        <span className="people-row-title"><strong><UserNameWithLevel label={t("profile.levelBadge", { level: row.profile.level })} level={row.profile.user_id === OA_RELAY_LEAD_ID ? undefined : row.profile.level}>{name}</UserNameWithLevel></strong></span>
+                        <small>{socialHandle(row.profile) || (row.headline ?? t("social.people.noHeadline"))}</small>
+                        {row.headline && socialHandle(row.profile) ? <p>{row.headline}</p> : null}
                         <span className="people-stat-row"><span>{t("social.people.trustStat", { count: row.publicStats.trust.confirmed })}</span><span>{t("social.people.teamStat", { strength: row.publicStats.team.strength, members: row.publicStats.team.members })}</span><span>{t(peopleInfluenceLabelKey(row.publicStats.influence.label))}</span></span>
                       </span>
                     </button>
@@ -2890,7 +2892,7 @@ function PeopleView({
             return <article className="contact-row" key={`${contact.contact_user_id}-${contact.source}`}>
               <button type="button" onClick={() => { void onOpenProfile(contact.contact_user_id); }}>
                 <span className="contact-row-avatar">{contact.profile?.avatar_url ? <img alt="" src={contact.profile.avatar_url} style={{ objectPosition: contact.profile.avatar_position ?? "50% 50%" }} /> : <UserRound size={17} />}</span>
-                <span><UserNameWithLevel label={t("profile.levelBadge", { level: contact.profile?.level ?? 0 })} level={contact.profile?.level}>{formatProfileName(contact.profile, contact.contact_user_id)}</UserNameWithLevel></span>
+                <span><UserNameWithLevel label={t("profile.levelBadge", { level: contact.profile?.level ?? 0 })} level={contact.contact_user_id === OA_RELAY_LEAD_ID ? undefined : contact.profile?.level}>{formatProfileName(contact.profile, contact.contact_user_id)}</UserNameWithLevel></span>
                 <small>{t(contactSourceLabelKey(contact.source))}</small>
               </button>
               <div className="contact-actions">

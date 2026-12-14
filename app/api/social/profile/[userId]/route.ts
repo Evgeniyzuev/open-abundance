@@ -1,6 +1,4 @@
-import { OA_RELAY_LEAD_ID } from "@/lib/qaAccounts";
-import { MENTORS } from "@/lib/mentors";
-import { loadAlinaStories } from "@/lib/alinaStoriesServer";
+import { publishedMentorEpisodes } from "@/lib/mentorEpisodesServer";
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
@@ -85,11 +83,7 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
     const publicWishes = canViewWishes ? await loadPublicWishes(supabase, targetUserId, viewerId) : [];
     // Only the official relay has a parallel public story identity. Keep its account
     // level and permissions intact for contacts, messaging and team operations.
-    const mentorEpisodes = targetUserId === OA_RELAY_LEAD_ID
-      ? (await loadAlinaStories(MENTORS.alina.systemAccountKey))
-          .filter(story => story.series === "alina_season")
-          .map(({day, id, cover, title}) => ({day, id, cover, title}))
-      : undefined;
+    const mentorEpisodes = await publishedMentorEpisodes(targetUserId);
     const economyMetrics = await loadPublicEconomyMetrics(supabase, targetUserId, economyVisibilityResult.data ?? []);
 
     return NextResponse.json(

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Gem, UserRound } from "lucide-react";
+import { Triangle, UserRound } from "lucide-react";
 import { mentorLevel } from "./ProfileGrowth";
 import type { Mentor } from "@/lib/mentors";
 
@@ -23,7 +23,7 @@ export function ProfilePortrait({ name, photo, position, level, label, subtitle,
           <span>{name}</span>
           {level !== undefined ? (
             <span className="oa-level" aria-label={label} title={label}>
-              <Gem size={17} aria-hidden="true" />
+              <Triangle size={13} fill="currentColor" strokeWidth={1} aria-hidden="true" />
               {level}
             </span>
           ) : null}

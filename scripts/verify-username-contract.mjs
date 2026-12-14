@@ -13,7 +13,7 @@ import {
   validateUsername
 } from "../lib/username.ts";
 import { extractMentions, splitMentions } from "../lib/mentions.ts";
-import { personHandle, personLabel, personName, usernameMatchRank } from "../lib/personName.ts";
+import { socialHandle, personHandle, personLabel, personName, usernameMatchRank } from "../lib/personName.ts";
 
 // Run with: node --experimental-strip-types scripts/verify-username-contract.mjs
 
@@ -103,6 +103,9 @@ assert.equal(personName(null, "fallback"), "fallback");
 assert.equal(personLabel({ display_name: "Anna Petrova", username: "annapetrova" }, "x"), "Anna Petrova (@annapetrova)");
 assert.equal(personLabel({ display_name: null, username: "annapetrova" }, "x"), "@annapetrova", "no duplicate when the name is the handle");
 assert.equal(personHandle({ username: null }), "");
+assert.equal(socialHandle({ username: "user12" }), "");
+assert.equal(personHandle({ username: "user12" }), "@user12");
+assert.equal(socialHandle({ username: "anna12" }), "@anna12");
 
 // --- Search ranking: exact nickname, then prefix, then contains ---
 assert.equal(usernameMatchRank({ username: "ivan4821" }, "ivan4821"), 3);

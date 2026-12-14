@@ -1,5 +1,5 @@
 import type { TeamProfile, TeamContext, TeamRewardDay, CoreNotificationRow, PayoutNotification, TrustConfirmationType, TrustConfirmationStatus, TrustConfirmationRow, SocialProfilePayload, PeopleFilter, PeopleRow, ProfileEditorState, PeopleSection } from "@/components/social/socialTypes";
-import { personLabel } from "@/lib/personName";
+import { personName } from "@/lib/personName";
 import { MENTORS, type MentorKey } from "@/lib/mentors";
 import { OA_RELAY_LEAD_ID } from "@/lib/qaAccounts";
 import { X } from "lucide-react";
@@ -170,7 +170,7 @@ export function formatTeamAssignment(
 }
 
 export function formatProfileName(profile: TeamProfile | null, fallback: string): string {
-  return personLabel(profile, fallback.slice(0, 8));
+  return personName(profile, fallback.slice(0, 8));
 }
 
 export function localizedMediaAlt(value: unknown, locale: AppLocale): string {

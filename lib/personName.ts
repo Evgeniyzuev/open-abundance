@@ -8,6 +8,11 @@ export function personHandle(person: PersonRef): string {
   return person?.username ? `@${person.username}` : "";
 }
 
+/** Hide generated-looking handles in social headers only. Keep search and account links intact. */
+export function socialHandle(person: PersonRef): string {
+  return /^user[0-9]+$/i.test(person?.username ?? "") ? "" : personHandle(person);
+}
+
 export function personName(person: PersonRef, fallback: string): string {
   const name = person?.display_name?.trim();
   return (name && !name.includes("@") ? name : "") || personHandle(person) || fallback;

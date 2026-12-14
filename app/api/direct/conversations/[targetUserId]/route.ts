@@ -1,3 +1,4 @@
+import { publishedMentorEpisodes } from "@/lib/mentorEpisodesServer";
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest, { params }: { params: { targetU
   }
 }
 
-async function loadProfile(supabase: DirectSupabase, userId: string): Promise<ProfileRow | null> {
+async function loadProfile(supabase: DirectSupabase, userId: string): Promise<(ProfileRow & { mentorDays?: number[] }) | null> {
   const { data, error } = await supabase
     .from("user_profiles")
     .select("user_id,username,display_name,avatar_url,avatar_position,level,created_at")
@@ -164,7 +165,9 @@ async function loadProfile(supabase: DirectSupabase, userId: string): Promise<Pr
     .maybeSingle();
 
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  const episodes = await publishedMentorEpisodes(userId).catch(() => []);
+  return episodes ? { ...data, mentorDays: episodes.map(item => item.day) } : data;
 }
 
 async function findConversation(supabase: DirectSupabase, userA: string, userB: string): Promise<DirectConversation | null> {

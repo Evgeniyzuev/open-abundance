@@ -1,6 +1,6 @@
 "use client";
 
-import { personLabel } from "@/lib/personName";
+import { personName } from "@/lib/personName";
 import { BookOpen, Check, Newspaper, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -167,5 +167,5 @@ async function getOptionalAccessToken(): Promise<string | null> {
 }
 
 function formatProfileName(profile: { display_name: string | null; username: string | null }, fallback: string): string {
-  return personLabel(profile, fallback.slice(0, 8));
+  return personName(profile, fallback.slice(0, 8));
 }

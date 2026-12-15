@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DEMO_WITHDRAWAL_ERROR, isDemoHero } from "@/lib/demoHeroes";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
 import {
   broadcastTonWithdrawal,
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest) {
     const { supabase, user, error } = await getAuthenticatedUser(request);
     if (error || !user) return jsonResponse({ error }, { status: 401 });
 
+    if (isDemoHero(user.id)) return jsonResponse({ error: DEMO_WITHDRAWAL_ERROR }, { status: 403 });
     const config = loadTonWithdrawalConfig();
     if (!config.ready) {
       return jsonResponse({

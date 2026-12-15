@@ -1,3 +1,4 @@
+import { demoPaymentBlock } from "@/lib/demoHeroes";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
@@ -101,6 +102,9 @@ export async function POST(request: NextRequest) {
   if (userError || !user) {
     return jsonResponse({ error: "Session expired. Sign in again." }, { status: 401 });
   }
+
+  const demoBlock = demoPaymentBlock(user.id, recipientUserId);
+  if (demoBlock) return jsonResponse({ error: demoBlock }, { status: 403 });
 
   const idempotencyKey = normalizeIdempotencyKey(body.idempotencyKey, user.id);
   if (!idempotencyKey) {

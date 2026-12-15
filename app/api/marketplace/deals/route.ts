@@ -1,3 +1,4 @@
+import { demoPaymentBlock } from "@/lib/demoHeroes";
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/database.types";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
@@ -98,6 +99,13 @@ export async function POST(request: NextRequest) {
     }
     if (!idempotencyKey) {
       return NextResponse.json({ error: "Idempotency key is required." }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+
+    {
+      const { data: listing } = await (createServiceSupabaseClient() as any).from("marketplace_listings").select("seller_user_id").eq("id", listingId).maybeSingle();
+      const sellerId = typeof listing?.seller_user_id === "string" ? listing.seller_user_id : null;
+      const demoBlock = sellerId ? demoPaymentBlock(user.id, sellerId) : null;
+      if (demoBlock) return NextResponse.json({ error: demoBlock }, { status: 403, headers: NO_STORE_HEADERS });
     }
 
     // «Взять и купить»: the shortfall becomes an installment that the buyer's Core income repays.

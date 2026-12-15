@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
+import { DEMO_WITHDRAWAL_ERROR, isDemoHero } from "@/lib/demoHeroes";
 import { firstWithdrawalBlock } from "@/lib/withdrawalGate";
 import { getAuthenticatedUser } from "@/lib/serverSupabase";
 import { broadcastTonUsdtWithdrawal, loadTonUsdtConfig, normalizeTonUsdtAddress, resolveTonUsdtWithdrawalQuote, TonUsdtWithdrawalBroadcastError } from "@/lib/tonUsdt";
@@ -36,6 +37,7 @@ export async function POST(request: NextRequest) {
   try {
     const { supabase, user, error } = await getAuthenticatedUser(request);
     if (error || !user) return jsonResponse({ error }, { status: 401 });
+    if (isDemoHero(user.id)) return jsonResponse({ error: DEMO_WITHDRAWAL_ERROR }, { status: 403 });
     const config = await loadTonUsdtConfig();
     const signer = loadTonWithdrawalConfig();
     if (!config?.ready || !config.withdrawalEnabled || !signer.ready) return jsonResponse({ error: "TON USDT withdrawal is not configured on this server.", reason: !config ? "disabled" : !config.ready ? config.reason : !config.withdrawalEnabled ? "withdrawal_disabled" : signer.reason, diagnostics: signer.diagnostics }, { status: 503 });

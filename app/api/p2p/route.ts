@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
 import { encryptPaymentDetails, isPaymentDetailsEncryptionConfigured, maskPaymentTarget } from "@/lib/p2pPaymentDetails";
 import { getAuthenticatedUser } from "@/lib/serverSupabase";
+import { DEMO_WITHDRAWAL_ERROR, isDemoHero } from "@/lib/demoHeroes";
 import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +60,7 @@ export async function POST(request: NextRequest) {
   try {
     const { supabase, user, error } = await getAuthenticatedUser(request);
     if (error || !user) return json({ error }, 401);
+    if (isDemoHero(user.id)) return json({ error: DEMO_WITHDRAWAL_ERROR }, 403);
     const db = supabase as any;
     const body = await request.json().catch(() => ({})) as Record<string, unknown>;
     const action = typeof body.action === "string" ? body.action : "";

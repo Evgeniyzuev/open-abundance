@@ -1,5 +1,6 @@
 "use client";
 
+import FreeMentorOffers from "@/components/FreeMentorOffers";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Calculator, Check, ChevronDown, ChevronUp, RotateCcw, TrendingUp } from "lucide-react";
@@ -610,6 +611,7 @@ export function MarketplacePanel({
       <MutualBalanceCard refreshKey={exchangeRefreshKey + deals.length} />
       <SacredShop onPurchased={() => onExchangeChanged?.()} />
       <SpendIntentCard />
+      <FreeMentorOffers />
       {error ? <p className="finance-error">{error}</p> : null}
       {loading && listings.length === 0 ? <FinanceState title={t("app.common.loading")} description={t("market.loading")} /> : null}
       {!loading && listings.length === 0 ? <FinanceState title={t("market.emptyTitle")} description={canCreate ? t("market.emptyWithItems") : t("market.limitReached")} /> : null}

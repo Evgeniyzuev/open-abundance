@@ -12,7 +12,10 @@ export const QA_USER_IDS: ReadonlySet<string> = new Set([
   // qa-claude-4@example.com, created 2026-11-27 for walking the mini path for everyone (5eb938c) and «Вызовы».
   "3dbbec5f-2f5a-4004-80cd-210405e24116",
   // qa-claude-5@example.com, created 2026-12-03 for walking the first entry from the dec100 ad link (Test $100).
-  "3dbbec5f-2f5a-4004-80cd-210405e24117"
+  "3dbbec5f-2f5a-4004-80cd-210405e24117",
+  // Demo accounts of the AI heroes Mark and Alina (lib/demoHeroes.ts), kept out of boards, nudges and analytics.
+  "3dbbec5f-2f5a-4004-80cd-210405e24121",
+  "3dbbec5f-2f5a-4004-80cd-210405e24122"
 ]);
 
 export function isQaUser(userId: string | null | undefined): boolean {

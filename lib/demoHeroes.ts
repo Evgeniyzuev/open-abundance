@@ -4,9 +4,14 @@ import { isQaUser } from "@/lib/qaAccounts";
  * The demo accounts of the AI heroes Mark and Alina (decision of 2026-12-15, docs/mentors/README.md): their numbers in the stories
  * come from real actions in the app. Money never leaves them: no withdrawals, no P2P, no Wallet transfers with real people. Real people may pay them only for products
  * and services through the Marketplace (decision of 2026-12-15, later message), so heroes can sell reviews, courses, mentoring and events.
- * Fill in the ids when the accounts are created; the guards below are inert until then.
+ * The ids are fixed in advance; the guards work as soon as the auth users are created with these ids.
  */
-export const DEMO_HERO_USER_IDS: ReadonlySet<string> = new Set<string>([]);
+export const DEMO_HERO_USER_IDS: ReadonlySet<string> = new Set<string>([
+  // Mark Sokolov, AI hero (demo account), id fixed in advance on 2026-12-15.
+  "3dbbec5f-2f5a-4004-80cd-210405e24121",
+  // Alina Agitova, AI hero (demo account), id fixed in advance on 2026-12-15.
+  "3dbbec5f-2f5a-4004-80cd-210405e24122"
+]);
 
 export const isDemoHero = (userId: string | null | undefined): boolean => Boolean(userId && DEMO_HERO_USER_IDS.has(userId));
 

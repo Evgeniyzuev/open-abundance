@@ -126,3 +126,27 @@ $oa$;
 `;
   }).join("\n");
 }
+
+/** SQL that rewrites title and body of posts that already exist, whatever their status (published ones keep date, media and comments). Missing posts are skipped. */
+export function seasonRefreshSql(posts: SeasonPost[]): string {
+  return posts.map((post) => {
+    const key = seasonSourceKey(post);
+    const account = SEASON_ACCOUNTS[post.mentor];
+    return `-- ${account.displayName}, день ${post.day}: «${post.title}»
+do $oa$
+declare
+  pid uuid;
+begin
+  select id into pid from public.feed_posts where source_key = '${key}';
+  if pid is null then
+    return;
+  end if;
+  update public.feed_posts set title = ${sqlText(post.title)}, body = ${sqlText(post.body)}, updated_at = now() where id = pid;
+  insert into public.feed_post_translations (post_id, locale, author_name, body)
+  values (pid, 'ru', '${account.displayName}', ${sqlText(post.body)})
+  on conflict (post_id, locale) do update set author_name = excluded.author_name, body = excluded.body;
+end;
+$oa$;
+`;
+  }).join("\n");
+}

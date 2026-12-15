@@ -6,9 +6,9 @@ const tryCard = (n, kind = "chain") => ({ id: `${kind}:${n}`, mode: "try", kind,
 const think = { id: "think:d", mode: "think", kind: "think", ref: "d", title: "q" };
 const cards = [...Array.from({ length: 10 }, (_, i) => watch(i)), tryCard("a"), tryCard("b"), tryCard("c", "practice")];
 
-// Two watch cards first, then three watch per try, question last.
+// Two watch cards first, then a try, then three watch per try, question last.
 let feed = f.buildFeed(cards, f.defaultPrefs(), f.emptyState(), think, null, 12);
-assert.deepEqual(feed.map((c) => c.mode), ["watch", "watch", "watch", "try", "watch", "watch", "watch", "try", "watch", "watch", "watch", "think"]);
+assert.deepEqual(feed.map((c) => c.mode), ["watch", "watch", "try", "watch", "watch", "watch", "try", "watch", "watch", "watch", "try", "think"]);
 assert.equal(feed.length, 12);
 
 // The slider: one watch per try.
@@ -71,6 +71,6 @@ assert.equal(f.thinkFor(["money"], "2026-12-15", "ru"), f.thinkFor(["money"], "2
 assert.ok(f.THINK_QUESTIONS.some((q) => q.text.ru === f.thinkFor(["health"], "2026-12-15", "ru") && (q.sphere === "health" || q.sphere === "any")));
 
 // Texts: both languages have every key.
-assert.equal(f.feedUi("gateLead", "ru", { title: "X" }), "Ты обещал себе: «X». Закончи его, и продолжишь.");
+assert.equal(f.feedUi("gateLead", "ru", { title: "X" }), "Твоё обещание себе: «X». Закончи его, и продолжишь.");
 assert.ok(f.feedUi("open", "de"));
 console.log("task feed contract: ok");

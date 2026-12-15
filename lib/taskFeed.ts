@@ -100,7 +100,7 @@ export function tuneKind(prefs: FeedPrefs, kind: string, how: "notMine" | "more"
 /**
  * The evening: yesterday's question first (if any), then two watch cards so the start costs nothing, then
  * `watchPerTry` watch cards for every try card, and one question to take along as the last card. Kinds marked «Не моё»
- * are left out unless nothing else is left; «Ещё такого» kinds go first within their mode; unseen before seen.
+ * (try kinds only, with a reason) are left out unless nothing else is left; «Ещё такого» kinds go first within their mode; unseen before seen.
  */
 export function buildFeed(cards: FeedCard[], prefs: FeedPrefs, state: FeedState, think: FeedCard | null, recall: FeedCard | null, length = FEED_LENGTH): FeedCard[] {
   const unique = new Map<string, FeedCard>();
@@ -118,11 +118,13 @@ export function buildFeed(cards: FeedCard[], prefs: FeedPrefs, state: FeedState,
   const room = Math.max(0, length - out.length - (think ? 1 : 0));
   let sinceTry = 0;
   let lead = 2;
+  let placed = 0;
   while (out.length - (recall ? 1 : 0) < room && (watch.length || tries.length)) {
-    const wantTry = lead <= 0 && sinceTry >= prefs.watchPerTry;
+    const wantTry = lead <= 0 && (placed === 0 || sinceTry >= prefs.watchPerTry);
     if ((wantTry && tries.length) || !watch.length) {
       out.push(tries.shift() as FeedCard);
       sinceTry = 0;
+      placed += 1;
     } else {
       out.push(watch.shift() as FeedCard);
       sinceTry += 1;
@@ -297,7 +299,7 @@ const UI = {
     take: "Взять с собой", recallPlaceholder: "Что пришло в голову? Можно одно слово.",
     attempt: "Попытка засчитана", chainDone: "Цепочка пройдена", rate: "Как тебе?", comment: "Замечание или пожелание (по желанию)",
     end: "На сегодня всё", endLead: "Хватит листать. Возьми с собой один вопрос, остальное подождёт.", again: "Ещё",
-    gateTitle: "Сначала твоё дело", gateLead: "Ты обещал себе: «{title}». Закончи его, и продолжишь.", gateDone: "Сделал", gateLater: "Отложить на полку",
+    gateTitle: "Сначала твоё дело", gateLead: "Твоё обещание себе: «{title}». Закончи его, и продолжишь.", gateDone: "Сделал", gateLater: "Отложить на полку",
     reasons: "Почему?", "reason.boring": "Неинтересно", "reason.hard": "Сложно", "reason.time": "Нет времени", "reason.faith": "Не верю, что сработает",
     slider: "Смотреть ↔ делать", every: "Дело через каждые {n}", toMarket: "Выставить в Маркет", toCreate: "Отметить в «Создавать»", toNova: "Написать с Новой",
     promise: "Сделать: {step}", savedTask: "Добавил в твои задачи на {day}", pairGet: "У участника есть то, что ты ищешь", pairGive: "Твоё может помочь",
@@ -312,7 +314,7 @@ const UI = {
     take: "Take it along", recallPlaceholder: "What came up? One word is fine.",
     attempt: "Attempt counted", chainDone: "Chain done", rate: "How was it?", comment: "A remark or a wish (optional)",
     end: "That's it for today", endLead: "Enough scrolling. Take one question along, the rest can wait.", again: "More",
-    gateTitle: "Your thing first", gateLead: "You promised yourself: \"{title}\". Finish it and carry on.", gateDone: "Done", gateLater: "Put it on the shelf",
+    gateTitle: "Your thing first", gateLead: "Your promise to yourself: \"{title}\". Finish it and carry on.", gateDone: "Done", gateLater: "Put it on the shelf",
     reasons: "Why?", "reason.boring": "Not interesting", "reason.hard": "Too hard", "reason.time": "No time", "reason.faith": "Don't think it'll work",
     slider: "Watch ↔ do", every: "A thing every {n}", toMarket: "List it in Market", toCreate: "Add it in Create", toNova: "Write it with Nova",
     promise: "Do: {step}", savedTask: "Added to your tasks for {day}", pairGet: "A member has what you're looking for", pairGive: "Yours could help",

@@ -222,7 +222,8 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
 
   function notMine(card: FeedCard, reason?: string) {
     trackProductEvent("task_feed_not_mine", { kind: card.kind, reason: reason ?? "none" });
-    if (card.mode !== "think" && card.mode !== "recall" && card.kind !== "step") savePrefs(tuneKind(prefs, card.kind, "notMine"));
+    // Only a reason on a thing to try mutes its kind; a post or a wish is just skipped (one post must not hide them all).
+    if (reason && card.mode === "try" && card.kind !== "step") savePrefs(tuneKind(prefs, card.kind, "notMine"));
     next();
   }
 
@@ -256,7 +257,8 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       if (savedTask) flash(savedTask);
       setRating(null);
       setNote("");
-      setFinish({ chain: chainKey, title: def?.title[locale === "ru" ? "ru" : "en"] ?? card.title, leads: def?.finish });
+      const wishTitle = chainKey.startsWith("wish:") ? extra[`wish:${chainKey.slice(5)}`]?.wishTitle : undefined;
+      setFinish({ chain: chainKey, title: wishTitle ?? def?.title[locale === "ru" ? "ru" : "en"] ?? card.title, leads: def?.finish });
       return;
     }
     next();
@@ -383,7 +385,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
           {card.mode === "think" ? <button className="challenge-primary-action" type="button" onClick={() => takeThink(card)}><Lightbulb size={17} aria-hidden="true" />{ui("take")}</button> : null}
           {card.chain || card.kind === "pair" ? <button className="challenge-primary-action" type="button" onClick={() => want(card)}>{card.kind === "pair" ? ui("ask") : ui("want")}<ArrowRight size={17} aria-hidden="true" /></button> : null}
           {card.gateable && !expanded ? <button className="challenge-primary-action" type="button" onClick={() => { setExpanded(true); trackProductEvent("task_feed_read"); }}>{ui("read")}</button> : null}
-          {card.kind !== "step" && card.mode !== "think" ? <button className="text-button" type="button" onClick={() => setReasonsFor(card)}><ThumbsDown size={15} aria-hidden="true" /> {ui("notMine")}</button> : null}
+          {card.kind !== "step" && card.mode !== "think" && card.mode !== "recall" ? <button className="text-button" type="button" onClick={() => setReasonsFor(card)}><ThumbsDown size={15} aria-hidden="true" /> {ui("notMine")}</button> : null}
           {card.mode === "watch" || (card.mode === "try" && card.kind !== "step") ? <button className="text-button" type="button" onClick={() => moreLike(card)}><Layers size={15} aria-hidden="true" /> {ui("more")}</button> : null}
           {card.kind === "step" || card.mode === "recall" ? <button className="text-button" type="button" onClick={next}>{ui("skip")}</button> : null}
         </div>

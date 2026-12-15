@@ -2,13 +2,13 @@
  * "Разберу лично твою ситуацию": a conversation with an AI mentor (lib/mentors.ts; Alina Agitova, Mark Sokolov).
  * Role "alina" in a message means the mentor, whichever one it is (kept so saved conversations still load).
  *
- * The mentor asks one question at a time and walks the person through five stages: where they are now, what they really
- * want, what has already worked for them, a first ten-minute step with a week plan, and saying goodbye until tomorrow.
+ * The mentor asks one question at a time and walks the person through seven stages: where they are now, what they really
+ * want, what has already worked for them, the contradiction in plain words, a composite story of someone who solved it, a first ten-minute step with a week plan, and saying goodbye until tomorrow.
  * A guest gets her greeting and first question without AI; the AI answers only after sign-in, so a guest costs nothing.
  * Pure and standalone (no imports) so tests and the route can share it.
  */
 
-export const ALINA_STAGES = ["now", "wish", "strengths", "plan", "done"] as const;
+export const ALINA_STAGES = ["now", "wish", "strengths", "contradiction", "story", "plan", "done"] as const;
 export type AlinaStage = (typeof ALINA_STAGES)[number];
 
 export type AlinaMessage = { role: "alina" | "person"; text: string };
@@ -20,6 +20,8 @@ export type AlinaReply = {
   wish: string | null;
   /** The first small step, once agreed. */
   step: string | null;
+  /** The contradiction the mentor named between the wish and the daily actions (free review). */
+  contradiction: string | null;
 };
 
 export const ALINA_MAX_MESSAGE = 600;
@@ -61,12 +63,13 @@ export function isAlinaStage(value: unknown): value is AlinaStage {
 }
 
 export function normalizeAlinaReply(value: unknown): AlinaReply | null {
-  const raw = value as { text?: unknown; stage?: unknown; wish?: unknown; step?: unknown } | null;
+  const raw = value as { text?: unknown; stage?: unknown; wish?: unknown; step?: unknown; contradiction?: unknown } | null;
   const text = cleanAlinaText(raw?.text, ALINA_MAX_REPLY);
   if (!text) return null;
   const wish = cleanAlinaText(raw?.wish, 120) || null;
   const step = cleanAlinaText(raw?.step, 200) || null;
-  return { text, stage: isAlinaStage(raw?.stage) ? raw.stage : "now", wish, step };
+  const contradiction = cleanAlinaText(raw?.contradiction, 240) || null;
+  return { text, stage: isAlinaStage(raw?.stage) ? raw.stage : "now", wish, step, contradiction };
 }
 
 /** How many times the person has written; the guest gets one answer before signing in. */

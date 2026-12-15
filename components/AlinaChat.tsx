@@ -14,7 +14,7 @@ import { trackProductEvent } from "@/lib/productAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 
-type Saved = { messages: AlinaMessage[]; stage: AlinaStage; wish: string | null; step: string | null; wishSaved: boolean };
+type Saved = { messages: AlinaMessage[]; stage: AlinaStage; wish: string | null; step: string | null; contradiction?: string | null; wishSaved: boolean };
 
 /** "Разберу лично твою ситуацию": the conversation with a mentor (lib/mentors.ts), kept on the device (lib/alinaMentor.ts). */
 export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru" | "en"; mentorKey?: MentorKey }) {
@@ -71,7 +71,7 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages, locale, mentor: mentor.key })
       });
-      const payload = await response.json().catch(() => null) as { text?: string; stage?: AlinaStage; wish?: string | null; step?: string | null; mode?: string; title?: string; message?: string; actions?: string[]; code?: string } | null;
+      const payload = await response.json().catch(() => null) as { text?: string; stage?: AlinaStage; wish?: string | null; step?: string | null; contradiction?: string | null; mode?: string; title?: string; message?: string; actions?: string[]; code?: string } | null;
       if (payload?.mode === "safety") {
         setSafety({ title: payload.title ?? "", message: payload.message ?? "", actions: payload.actions ?? [] });
         return;
@@ -90,7 +90,8 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
           messages: [...messages, { role: "alina", text: payload.text! }],
           stage,
           wish: payload.wish ?? current.wish,
-          step: payload.step ?? current.step
+          step: payload.step ?? current.step,
+          contradiction: payload.contradiction ?? current.contradiction ?? null
         };
       });
     } catch {
@@ -133,7 +134,7 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
   }
 
   function restart() {
-    setState({ messages: openingMessages(mentor.opening, locale), stage: "now", wish: null, step: null, wishSaved: false });
+    setState({ messages: openingMessages(mentor.opening, locale), stage: "now", wish: null, step: null, contradiction: null, wishSaved: false });
     setSafety(null);
     setError(null);
   }
@@ -183,6 +184,12 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
           {state.wishSaved
             ? <a href="/?view=wishes">{ru ? "Сохранено. Открыть желания" : "Saved. Open wishes"}</a>
             : <button type="button" disabled={busy} onClick={() => void saveWish()}>{ru ? "Записать в мои желания" : "Add to my wishes"}</button>}
+        </div>
+      ) : null}
+      {state.contradiction && signedIn ? (
+        <div className="alina-chat-card">
+          <span>{ru ? "Что мешает" : "What gets in the way"}</span>
+          <strong>{state.contradiction}</strong>
         </div>
       ) : null}
       {state.step && signedIn ? (

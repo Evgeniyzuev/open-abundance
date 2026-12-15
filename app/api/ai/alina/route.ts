@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 ${JSON.stringify(messages)}
 </conversation>
 
-Return JSON only: {"text":"${name}'s next message","stage":"now|wish|strengths|plan|done","wish":"short wish title in the person's words or null","step":"the agreed first small step or null"}. Write text, wish and step in ${locale === "ru" ? "Russian, addressing the person as «ты»" : "English"}.`;
+Return JSON only: {"text":"${name}'s next message","stage":"now|wish|strengths|contradiction|story|plan|done","wish":"short wish title in the person's words or null","step":"the agreed first small step or null","contradiction":"the named contradiction in one short sentence or null"}. Write text, wish and step in ${locale === "ru" ? "Russian, addressing the person as «ты»" : "English"}.`;
 
   const guard = await guardAiTool(request, mentor.bucket);
   if (!guard.ok) return guard.response;
@@ -44,7 +44,7 @@ Return JSON only: {"text":"${name}'s next message","stage":"now|wish|strengths|p
     const result = await generateAiJson<AlinaReply>({
       systemPrompt: buildAiSystemPrompt({ locale, capability: mentor.capability }),
       userPrompt,
-      maxOutputTokens: 500,
+      maxOutputTokens: 600,
       validate: (value) => {
         const reply = normalizeAlinaReply(value);
         if (!reply) throw new Error("No usable reply.");

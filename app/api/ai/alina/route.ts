@@ -5,6 +5,7 @@ import { buildSafetyPayload, hasSafetyText } from "@/lib/ai/safety";
 import { guardAiTool } from "@/lib/ai/toolGuard";
 import { BRAVE_FLOW_RULES, isAlinaFlow, normalizeAlinaHistory, normalizeAlinaReply, type AlinaReply } from "@/lib/alinaMentor";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
+import { braveAccess } from "@/lib/heroAccess";
 import { isMentorKey, MENTORS } from "@/lib/mentors";
 
 export const runtime = "edge";
@@ -40,6 +41,17 @@ Return JSON only: {"text":"${name}'s next message","stage":"${flow === "brave" ?
 
   const guard = await guardAiTool(request, mentor.bucket);
   if (!guard.ok) return guard.response;
+
+  if (flow === "brave") {
+    const access = await braveAccess(guard.userId, mentor.key).catch(() => null);
+    if (!access || !access.allowed) {
+      await guard.refund();
+      return NextResponse.json(
+        { error: "This session is a paid product.", code: "brave_not_purchased", listingId: access?.listingId ?? null, price: access?.price ?? null },
+        { status: 402, headers: NO_STORE_HEADERS }
+      );
+    }
+  }
 
   try {
     const result = await generateAiJson<AlinaReply>({

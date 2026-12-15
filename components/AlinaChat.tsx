@@ -30,6 +30,7 @@ export default function AlinaChat({ locale, mentorKey = "alina", flow = "review"
   const [draft, setDraft] = useState("");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [purchase, setPurchase] = useState<{ listingId: string | null; price: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [safety, setSafety] = useState<{ title: string; message: string; actions: string[] } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -76,7 +77,12 @@ export default function AlinaChat({ locale, mentorKey = "alina", flow = "review"
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages, locale, mentor: mentor.key, flow })
       });
-      const payload = await response.json().catch(() => null) as { text?: string; stage?: AlinaStage; wish?: string | null; step?: string | null; contradiction?: string | null; anchor?: string | null; mode?: string; title?: string; message?: string; actions?: string[]; code?: string } | null;
+      const payload = await response.json().catch(() => null) as { text?: string; stage?: AlinaStage; wish?: string | null; step?: string | null; contradiction?: string | null; anchor?: string | null; mode?: string; title?: string; message?: string; actions?: string[]; code?: string; listingId?: string | null; price?: number | null } | null;
+      if (payload?.code === "brave_not_purchased") {
+        setPurchase({ listingId: payload.listingId ?? null, price: payload.price ?? null });
+        trackProductEvent("brave_paywall_shown", { mentor: mentor.key });
+        return;
+      }
       if (payload?.mode === "safety") {
         setSafety({ title: payload.title ?? "", message: payload.message ?? "", actions: payload.actions ?? [] });
         return;
@@ -142,6 +148,7 @@ export default function AlinaChat({ locale, mentorKey = "alina", flow = "review"
   function restart() {
     setState({ messages: firstMessages(), stage: "now", wish: null, step: null, contradiction: null, anchor: null, wishSaved: false });
     setSafety(null);
+    setPurchase(null);
     setError(null);
   }
 
@@ -171,6 +178,20 @@ export default function AlinaChat({ locale, mentorKey = "alina", flow = "review"
             >
               {ru ? "Войти и продолжить" : "Sign in and continue"}
             </a>
+          </div>
+        ) : null}
+        {purchase ? (
+          <div className="alina-bubble alina">
+            <p>
+              {ru
+                ? `«Смелые 20 минут» это платный сеанс${purchase.price ? `, ${purchase.price} $` : ""}. Ты делаешь одно смелое дело сегодня, а я рядом на каждом шаге. Я ИИ-наставник, это не терапия и не обещание результата.`
+                : "“Brave 20 minutes” is a paid session. You do one brave thing today and I'm with you at every step. I'm an AI mentor; this is not therapy and not a promise of results."}
+            </p>
+            {purchase.listingId ? (
+              <a className="legal-primary-action" href={`/m/${purchase.listingId}`} onClick={() => trackProductEvent("brave_offer_opened", { mentor: mentor.key })}>
+                {ru ? "Открыть предложение" : "Open the offer"}
+              </a>
+            ) : <p>{ru ? "Предложение скоро появится на Рынке." : "The offer will appear on the Market soon."}</p>}
           </div>
         ) : null}
         {safety ? (
@@ -213,7 +234,7 @@ export default function AlinaChat({ locale, mentorKey = "alina", flow = "review"
 
       {error ? <p className="alina-chat-error">{error}</p> : null}
 
-      {!waitingForSignIn && !safety ? (
+      {!waitingForSignIn && !safety && !purchase ? (
         <form
           className="alina-chat-form"
           onSubmit={(event) => {

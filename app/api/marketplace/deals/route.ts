@@ -2,6 +2,7 @@ import { demoDealBlock } from "@/lib/demoHeroes";
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/database.types";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
+import { findHeroProduct, heroProductKeyOf } from "@/lib/heroProducts";
 import { productKeyOf } from "@/lib/oaProducts";
 import { createServiceSupabaseClient, getAuthenticatedUser } from "@/lib/serverSupabase";
 import { isUuid } from "@/lib/uuid";
@@ -147,14 +148,19 @@ export async function POST(request: NextRequest) {
  * Any failure leaves the deal as it is for manual handling.
  */
 async function autoServeOaProduct(dealId: unknown, idempotent: boolean): Promise<void> {
-  const sellerId = process.env.OA_SELLER_USER_ID?.trim();
-  if (!sellerId || !isUuid(sellerId) || !isUuid(dealId) || idempotent) return;
+  const oaSellerId = process.env.OA_SELLER_USER_ID?.trim();
+  if (!isUuid(dealId) || idempotent) return;
   try {
     const db = createServiceSupabaseClient() as any;
     const { data: deal } = await db.from("marketplace_deals").select("seller_user_id,listing_id").eq("id", dealId).maybeSingle();
-    if (!deal || deal.seller_user_id !== sellerId) return;
+    if (!deal) return;
+    const sellerId = deal.seller_user_id as string;
     const { data: listing } = await db.from("marketplace_listings").select("metadata").eq("id", deal.listing_id).maybeSingle();
-    if (!productKeyOf(listing?.metadata)) return;
+    // An OA product of the OA account, or a product of an AI hero sold from the hero's own demo account.
+    const oaProduct = Boolean(oaSellerId && isUuid(oaSellerId) && sellerId === oaSellerId && productKeyOf(listing?.metadata));
+    const heroKey = heroProductKeyOf(listing?.metadata);
+    const heroProduct = Boolean(heroKey && findHeroProduct(heroKey)?.sellerUserId === sellerId);
+    if (!oaProduct && !heroProduct) return;
     const accepted = await db.rpc("accept_marketplace_deal", { p_deal_id: dealId, p_actor_user_id: sellerId });
     if (accepted.error || accepted.data?.error) return;
     await db.rpc("deliver_marketplace_deal", { p_deal_id: dealId, p_actor_user_id: sellerId });

@@ -88,7 +88,7 @@ const UI = {
     open: "Фокус", openCount: "Фокус · {n}", title: "Сегодня", of: "{n} из {m}", done: "Сделал", later: "Позже", go: "Открыть",
     send: "Отправить", notePlaceholder: "Коротко: что сделал или ссылка", cupboard: "Всё остальное", cupboardHint: "Приложение никуда не делось: всё лежит на своих местах.",
     "kind.ops": "Твоя задача", "kind.own": "Задача на сегодня", "kind.path": "Следующий шаг пути", "kind.open": "Задача для проекта", "kind.chest": "Сундук дня",
-    allDone: "На сегодня всё", allDoneLead: "Главное сделано. Остальное подождёт в шкафу.", streak: "{n} дн. подряд", evening: "Вечером: полистать ленту",
+    allDone: "На сегодня всё", allDoneLead: "Главное сделано. Остальное подождёт в шкафу.", streak: "{n} дн. подряд", evening: "Вечером: лента дел",
     empty: "На сегодня нет срочных дел", emptyLead: "Можно выбрать следующий шаг пути или просто отдохнуть.", pickStep: "Выбрать шаг", autoOff: "Не открывать сам", autoOn: "Открывать сам утром",
     chestTitle: "Открыть сундук", error: "Не получилось, попробуй ещё раз", swipeHint: "Смахни влево, чтобы отложить", close: "Закрыть"
   },
@@ -96,7 +96,7 @@ const UI = {
     open: "Focus", openCount: "Focus · {n}", title: "Today", of: "{n} of {m}", done: "Done", later: "Later", go: "Open",
     send: "Send", notePlaceholder: "Briefly: what you did, or a link", cupboard: "Everything else", cupboardHint: "Nothing is gone: everything is in its place.",
     "kind.ops": "Your task", "kind.own": "Task for today", "kind.path": "Next step of the path", "kind.open": "Task for the project", "kind.chest": "Chest of the day",
-    allDone: "That's it for today", allDoneLead: "The main thing is done. The rest waits in the cupboard.", streak: "{n} days in a row", evening: "Tonight: scroll the feed",
+    allDone: "That's it for today", allDoneLead: "The main thing is done. The rest waits in the cupboard.", streak: "{n} days in a row", evening: "Tonight: the things feed",
     empty: "Nothing urgent today", emptyLead: "Pick the next step of the path, or just rest.", pickStep: "Pick a step", autoOff: "Don't open by itself", autoOn: "Open by itself in the morning",
     chestTitle: "Open the chest", error: "That didn't work, try again", swipeHint: "Swipe left to put it off", close: "Close"
   }

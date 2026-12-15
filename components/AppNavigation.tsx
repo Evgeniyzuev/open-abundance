@@ -898,6 +898,7 @@ export default function AppNavigation() {
               onOpenFeed={(tab) => { setActiveSocialTab(tab); setActiveMainTab("people"); }}
               onOpenCore={openCore}
               onOpenTask={openTaskFromHome}
+              onOpenScreen={openScreen}
               onOpenNova={() => { setVisitedHomeViews((current) => ({ ...current, ideas: true })); setActiveHomeTab("ideas"); setActiveMainTab("home"); }}
             />
           ) : null}

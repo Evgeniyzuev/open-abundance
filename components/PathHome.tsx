@@ -10,6 +10,8 @@ import { ArrowRight, Backpack, BookOpen, Flame, Heart, KeyRound, Lock, Mountain,
 import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
 import FocusToday from "@/components/FocusToday";
+import TaskFeed from "@/components/TaskFeed";
+import { OPEN_TASK_FEED_EVENT } from "@/lib/taskFeed";
 import { LifeCharacter } from "@/components/LifeChoices";
 import { CORE_LEVEL_THRESHOLDS } from "@/lib/wishPrice";
 import PathStarMap from "@/components/PathStarMap";
@@ -71,7 +73,7 @@ function readLife(): StoredLife | null {
  * «Путь»: Home as one trail to the main wish (docs/PATH_EXPERIENCE.md). The wish on top, the trail of quests, calls,
  * sealed missions and the chest in the middle, one next step under it. A tap on a point shows its properties.
  */
-export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpenNextChallenge, onOpenCalls, onOpenWishes, onOpenWish, onOpenNotes, onOpenFeed, onOpenCore, onOpenNova, onOpenTask }: {
+export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpenNextChallenge, onOpenCalls, onOpenWishes, onOpenWish, onOpenNotes, onOpenFeed, onOpenCore, onOpenNova, onOpenTask, onOpenScreen }: {
   active: boolean;
   refreshNonce: number;
   onOpenChallenge: (id: string) => void;
@@ -83,6 +85,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   onOpenFeed: (tab: "feed" | "blog") => void;
   onOpenCore: () => void;
   onOpenNova: () => void;
+  onOpenScreen?: (screen: string) => void;
   onOpenTask: (id: string) => void;
 }) {
   const { core, locale, money, user, wallet, t } = useUserContext();
@@ -323,16 +326,19 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
 
   return (
     <section className="path-home" aria-label={ui("myWish")}>
-      <FocusToday
-        active={active}
-        next={next}
-        chestOpenable={Boolean(chest?.openable)}
-        onOpenStep={act}
-        onOpenChest={() => setChestOpen(true)}
-        onOpenTask={onOpenTask}
-        onOpenFeed={() => onOpenFeed("feed")}
-        onPickStep={onOpenNextChallenge}
-      />
+      <div className="path-pills">
+        <FocusToday
+          active={active}
+          next={next}
+          chestOpenable={Boolean(chest?.openable)}
+          onOpenStep={act}
+          onOpenChest={() => setChestOpen(true)}
+          onOpenTask={onOpenTask}
+          onOpenFeed={() => window.dispatchEvent(new Event(OPEN_TASK_FEED_EVENT))}
+          onPickStep={onOpenNextChallenge}
+        />
+        <TaskFeed active={active} onOpenScreen={onOpenScreen} onOpenNova={onOpenNova} />
+      </div>
       <button className="path-destination" type="button" onClick={onOpenWishes}>
         {/* eslint-disable-next-line @next/next/no-img-element -- wish covers come from any host the person chose */}
         {wish?.image_url ? <img className="path-destination-cover" alt="" src={wish.image_url} /> : null}

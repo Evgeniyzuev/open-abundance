@@ -851,6 +851,38 @@
 @media (prefers-reduced-motion: reduce) { .focus-card, .focus-card.is-leaving-done, .focus-card.is-leaving-later { animation: none; transition: none; } }
 .focus-burst .oa-confetti { top: 0; }
 
+/* «Лента дел» (components/TaskFeed.tsx): evening feed, reuses the focus overlay. */
+.path-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.task-feed .focus-stage { grid-template-rows: minmax(0, 1fr); align-items: center; }
+.task-feed-card { max-height: 100%; overflow-y: auto; touch-action: none; transition: transform 0.05s linear; }
+.task-feed-card.is-watch { border-top: 5px solid #2f8be0; }
+.task-feed-card.is-try { border-top: 5px solid #1fb58f; }
+.task-feed-card.is-think, .task-feed-card.is-recall { border-top: 5px solid #8f5be0; }
+.task-feed-kind { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.task-feed-image { width: 100%; max-height: 34vh; object-fit: cover; border-radius: 16px; background: var(--surface-soft); }
+.task-feed-hook { display: flex; gap: 6px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, #ffd23f 18%, var(--surface)); color: var(--text) !important; font-size: 0.92rem; }
+.task-feed-full { white-space: pre-wrap; line-height: 1.5; max-height: 40vh; overflow-y: auto; user-select: text; transition: filter 0.4s; }
+.task-feed-full.is-gated { filter: blur(7px); pointer-events: none; }
+.task-feed-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.task-feed-actions .challenge-primary-action { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1 1 100%; min-height: 50px; }
+.task-feed-actions .text-button { display: inline-flex; align-items: center; gap: 4px; }
+.task-feed-choices { display: grid; gap: 8px; }
+.task-feed-choices button { min-height: 46px; }
+.task-feed-gate { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; justify-items: center; gap: 8px; padding: 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); text-align: center; animation: focus-in 0.25s ease-out; }
+.task-feed-gate .challenge-primary-action { width: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 48px; }
+.task-feed-reasons { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.task-feed-rating { display: flex; gap: 6px; justify-content: center; }
+.task-feed-rating button { width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-soft); font-size: 1.4rem; }
+.task-feed-rating button.is-on { border-color: var(--accent-fill); transform: scale(1.12); background: var(--accent-soft); }
+.task-feed-slider { display: grid; gap: 6px; width: 100%; font-size: 0.85rem; color: var(--muted); }
+.task-feed-toast { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 6px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 0.85rem; font-weight: 800; white-space: nowrap; }
+.task-feed-breath { position: relative; display: grid; place-items: center; height: 170px; }
+.task-feed-breath i { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, #7cc4ff, #2f8be0); opacity: 0.7; animation: task-feed-breath 10s ease-in-out infinite; }
+.task-feed-breath span { position: relative; font-weight: 800; font-size: 1.1rem; color: #fff; }
+.task-feed-breath.is-done i { animation: none; background: #1fb58f; }
+@keyframes task-feed-breath { 0%, 100% { transform: scale(0.8); } 40% { transform: scale(1.6); } }
+@media (prefers-reduced-motion: reduce) { .task-feed-breath i { animation: none; } }
+
 /* «Лента мечты» (components/DreamFeed.tsx): full-screen TikTok-like deck of wishes on the first visit. */
 .dream-feed { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #0f0b14; color: #fff; padding: max(10px, var(--safe-top, 0px)) 12px max(14px, var(--safe-bottom, 0px)); overscroll-behavior: contain; touch-action: none; }
 .dream-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }

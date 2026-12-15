@@ -116,11 +116,11 @@ export async function POST(request: NextRequest) {
     const body = await readJsonBody(request);
     const artifactId = normalizeUuid(body.artifactId);
     const listingKind = normalizeListingKind(body.listingKind);
-    const priceAmount = normalizeAmount(body.priceAmount);
+    const priceAmount = normalizePrice(body.priceAmount);
     const cardTitle = normalizeRequiredText(body.title, 120);
 
-    if (!priceAmount) {
-      return NextResponse.json({ error: "Enter a price greater than 0." }, { status: 400, headers: NO_STORE_HEADERS });
+    if (priceAmount === null) {
+      return NextResponse.json({ error: "Enter a price (0 for a free offer)." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const [{ count: openListingCount, error: countError }, { data: core, error: coreError }] = await Promise.all([
@@ -400,6 +400,14 @@ function normalizeListingKind(value: unknown): "digital_asset" | "service" | "ph
 function normalizeFulfillmentDays(value: unknown): number | null {
   const numeric = Number(value);
   return [1, 3, 7, 14].includes(numeric) ? numeric : 7;
+}
+
+/** A listing price: 0 is a free offer (help, gift, exchange), blank or negative is not a price. */
+function normalizePrice(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const numeric = typeof value === "number" ? value : Number(String(value).replace(",", "."));
+  if (!Number.isFinite(numeric) || numeric < 0) return null;
+  return Math.round(numeric * 100) / 100;
 }
 
 function normalizeAmount(value: unknown): number | null {

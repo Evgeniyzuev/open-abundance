@@ -9,7 +9,7 @@ import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import Sheet from "@/components/ui/Sheet";
 import { UserNameWithLevel } from "@/components/UserLevelBadge";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
-import { formatAdaptiveMoney } from "@/lib/moneyFormat";
+import { formatAdaptiveMoney, formatListingPrice } from "@/lib/moneyFormat";
 import type { MarketplaceListing, TFunction } from "@/components/wallet/walletTypes";
 import { artifactInitial, listingImage, sellerName } from "@/components/wallet/walletHelpers";
 
@@ -23,7 +23,7 @@ export function MarketListingTile({ listing, locale, own, t, onOpen }: { listing
     <button className="wish-tile market-tile" type="button" onClick={onOpen}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {image ? <img alt="" src={image} loading="lazy" /> : <div className="wish-tile-placeholder">{artifactInitial(listing)}</div>}
-      <em>{formatAdaptiveMoney(Number(listing.price_amount), locale)}</em>
+      <em>{formatListingPrice(Number(listing.price_amount), locale)}</em>
       {own ? <em className="market-tile-own">{t("market.yours")}</em> : null}
       <span>{listing.title}</span>
     </button>
@@ -72,7 +72,8 @@ export function MarketListingSheet({
   const onCredit = preview?.kind === "installment";
   const money = (value: number) => formatAdaptiveMoney(value, locale);
   const image = listingImage(listing);
-  const price = formatAdaptiveMoney(Number(listing.price_amount), locale);
+  const free = Number(listing.price_amount) === 0;
+  const price = formatListingPrice(Number(listing.price_amount), locale);
   const kind = listing.listing_kind ?? "digital_asset";
   const kindLabel = kind === "physical_good" ? t("market.kind.physical") : t(`market.kind.${kind}` as MessageKey);
   const rating = listing.rating_count ? (Number(listing.rating_sum ?? 0) / Number(listing.rating_count)).toFixed(1) : null;
@@ -115,7 +116,7 @@ export function MarketListingSheet({
           ) : (
             <>
               <button className="task-done-primary-button" type="button" disabled={busy} onClick={() => setConfirming(true)}>
-                <ShoppingBag size={16} />{busy ? t("app.common.loading") : `${onCredit ? t("installment.buy") : t("market.buy")} · ${price}`}
+                <ShoppingBag size={16} />{busy ? t("app.common.loading") : free ? (locale === "ru" ? "Откликнуться" : "Get it") : `${onCredit ? t("installment.buy") : t("market.buy")} · ${price}`}
               </button>
               {onExchange ? (
                 <button className="secondary-button" type="button" onClick={onExchange}><ArrowLeftRight size={16} />{t("market.exchange.short")}</button>

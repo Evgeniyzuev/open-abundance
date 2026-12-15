@@ -10,7 +10,7 @@ import QrScanButton from "@/components/QrScanner";
 import RecipientSearch from "@/components/RecipientSearch";
 import { type CoreAccount } from "@/components/UserProvider";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
-import { formatAdaptiveMoney, formatRateMoney } from "@/lib/moneyFormat";
+import { formatAdaptiveMoney, formatListingPrice, formatRateMoney } from "@/lib/moneyFormat";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { nanoToTonAmount, tonAmountToNano } from "@/lib/tonAmount";
 import type { Tables } from "@/lib/database.types";
@@ -50,7 +50,7 @@ export function MarketplaceListingDetailModal({
         <div className="sell-modal-body">
           <strong>{listing.title}</strong>
           {listing.description ? <p>{listing.description}</p> : null}
-          <p>{formatAdaptiveMoney(Number(listing.price_amount), locale)} · {kindLabel}</p>
+          <p>{formatListingPrice(Number(listing.price_amount), locale)} · {kindLabel}</p>
           {listing.category ? <p>{t("market.category")}: {listing.category}</p> : null}
           {listing.fulfillment_days ? <p>{t("market.fulfillment")}: {listing.fulfillment_days} {locale === "ru" ? "дн." : "days"}</p> : null}
           <small>{t("market.termsVersion")}: {listing.terms_version ?? 1}</small>
@@ -83,7 +83,7 @@ export function MarketplaceEditModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const parsedPrice = parseNumber(price);
-  const valid = title.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice > 0;
+  const valid = title.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice >= 0;
 
   async function save() {
     if (!valid) return;
@@ -120,7 +120,7 @@ export function MarketplaceEditModal({
           <label className="finance-field"><span>{t("market.image")}</span><input value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} /></label>
           <label className="finance-field"><span>{t("market.category")}</span><input value={category} maxLength={80} onChange={(event) => setCategory(event.target.value)} /></label>
           {listing.listing_kind !== "digital_asset" ? <label className="finance-field"><span>{t("market.fulfillment")}</span><select value={fulfillmentDays} onChange={(event) => setFulfillmentDays(event.target.value)}><option value="1">1</option><option value="3">3</option><option value="7">7</option><option value="14">14</option></select></label> : null}
-          <label className="finance-field"><span>{t("market.price")}</span><input inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></label>
+          <label className="finance-field"><span>{t("market.price")}</span><input inputMode="decimal" placeholder={locale === "ru" ? "0 — бесплатно" : "0 for free"} value={price} onChange={(event) => setPrice(event.target.value)} /></label>
           <GuestVisibilityToggle checked={hideFromGuests} onChange={setHideFromGuests} t={t} />
           <GuestReviewNotice metadata={listing.metadata} t={t} />
           {!hideFromGuests && listing.status === "active" && !["pending", "rejected"].includes(guestReview(listing.metadata)?.status ?? "") ? <small>{t("market.publicPage")}: <a href={publicListingPath(listing.id)} target="_blank" rel="noreferrer">{publicListingPath(listing.id)}</a></small> : null}
@@ -178,7 +178,7 @@ export function SellItemModal({
   const [error, setError] = useState<string | null>(null);
   const parsedPrice = parseNumber(price);
   const limitReached = openListingCount >= listingLimit;
-  const valid = title.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice > 0 && !limitReached;
+  const valid = title.trim().length > 0 && Number.isFinite(parsedPrice) && parsedPrice >= 0 && !limitReached;
 
   function applyOfferDraft(draft: { title: string; description: string; listingKind: "digital_asset" | "service" | "physical_good"; fulfillmentDays: number }) {
     setTitle(draft.title);
@@ -289,7 +289,7 @@ export function SellItemModal({
                     setPrice(event.target.value);
                     setError(null);
                   }}
-                  placeholder={formatAdaptiveMoney(1, locale)}
+                  placeholder={locale === "ru" ? "0 — бесплатно" : "0 for free"}
                 />
               </label>
               <label className="finance-field">

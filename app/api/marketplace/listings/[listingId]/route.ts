@@ -54,7 +54,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { listin
 
     const title = text(body.title, 120) ?? current.title;
     const description = typeof body.description === "undefined" ? current.description ?? null : text(body.description, 1000);
-    const price = normalizeAmount(body.priceAmount) ?? Number(current.price_amount);
+    const price = normalizePrice(body.priceAmount) ?? Number(current.price_amount);
     const category = typeof body.category === "undefined" ? current.category ?? null : text(body.category, 80);
     const imageUrl = normalizeUrl(body.imageUrl) ?? current.image_url ?? null;
     const fulfillmentDays = current.listing_kind === "digital_asset" ? null : normalizeFulfillmentDays(body.fulfillmentDays) ?? current.fulfillment_days ?? 7;
@@ -86,9 +86,11 @@ function text(value: unknown, max: number): string | null {
   return trimmed ? trimmed.slice(0, max) : null;
 }
 
-function normalizeAmount(value: unknown): number | null {
+/** A listing price: 0 is a free offer; blank or negative keeps the current price. */
+function normalizePrice(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
   const amount = Number(typeof value === "string" ? value.replace(",", ".") : value);
-  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : null;
+  return Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 100) / 100 : null;
 }
 
 function normalizeUrl(value: unknown): string | null {

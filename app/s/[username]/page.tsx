@@ -64,7 +64,7 @@ export default async function PublicShopPage({ params }: { params: { username: s
           {shop.listings.length ? shop.listings.map((listing) => (
             <section key={listing.id}>
               <h2><Link href={publicListingPath(listing.id)}>{listing.title}</Link></h2>
-              <p>{labels.kind[listing.kind]}{listing.category ? ` · ${listing.category}` : ""} · {listing.priceAmount} {listing.currencyCode}</p>
+              <p>{labels.kind[listing.kind]}{listing.category ? ` · ${listing.category}` : ""} · {listing.priceAmount === 0 ? "бесплатно / free" : `${listing.priceAmount} ${listing.currencyCode}`}</p>
             </section>
           )) : <p>No public listings yet. Пока нет публичных объявлений.</p>}
         </div>

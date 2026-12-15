@@ -32,7 +32,7 @@ export default async function PublicMarketPage() {
             return (
               <section key={listing.id} lang={listingLocale(listing.title, listing.description)}>
                 <h2><Link href={publicListingPath(listing.id)}>{listing.title}</Link></h2>
-                <p>{labels.kind[listing.kind]}{listing.category ? ` · ${listing.category}` : ""} · {listing.priceAmount} {listing.currencyCode}</p>
+                <p>{labels.kind[listing.kind]}{listing.category ? ` · ${listing.category}` : ""} · {listing.priceAmount === 0 ? "бесплатно / free" : `${listing.priceAmount} ${listing.currencyCode}`}</p>
               </section>
             );
           }) : <p>No public listings yet. Пока нет публичных объявлений.</p>}

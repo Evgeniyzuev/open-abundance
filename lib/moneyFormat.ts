@@ -111,3 +111,8 @@ function firstNonZeroDecimalPosition(value: number): number {
   }
   return 4;
 }
+
+/** A listing price; 0 is a free offer (founder decision 2026-12-15). */
+export function formatListingPrice(value: number, locale: AppLocale): string {
+  return value === 0 ? (locale === "ru" ? "Бесплатно" : "Free") : formatAdaptiveMoney(value, locale);
+}

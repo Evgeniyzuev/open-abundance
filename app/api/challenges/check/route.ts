@@ -528,6 +528,7 @@ async function verifyChallenge(
       .select("price_amount")
       .eq("seller_user_id", userId)
       .eq("status", "completed")
+      .gt("price_amount", 0)
       .limit(5000);
     if (error) return { ok: false, reason: "Could not check your sales. Try again." };
     const rows = (data ?? []) as Array<{ price_amount: number | string | null }>;
@@ -551,12 +552,17 @@ async function verifyChallenge(
     if (logic === "business_reviews_3") {
       const { data, error } = await db
         .from("marketplace_reviews")
-        .select("buyer_user_id")
+        .select("buyer_user_id,deal_id")
         .eq("seller_user_id", userId)
         .eq("status", "published")
         .limit(5000);
       if (error) return { ok: false, reason: "Could not check your reviews. Try again." };
-      const reviewers = distinctOthers(((data ?? []) as Array<{ buyer_user_id: string }>).map((row) => row.buyer_user_id), userId);
+      // Free deals (price 0) never count towards rewards.
+      const reviewRows = (data ?? []) as Array<{ buyer_user_id: string; deal_id: string | null }>;
+      const dealIds = Array.from(new Set(reviewRows.map((row) => row.deal_id).filter((id): id is string => Boolean(id))));
+      const { data: paidDeals } = dealIds.length ? await db.from("marketplace_deals").select("id").in("id", dealIds).gt("price_amount", 0) : { data: [] };
+      const paidIds = new Set(((paidDeals ?? []) as Array<{ id: string }>).map((row) => row.id));
+      const reviewers = distinctOthers(reviewRows.filter((row) => row.deal_id && paidIds.has(row.deal_id)).map((row) => row.buyer_user_id), userId);
       return reviewers.length >= BUSINESS_REVIEWS_TARGET
         ? { ok: true }
         : { ok: false, reason: `${reviewers.length} of ${BUSINESS_REVIEWS_TARGET} different buyers have left a review.` };
@@ -567,6 +573,7 @@ async function verifyChallenge(
       .select("buyer_user_id")
       .eq("seller_user_id", userId)
       .eq("status", "completed")
+      .gt("price_amount", 0)
       .limit(5000);
     if (dealsError) return { ok: false, reason: "Could not check your sales. Try again." };
     const buyers = distinctOthers(((deals ?? []) as Array<{ buyer_user_id: string }>).map((row) => row.buyer_user_id), userId);
@@ -610,7 +617,8 @@ async function verifyChallenge(
       .from("marketplace_deals")
       .select("id", { count: "exact", head: true })
       .eq("buyer_user_id", userId)
-      .eq("status", "completed");
+      .eq("status", "completed")
+      .gt("price_amount", 0);
     if (dealError) return { ok: false, reason: "Could not check your purchases. Try again." };
     if (Number(dealCount ?? 0) > 0) return { ok: true };
     const { count: shopCount, error: shopError } = await db
@@ -680,6 +688,7 @@ async function verifyChallenge(
       .select("created_at")
       .eq("buyer_user_id", userId)
       .eq("status", "completed")
+      .gt("price_amount", 0)
       .gte("created_at", since)
       .limit(500);
     if (dealsError) return { ok: false, reason: "Could not check your purchases. Try again." };

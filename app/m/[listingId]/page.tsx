@@ -74,7 +74,7 @@ export default async function PublicListingPage({ params }: { params: { listingI
           {listing.description ? <section>{listing.description.split(/\n+/).map((line, index) => <p key={index}>{line}</p>)}</section> : null}
           <section>
             <ul>
-              <li>{labels.price}: {listing.priceAmount} {listing.currencyCode}</li>
+              <li>{labels.price}: {listing.priceAmount === 0 ? "бесплатно / free" : `${listing.priceAmount} ${listing.currencyCode}`}</li>
               {listing.kind !== "digital_asset" && listing.fulfillmentDays ? <li>{labels.fulfillment(listing.fulfillmentDays)}</li> : null}
               <li>{labels.seller}: {listing.sellerUsername ? <Link href={`/@${listing.sellerUsername}/shop`}>{listing.sellerName ?? listing.sellerUsername}</Link> : (listing.sellerName ?? "Open Abundance")}{listing.sellerLevel ? `, ${labels.level} ${listing.sellerLevel}` : ""}</li>
               {listing.ratingAverage !== null ? <li>{labels.rating(listing.ratingAverage, listing.ratingCount)}</li> : null}

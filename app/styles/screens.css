@@ -2250,3 +2250,6 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .pack-screen .results-item-image svg { filter: drop-shadow(0 5px 5px #12112b55); }
 .pack-screen .results-item-tile strong { font-size: .79rem; text-align: center; }
 .pack-status { position: absolute; z-index: 1; inset: 3px 4px auto; color: white; font-size: .65rem; background: #080e25ad; text-align: center; border-radius: 12px; }
+.alina-chat-tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+.alina-chat-tabs button { flex: 1; min-height: 40px; border: 1px solid var(--line-subtle); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 0.875rem; font-weight: 800; }
+.alina-chat-tabs button.active { background: var(--blue); border-color: transparent; color: var(--fixed-white); }

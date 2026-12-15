@@ -1,7 +1,7 @@
 import { MentorPortrait } from "./ProfilePortrait";
 import { MentorGrowth } from "./ProfileGrowth";
 import Link from "next/link";
-import AlinaChat from "@/components/AlinaChat";
+import MentorChatTabs from "@/components/MentorChatTabs";
 import { loadAlinaStories } from "@/lib/alinaStoriesServer";
 import { MENTORS, type MentorKey } from "@/lib/mentors";
 
@@ -53,7 +53,7 @@ export default async function MentorProfile({ mentorKey }: { mentorKey: MentorKe
         <section className="alina-invite">
           <h2>{mentor.invite.title.ru}</h2>
           <p>{mentor.invite.text.ru}</p>
-          <AlinaChat locale="ru" mentorKey={mentor.key} />
+          <MentorChatTabs mentorKey={mentor.key} />
         </section>
 
         <p className="alina-note">{mentor.note}</p>

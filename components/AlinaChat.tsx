@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   ALINA_MAX_MESSAGE,
   ALINA_RETURN_KEY,
+  braveOpening,
   openingMessages,
+  type AlinaFlow,
   personTurns,
   type AlinaMessage,
   type AlinaStage
@@ -14,14 +16,17 @@ import { trackProductEvent } from "@/lib/productAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 
-type Saved = { messages: AlinaMessage[]; stage: AlinaStage; wish: string | null; step: string | null; contradiction?: string | null; wishSaved: boolean };
+type Saved = { messages: AlinaMessage[]; stage: AlinaStage; wish: string | null; step: string | null; contradiction?: string | null; anchor?: string | null; wishSaved: boolean };
 
 /** "Разберу лично твою ситуацию": the conversation with a mentor (lib/mentors.ts), kept on the device (lib/alinaMentor.ts). */
-export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru" | "en"; mentorKey?: MentorKey }) {
+export default function AlinaChat({ locale, mentorKey = "alina", flow = "review" }: { locale: "ru" | "en"; mentorKey?: MentorKey; flow?: AlinaFlow }) {
   const ru = locale === "ru";
   const mentor = MENTORS[mentorKey];
+  const brave = flow === "brave";
+  const storageKey = brave ? `${mentor.storageKey}.brave` : mentor.storageKey;
+  const firstMessages = () => (brave ? braveOpening(mentor.firstName[locale], locale) : openingMessages(mentor.opening, locale));
   const signInHref = `/?utm_source=${mentor.key}&utm_medium=mentor_chat`;
-  const [state, setState] = useState<Saved>(() => ({ messages: openingMessages(mentor.opening, locale), stage: "now", wish: null, step: null, wishSaved: false }));
+  const [state, setState] = useState<Saved>(() => ({ messages: firstMessages(), stage: "now", wish: null, step: null, wishSaved: false }));
   const [draft, setDraft] = useState("");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,7 +37,7 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
 
   useEffect(() => {
     try {
-      const stored = JSON.parse(window.localStorage.getItem(mentor.storageKey) ?? "null") as Saved | null;
+      const stored = JSON.parse(window.localStorage.getItem(storageKey) ?? "null") as Saved | null;
       if (stored?.messages?.length) setState(stored);
     } catch {
       // A broken or blocked storage just starts a fresh conversation.
@@ -46,7 +51,7 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(mentor.storageKey, JSON.stringify(state));
+      window.localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
       // Not saved on this device; the conversation still works.
     }
@@ -69,9 +74,9 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
       const response = await fetchWithSupabaseAuth("/api/ai/alina", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages, locale, mentor: mentor.key })
+        body: JSON.stringify({ messages, locale, mentor: mentor.key, flow })
       });
-      const payload = await response.json().catch(() => null) as { text?: string; stage?: AlinaStage; wish?: string | null; step?: string | null; contradiction?: string | null; mode?: string; title?: string; message?: string; actions?: string[]; code?: string } | null;
+      const payload = await response.json().catch(() => null) as { text?: string; stage?: AlinaStage; wish?: string | null; step?: string | null; contradiction?: string | null; anchor?: string | null; mode?: string; title?: string; message?: string; actions?: string[]; code?: string } | null;
       if (payload?.mode === "safety") {
         setSafety({ title: payload.title ?? "", message: payload.message ?? "", actions: payload.actions ?? [] });
         return;
@@ -84,14 +89,15 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
       }
       setState((current) => {
         const stage = payload.stage ?? current.stage;
-        if (stage !== current.stage) trackProductEvent("alina_chat_stage", { stage, mentor: mentor.key });
+        if (stage !== current.stage) trackProductEvent("alina_chat_stage", { stage, mentor: mentor.key, flow });
         return {
           ...current,
           messages: [...messages, { role: "alina", text: payload.text! }],
           stage,
           wish: payload.wish ?? current.wish,
           step: payload.step ?? current.step,
-          contradiction: payload.contradiction ?? current.contradiction ?? null
+          contradiction: payload.contradiction ?? current.contradiction ?? null,
+          anchor: payload.anchor ?? current.anchor ?? null
         };
       });
     } catch {
@@ -107,7 +113,7 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
     const messages: AlinaMessage[] = [...state.messages, { role: "person", text }];
     setDraft("");
     setState((current) => ({ ...current, messages }));
-    if (personTurns(messages) === 1) trackProductEvent("alina_chat_started", { signedIn: Boolean(signedIn), mentor: mentor.key });
+    if (personTurns(messages) === 1) trackProductEvent("alina_chat_started", { signedIn: Boolean(signedIn), mentor: mentor.key, flow });
     if (signedIn) void ask(messages);
   }
 
@@ -134,7 +140,7 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
   }
 
   function restart() {
-    setState({ messages: openingMessages(mentor.opening, locale), stage: "now", wish: null, step: null, contradiction: null, wishSaved: false });
+    setState({ messages: firstMessages(), stage: "now", wish: null, step: null, contradiction: null, anchor: null, wishSaved: false });
     setSafety(null);
     setError(null);
   }
@@ -192,9 +198,15 @@ export default function AlinaChat({ locale, mentorKey = "alina" }: { locale: "ru
           <strong>{state.contradiction}</strong>
         </div>
       ) : null}
+      {state.anchor && signedIn ? (
+        <div className="alina-chat-card">
+          <span>{ru ? "Кто я, судя по фактам" : "Who I am, by the facts"}</span>
+          <strong>{state.anchor}</strong>
+        </div>
+      ) : null}
       {state.step && signedIn ? (
         <div className="alina-chat-card">
-          <span>{ru ? "Первый шаг на сегодня" : "First step for today"}</span>
+          <span>{brave ? (ru ? "Смелое действие на сегодня" : "Brave action for today") : (ru ? "Первый шаг на сегодня" : "First step for today")}</span>
           <strong>{state.step}</strong>
         </div>
       ) : null}

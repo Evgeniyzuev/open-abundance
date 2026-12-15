@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
         .from("marketplace_listings")
         .select("*")
         .eq("status", "active")
+        .is("metadata->>private_for", null)
         .order("created_at", { ascending: false })
         .limit(60),
       supabase

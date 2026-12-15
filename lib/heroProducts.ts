@@ -60,3 +60,17 @@ export function heroProductKeyOf(metadata: unknown): string | null {
 export function braveProductFor(mentor: "mark" | "alina"): HeroProduct {
   return HERO_PRODUCTS.find((product) => product.mentor === mentor && product.key.startsWith("brave-20-"))!;
 }
+
+/** A hero's offer is a listing made for one person (metadata.private_for = their user id): not in the Market lists, not public, only that person may open and buy it. */
+export const HERO_PRIVATE_KEY = "private_for";
+
+export function privateForOf(metadata: unknown): string | null {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const value = (metadata as Record<string, unknown>)[HERO_PRIVATE_KEY];
+  return typeof value === "string" && value ? value : null;
+}
+
+/** The personal price of the offer made after the free review, in $. A rule for now (founder decision 2026-12-15: 10 $), tuned later. */
+export function offerPriceFor(_userId: string, _mentor: "mark" | "alina"): number {
+  return 10;
+}

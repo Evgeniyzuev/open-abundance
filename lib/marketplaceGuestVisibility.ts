@@ -31,6 +31,8 @@ export function guestReview(metadata: unknown): GuestReview | null {
 /** A guest sees the public page unless the seller hid it or the listing waits for review or was rejected. */
 export function isPublicForGuests(metadata: unknown): boolean {
   const status = guestReview(metadata)?.status;
+  // A personal offer of an AI hero (lib/heroProducts.ts private_for) is never public.
+  if (asRecord(metadata).private_for) return false;
   return !isHiddenFromGuests(metadata) && status !== "pending" && status !== "rejected";
 }
 

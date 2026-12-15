@@ -2,7 +2,7 @@ import { demoDealBlock } from "@/lib/demoHeroes";
 import { NextRequest, NextResponse } from "next/server";
 import type { Database } from "@/lib/database.types";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
-import { findHeroProduct, heroProductKeyOf } from "@/lib/heroProducts";
+import { findHeroProduct, heroProductKeyOf, privateForOf } from "@/lib/heroProducts";
 import { productKeyOf } from "@/lib/oaProducts";
 import { createServiceSupabaseClient, getAuthenticatedUser } from "@/lib/serverSupabase";
 import { isUuid } from "@/lib/uuid";
@@ -103,8 +103,10 @@ export async function POST(request: NextRequest) {
     }
 
     {
-      const { data: listing } = await (createServiceSupabaseClient() as any).from("marketplace_listings").select("seller_user_id").eq("id", listingId).maybeSingle();
+      const { data: listing } = await (createServiceSupabaseClient() as any).from("marketplace_listings").select("seller_user_id,metadata").eq("id", listingId).maybeSingle();
       const sellerId = typeof listing?.seller_user_id === "string" ? listing.seller_user_id : null;
+      const privateFor = privateForOf(listing?.metadata);
+      if (privateFor && privateFor !== user.id) return NextResponse.json({ error: "Listing not found." }, { status: 404, headers: NO_STORE_HEADERS });
       const demoBlock = sellerId ? demoDealBlock(user.id, sellerId) : null;
       if (demoBlock) return NextResponse.json({ error: demoBlock }, { status: 403, headers: NO_STORE_HEADERS });
     }

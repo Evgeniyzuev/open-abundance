@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { privateForOf } from "@/lib/heroProducts";
 import { withAutoCheck, withGuestVisibility } from "@/lib/marketplaceGuestVisibility";
 import { checkListingText } from "@/lib/marketplaceListingCheck";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
@@ -22,6 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: { listingI
       .eq("id", params.listingId)
       .maybeSingle();
     if (listingError) return NextResponse.json({ error: listingError.message }, { status: 500, headers: NO_STORE_HEADERS });
+    const privateFor = privateForOf(listing?.metadata);
+    if (privateFor && privateFor !== user.id && listing?.seller_user_id !== user.id) return NextResponse.json({ error: "Listing not found." }, { status: 404, headers: NO_STORE_HEADERS });
     if (!listing || (listing.status !== "active" && listing.seller_user_id !== user.id)) return NextResponse.json({ error: "Listing not found." }, { status: 404, headers: NO_STORE_HEADERS });
     const [{ data: artifact }, { data: sellerProfile }] = await Promise.all([
       listing.artifact_id ? (supabase as any).from("user_artifacts").select("id,artifact_type,image_url,rarity,title").eq("id", listing.artifact_id).maybeSingle() : Promise.resolve({ data: null }),

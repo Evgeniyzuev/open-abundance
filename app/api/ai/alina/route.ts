@@ -43,13 +43,10 @@ Return JSON only: {"text":"${name}'s next message","stage":"${flow === "brave" ?
   if (!guard.ok) return guard.response;
 
   if (flow === "brave") {
-    const access = await braveAccess(guard.userId, mentor.key).catch(() => null);
-    if (!access || !access.allowed) {
+    const allowed = await braveAccess(guard.userId, mentor.key).catch(() => false);
+    if (!allowed) {
       await guard.refund();
-      return NextResponse.json(
-        { error: "This session is a paid product.", code: "brave_not_purchased", listingId: access?.listingId ?? null, price: access?.price ?? null },
-        { status: 402, headers: NO_STORE_HEADERS }
-      );
+      return NextResponse.json({ error: "This session is a paid product.", code: "brave_not_purchased" }, { status: 402, headers: NO_STORE_HEADERS });
     }
   }
 

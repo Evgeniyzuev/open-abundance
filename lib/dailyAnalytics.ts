@@ -93,6 +93,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "product_events", select: "user_id,anonymous_id,event_name,occurred_at,properties", since: "occurred_at", cap: 100_000 },
   { table: "ai_usage_events", select: "user_id,capability,status,created_at", since: "created_at", cap: 50_000 },
   { table: "user_feedback", select: "user_id,category,message,screen,created_at", since: "created_at" },
+  { table: "task_feed_feedback", select: "user_id,action,rating,created_at", since: "created_at", cap: 50_000 },
   { table: "push_subscriptions", select: "owner_key,enabled" },
   // Plain columns only (the Management API loader takes no embeds): the recipient's user comes from its own table.
   { table: "telegram_notification_deliveries", select: "status,created_at,recipient_id", since: "created_at" },
@@ -773,6 +774,7 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
     ["Полезный чек-ин", `${satisfaction.checkin.positive} из ${satisfaction.checkin.answered}`],
     ["Сообщений Нове за 7 дней / людей", `${(t.ai_usage_events ?? []).filter((row) => row.capability === "chat.general" && row.status === "accepted" && within(row.created_at, 7)).length} / ${new Set((t.ai_usage_events ?? []).filter((row) => within(row.created_at, 7)).map((row) => row.user_id)).size}`],
     ["Сбоев ИИ за 7 дней", (t.ai_usage_events ?? []).filter((row) => row.status === "failed" && within(row.created_at, 7)).length],
+    ["«Лента дел» за 24 ч: людей / хочу / не моё / обещаний (выполнено) / средняя оценка", taskFeedDay(t.task_feed_feedback ?? [])],
     ["Включённых push-подписок / привязанных Telegram", `${(t.push_subscriptions ?? []).filter((row) => row.enabled).length} / ${(t.telegram_accounts ?? []).length}`]
   ]));
   details.feedback_30d = feedbackRows.map((row) => ({ person: p(row.user_id), category: row.category, screen: row.screen, message: clip(row.message, 600), created_at: row.created_at }));
@@ -924,4 +926,14 @@ export function renderDeltas(metrics: Record<string, number>, previous: Record<s
     .filter(([key, value]) => typeof previous[key] === "number" && previous[key] !== value)
     .map(([key, value]) => [key, previous[key], value, `${value - previous[key] > 0 ? "+" : ""}${Number((value - previous[key]).toFixed(2))}`] as Array<string | number>);
   return `### Изменения с ${previousDate}\n` + (moved.length ? table(["Метрика", "Было", "Стало", "Δ"], moved) : "_без изменений_");
+}
+
+/** «Лента дел» (docs/TASK_FEED_PLAN.md, stage 2): the last 24 hours of card feedback in one line. Rating 0-4 is shown as 1-5. */
+function taskFeedDay(rows: Row[], now = Date.now()): string {
+  const day = rows.filter((row) => now - Date.parse(String(row.created_at)) <= DAY_MS);
+  if (!day.length) return "нет";
+  const count = (action: string) => day.filter((row) => row.action === action).length;
+  const ratings = day.filter((row) => row.action === "rated" && row.rating !== null && row.rating !== undefined).map((row) => Number(row.rating) + 1);
+  const avg = ratings.length ? (ratings.reduce((sum, value) => sum + value, 0) / ratings.length).toFixed(1) : "—";
+  return `${new Set(day.map((row) => row.user_id)).size} / ${count("want")} / ${count("not_mine")} / ${count("promise")} (${count("kept")}) / ${avg}`;
 }

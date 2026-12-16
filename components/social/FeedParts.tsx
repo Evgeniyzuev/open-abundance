@@ -5,6 +5,8 @@ import { getAccessToken, formatDate, formatProfileName, localizedMediaAlt, local
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Edit3, Ellipsis, ExternalLink, GalleryVertical, LayoutGrid, Send, Star, Trash2, UserRound, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { StoryEnding } from "@/components/StoryStep";
+import { whyStory } from "@/lib/whyStories";
 import FeedPostGallery, { getFeedPostCover } from "@/components/FeedPostGallery";
 import FeedPostInteractions from "@/components/FeedPostInteractions";
 import { canUseFeedSignals, FeedPostSignalButtons, recordFeedSwipeSignal } from "@/components/FeedPostSignals";
@@ -666,6 +668,7 @@ export function PostDetailModal({
   storyWishSaving?: boolean;
 }) {
   const canDelete = !readOnly && Boolean(post.author_user_id) && post.author_user_id === currentUserId;
+  const editorial = post.post_type === "abundance_story" && whyStory(post.source_key);
   const hasVisualMedia = post.media.some((item) => (item.media_type === "image" || item.media_type === "video") && Boolean(item.media_url));
   // A post with a video player shows only the player, not its still frame on top as well.
   const hasVideoEmbed = postHasVideoLink(post.externalLinks?.[0]?.external_url, post.body);
@@ -815,7 +818,7 @@ export function PostDetailModal({
           </button>
         ) : null}
         {swipeSignals && showSwipeHint ? <p className="post-swipe-hint">{t("social.feed.swipeHint")}</p> : null}
-        {hasVisualMedia && !videoLayout ? <PostMedia media={post.media} locale={locale} showSource /> : null}
+        {hasVisualMedia && !videoLayout ? <PostMedia media={editorial ? post.media.slice(0, 1) : post.media} locale={locale} showSource /> : null}
         {fallbackCover ? <div className="post-detail-cover"><img alt="" src={fallbackCover} /></div> : null}
         {videoLayout ? <div className="post-detail-video"><ExternalLinkPreview post={post} locale={locale} t={t} /></div> : null}
         <div className="post-detail-content">
@@ -836,6 +839,7 @@ export function PostDetailModal({
               <span>{t(`appTesting.area.${post.projectReview.most_useful_area}` as MessageKey)}</span>
             </div>
           ) : null}
+          {editorial && post.title ? <h2>{post.title}</h2> : null}
           {editingReview && post.projectReview ? (
             <div className="project-review-editor">
               <label>
@@ -874,6 +878,7 @@ export function PostDetailModal({
               </div>
             </div>
           ) : videoLayout && !post.body?.trim() ? null : <p className="post-detail-body">{post.body ?? t("social.post.detail")}</p>}
+          {editorial && <StoryEnding source={post.source_key} />}
           {post.projectReview && !editingReview ? <small className="project-review-reward-note">{t("social.review.rewarded", { reward: formatMoney(3, locale) })}</small> : null}
           {videoLayout ? (
             <div className="post-detail-video-meta">

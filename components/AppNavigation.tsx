@@ -21,6 +21,7 @@ import NicknameNotice from "@/components/NicknameNotice";
 import NovaDailyCard from "@/components/NovaDailyCard";
 import LeadMeetingCard from "@/components/LeadMeetingCard";
 import SelfServeCheckIn from "@/components/SelfServeCheckIn";
+import { StoryFollowups } from "./StoryStep";
 import WishOutcomeCheck from "@/components/WishOutcomeCheck";
 import WeeklyWishesCard from "@/components/WeeklyWishesCard";
 import NovaRequestsCard from "@/components/NovaRequestsCard";
@@ -805,6 +806,7 @@ export default function AppNavigation() {
   const homeNotices = (
     <>
       <InstallPingAck />
+      <StoryFollowups active={showHome} />
       <NicknameNotice active={showHome} />
       <SelfServeCheckIn active={showHome} />
       <HumanityCard active={showHome} />

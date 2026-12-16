@@ -12,7 +12,7 @@ export const fetchCache = "force-no-store";
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== "Bearer " + secret) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
+    return NextResponse.json({ error: "Unauthorized" }, { status: secret ? 401 : 503, headers: NO_STORE_HEADERS });
   }
   if (process.env.PROJECT_CYCLE_ENABLED === "0")
     return NextResponse.json({ paused: true }, { headers: NO_STORE_HEADERS });

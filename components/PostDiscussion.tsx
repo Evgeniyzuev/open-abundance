@@ -1,5 +1,6 @@
 "use client";
 
+import { StoryEnding } from "./StoryStep";
 import FeedPostInteractions from "@/components/FeedPostInteractions";
 import MentionText from "@/components/MentionText";
 import { useUserContext } from "@/components/UserProvider";
@@ -13,6 +14,7 @@ export type DiscussionPost = {
   postType: string;
   title: string | null;
   body: string | null;
+  source?: string | null;
   cover: string | null;
   createdAt: string;
   updatedAt: string;
@@ -33,6 +35,7 @@ export default function PostDiscussion({ post, community = null }: { post: Discu
           {post.cover ? <img className="discussion-cover" src={post.cover} alt="" /> : null}
           {post.title ? <h1>{post.title}</h1> : null}
           {post.body ? <p className="discussion-post-body"><MentionText text={post.body} /></p> : null}
+          {post.source && <StoryEnding source={post.source} />}
           <span className="discussion-author">{authorHref ? <a href={authorHref}>{post.authorName}</a> : post.authorName}</span>
         </article>
         {user ? (

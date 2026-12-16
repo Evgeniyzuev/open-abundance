@@ -15,7 +15,7 @@ async function loadDiscussionPost(postId: string): Promise<DiscussionPost | null
   if (!isSharedContentId(postId)) return null;
   const supabase = createServiceSupabaseClient();
   const { data: post, error } = await supabase.from("feed_posts")
-    .select("id,author_user_id,author_label,title,body,post_type,status,visibility,created_at,updated_at,published_at")
+    .select("id,author_user_id,author_label,source_key,title,body,post_type,status,visibility,created_at,updated_at,published_at")
     .eq("id", postId).eq("status", "published").eq("visibility", "public").is("deleted_at", null).maybeSingle();
   if (error || !post) return null;
   const [{ data: author }, { data: media }] = await Promise.all([
@@ -28,6 +28,7 @@ async function loadDiscussionPost(postId: string): Promise<DiscussionPost | null
   const cover = media?.[0]?.media_type === "image" && typeof media[0].media_url === "string" && media[0].media_url.startsWith("/") ? media[0].media_url : null;
   return {
     id: post.id,
+    source: post.post_type === "abundance_story" ? post.source_key : null,
     authorUserId: post.author_user_id,
     authorName: author?.display_name ?? (author?.username ? `@${author.username}` : post.author_label ?? "Open Abundance"),
     authorUsername: author?.username ?? null,

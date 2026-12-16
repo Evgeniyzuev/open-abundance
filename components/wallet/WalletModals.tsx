@@ -80,6 +80,7 @@ export function MarketplaceEditModal({
   const [fulfillmentDays, setFulfillmentDays] = useState(String(listing.fulfillment_days ?? 7));
   const [price, setPrice] = useState(String(listing.price_amount));
   const [hideFromGuests, setHideFromGuests] = useState(isHiddenFromGuests(listing.metadata));
+  const [reusable, setReusable] = useState(Boolean((listing.metadata as Record<string, unknown> | null)?.reusable));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const parsedPrice = parseNumber(price);
@@ -95,6 +96,7 @@ export function MarketplaceEditModal({
         description,
         fulfillmentDays: Number(fulfillmentDays),
         hideFromGuests,
+        reusable,
         imageUrl,
         listingKind: listing.listing_kind ?? "digital_asset",
         priceAmount: Math.round(parsedPrice * 100) / 100,
@@ -121,6 +123,7 @@ export function MarketplaceEditModal({
           <label className="finance-field"><span>{t("market.category")}</span><input value={category} maxLength={80} onChange={(event) => setCategory(event.target.value)} /></label>
           {listing.listing_kind !== "digital_asset" ? <label className="finance-field"><span>{t("market.fulfillment")}</span><select value={fulfillmentDays} onChange={(event) => setFulfillmentDays(event.target.value)}><option value="1">1</option><option value="3">3</option><option value="7">7</option><option value="14">14</option></select></label> : null}
           <label className="finance-field"><span>{t("market.price")}</span><input inputMode="decimal" placeholder={locale === "ru" ? "0 — бесплатно" : "0 for free"} value={price} onChange={(event) => setPrice(event.target.value)} /></label>
+          {listing.listing_kind === "service" ? <ReusableToggle checked={reusable} onChange={setReusable} locale={locale} /> : null}
           <GuestVisibilityToggle checked={hideFromGuests} onChange={setHideFromGuests} t={t} />
           <GuestReviewNotice metadata={listing.metadata} t={t} />
           {!hideFromGuests && listing.status === "active" && !["pending", "rejected"].includes(guestReview(listing.metadata)?.status ?? "") ? <small>{t("market.publicPage")}: <a href={publicListingPath(listing.id)} target="_blank" rel="noreferrer">{publicListingPath(listing.id)}</a></small> : null}
@@ -136,6 +139,19 @@ function GuestReviewNotice({ metadata, t }: { metadata: unknown; t: TFunction })
   if (!review || review.status === "approved") return null;
   const reasons = review.flags.map((flag) => t(`market.guestReview.flag.${flag}` as never)).join(", ");
   return <small className="finance-error">{t(review.status === "pending" ? "market.guestReview.pending" : "market.guestReview.rejected")}{reasons ? ` (${reasons})` : ""}</small>;
+}
+
+function ReusableToggle({ checked, onChange, locale }: { checked: boolean; onChange: (value: boolean) => void; locale: AppLocale }) {
+  const ru = locale === "ru";
+  return (
+    <div className="finance-field">
+      <label className="routine-shopping-toggle">
+        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+        <span>{ru ? "Многоразовое предложение" : "Reusable offer"}</span>
+      </label>
+      <small>{ru ? "Остаётся открытым для многих: каждый отклик это отдельная сделка. Без галочки предложение одноразовое." : "Stays open for many people: each response is a separate deal. Without the tick it is one-off."}</small>
+    </div>
+  );
 }
 
 function GuestVisibilityToggle({ checked, onChange, t }: { checked: boolean; onChange: (value: boolean) => void; t: TFunction }) {
@@ -174,6 +190,7 @@ export function SellItemModal({
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [hideFromGuests, setHideFromGuests] = useState(false);
+  const [reusable, setReusable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const parsedPrice = parseNumber(price);
@@ -202,6 +219,7 @@ export function SellItemModal({
         fulfillmentDays: Number(fulfillmentDays),
         description,
         hideFromGuests,
+        reusable: listingKind === "service" ? reusable : false,
         imageUrl,
         priceAmount: Math.round(parsedPrice * 100) / 100,
         title
@@ -301,6 +319,7 @@ export function SellItemModal({
                   placeholder={t("market.termsPlaceholder")}
                 />
               </label>
+              {listingKind === "service" ? <ReusableToggle checked={reusable} onChange={setReusable} locale={locale} /> : null}
               <GuestVisibilityToggle checked={hideFromGuests} onChange={setHideFromGuests} t={t} />
               {error ? <p className="topup-error">{error}</p> : null}
               <div className="topup-modal-actions">

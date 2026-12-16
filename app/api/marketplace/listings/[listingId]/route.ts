@@ -61,7 +61,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { listin
     // Guest visibility is not part of the deal terms, so it does not change the terms version or hash.
     const visibility = typeof body.hideFromGuests === "boolean" ? withGuestVisibility(current.metadata, body.hideFromGuests) : current.metadata;
     const textChanged = title !== current.title || description !== (current.description ?? null) || category !== (current.category ?? null);
-    const metadata = textChanged ? withAutoCheck(visibility, checkListingText({ title, description, category }), new Date().toISOString()) : visibility;
+    const checkedMetadata = textChanged ? withAutoCheck(visibility, checkListingText({ title, description, category }), new Date().toISOString()) : visibility;
+    const metadata = typeof body.reusable === "boolean" && current.listing_kind === "service" ? { ...(checkedMetadata ?? {}), reusable: body.reusable } : checkedMetadata;
     const terms = { ...(current.terms_json ?? {}), title, description, priceAmount: price, category, fulfillmentDays, version: Number(current.terms_version ?? 1) + 1 };
     const { data: listing, error: updateError } = await (supabase as any)
       .from("marketplace_listings")

@@ -17,6 +17,7 @@ type ListingPostBody = {
   fulfillmentDays?: unknown;
   description?: unknown;
   hideFromGuests?: unknown;
+  reusable?: unknown;
   imageUrl?: unknown;
   priceAmount?: unknown;
   title?: unknown;
@@ -200,7 +201,9 @@ export async function POST(request: NextRequest) {
     const category = normalizeText(body.category, 80);
     const terms = buildTerms({ artifact, description, priceAmount, title, listingKind, fulfillmentDays, category });
     const flags = await listingFlags(supabase, user.id, { title, description, category });
-    const metadata = withAutoCheck(body.hideFromGuests === true ? withGuestVisibility({}, true) : {}, flags, new Date().toISOString());
+    // A reusable listing stays open for many buyers (services only; every deal is independent).
+    const checked = withAutoCheck(body.hideFromGuests === true ? withGuestVisibility({}, true) : {}, flags, new Date().toISOString());
+    const metadata = body.reusable === true && listingKind === "service" ? { ...checked, reusable: true } : checked;
 
     const row = {
       artifact_id: artifact?.id ?? null,

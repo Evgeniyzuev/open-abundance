@@ -223,6 +223,7 @@ export type MarketplaceListingInput = {
   title: string;
   /** Hide the listing's public page from people without an account. */
   hideFromGuests?: boolean;
+  reusable?: boolean;
 };
 
 export type MarketplaceDeal = {

@@ -75,6 +75,7 @@ export function GuideArticle({ locale, guide }: { locale: GuideLocale; guide: Gu
         <header className="legal-document-header">
           <Link className="legal-home-link" href={startPath}>Open Abundance</Link>
           <Link className="legal-home-link" href={guideIndexPath(locale)}>{labels.allAnswers}</Link>
+          {locale === "ru" ? <Link className="legal-home-link" href="/why">Зачем OA</Link> : null}
         </header>
 
         <div className="legal-document-title">

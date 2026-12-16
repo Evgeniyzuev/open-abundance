@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, Chevr
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { StoryEnding } from "@/components/StoryStep";
+import { communityLang, futureUi, FUTURE_SLUG } from "@/lib/communities";
 import { whyStory } from "@/lib/whyStories";
 import FeedPostGallery, { getFeedPostCover } from "@/components/FeedPostGallery";
 import FeedPostInteractions from "@/components/FeedPostInteractions";
@@ -217,6 +218,9 @@ export function FeedView({
     <section className="feed-layout">
       <header className="feed-toolbar">
         <h1>{t(filter === "all" ? "social.feed.title" : `social.feed.filter.${filter}`)}</h1>
+        {filter === "all" ? (
+          <a className="feed-future-topic" href={`/c/${FUTURE_SLUG}`}>{futureUi[communityLang(locale)].title}</a>
+        ) : null}
         <div className="feed-menu" ref={menuRef}>
           <button type="button" ref={menuButtonRef} aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined}
             aria-label={t("social.feed.menu")} onClick={() => setMenuOpen(!menuOpen)}>

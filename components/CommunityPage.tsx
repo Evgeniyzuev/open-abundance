@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowLeft, Bot, Heart, HeartHandshake, House, MessageCircle, ShieldCheck, Store, Users, Vote, Wallet, type LucideIcon } from "lucide-react";
+import Image from "next/image";
+import { ArrowLeft, Check, Bot, Heart, HeartHandshake, House, MessageCircle, ShieldCheck, Store, Users, Vote, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useUserContext } from "@/components/UserProvider";
 import {
   COMMUNITY_FLAIRS,
+  futureUi, FUTURE_COVERS, FUTURE_SLUG,
   COMMUNITY_RULES,
   communityLang,
   communityPostScore,
@@ -115,7 +117,7 @@ export default function CommunityPage({ data }: { data: CommunityPageData }) {
         {tab === "feed" ? (
           <>
             {user ? (
-              <Composer slug={content.slug} member={member} onPosted={(post) => { setPosts((current) => [post, ...current]); if (!member) { setMember(true); setMembers((count) => count + 1); } setSort("new"); }} />
+              <CommunityComposer slug={content.slug} member={member} onPosted={(post) => { setPosts((current) => [post, ...current]); if (!member) { setMember(true); setMembers((count) => count + 1); } setFilter("all"); setSort("new"); }} />
             ) : null}
             <div className="community-filters">
               <div className="community-chips">
@@ -133,6 +135,7 @@ export default function CommunityPage({ data }: { data: CommunityPageData }) {
               <div className="community-posts">
                 {visible.map((post) => (
                   <a key={post.id} className="community-post" href={`/d/${post.id}`}>
+                    {post.cover ? <Image className="community-cover" src={post.cover} alt={FUTURE_COVERS.find((item) => item.url === post.cover)?.alt[lang] ?? ""} width={600} height={260} /> : null}
                     <span className={`community-flair flair-${post.flair}`}>{ui.flair[post.flair]}</span>
                     {post.title ? <strong>{post.title}</strong> : null}
                     {post.body ? <p>{post.body}</p> : null}
@@ -178,24 +181,27 @@ export default function CommunityPage({ data }: { data: CommunityPageData }) {
   );
 }
 
-function Composer({ slug, member, onPosted }: { slug: string; member: boolean; onPosted: (post: CommunityPostItem) => void }) {
+function CommunityComposer({ slug, member, onPosted, compact = false }: { compact?: boolean; slug: string; member: boolean; onPosted: (post: CommunityPostItem) => void }) {
   const { locale } = useUserContext();
   const ui = communityUi(locale);
-  const [flair, setFlair] = useState<CommunityFlair>("question");
+  const lang = communityLang(locale);
+  const topic = slug === FUTURE_SLUG ? futureUi[lang] : null;
+  const [cover, setCover] = useState(FUTURE_COVERS[0].id);
+  const [flair, setFlair] = useState<CommunityFlair>(topic ? "idea" : "question");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
 
   async function publish() {
-    if (!body.trim()) return;
+    if (!body.trim() || status === "sending") return;
     setStatus("sending");
     setError(null);
     try {
       const response = await fetchWithSupabaseAuth(`/api/communities/${slug}/posts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flair, title, body })
+        body: JSON.stringify({ flair, title, body, cover: topic ? cover : undefined })
       }, { authRequired: true });
       const payload = await response.json().catch(() => ({})) as { post?: CommunityPostItem; error?: string };
       if (!response.ok || !payload.post) throw new Error(payload.error ?? ui.publishFailed);
@@ -210,20 +216,58 @@ function Composer({ slug, member, onPosted }: { slug: string; member: boolean; o
   }
 
   return (
-    <section className="community-composer">
-      <div className="community-chips">
-        {COMMUNITY_FLAIRS.map((key) => (
-          <button key={key} type="button" className={flair === key ? `is-active flair-${key}` : ""} onClick={() => setFlair(key)}>{ui.flair[key]}</button>
-        ))}
-      </div>
-      <input value={title} maxLength={140} placeholder={ui.titlePlaceholder} onChange={(event) => setTitle(event.target.value)} />
-      <textarea value={body} maxLength={2000} rows={3} placeholder={ui.bodyPlaceholder} onChange={(event) => setBody(event.target.value)} />
+    <section className="community-composer" aria-busy={status === "sending"}>
+      {topic ? <strong>{topic.prompt}</strong> : null}
+      {!compact ? (
+        <>
+          <div className="community-chips">
+            {COMMUNITY_FLAIRS.map((key) => (
+              <button key={key} type="button" className={flair === key ? `is-active flair-${key}` : ""} onClick={() => setFlair(key)}>{ui.flair[key]}</button>
+            ))}
+          </div>
+          <input value={title} maxLength={140} placeholder={ui.titlePlaceholder} onChange={(event) => setTitle(event.target.value)} />
+        </>
+      ) : null}
+      <textarea disabled={status === "sending"} value={body} maxLength={2000} rows={topic ? 5 : 3} aria-label={topic?.prompt ?? ui.bodyPlaceholder} placeholder={topic?.example ?? ui.bodyPlaceholder} onChange={(event) => setBody(event.target.value)} />
+      {topic ? (
+        <>
+          <small>{topic.pictures}</small>
+          <div className="future-pictures" role="group" aria-label={topic.pictures}>
+            {FUTURE_COVERS.map((item) => (
+              <button key={item.id} type="button" aria-pressed={cover === item.id} onClick={() => setCover(item.id)}>
+                <Image src={item.url} width={120} height={94} alt={item.alt[lang]} />
+                {cover === item.id && <Check size={18} aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+          <small>{topic.public}</small>
+        </>
+      ) : null}
       {!member ? <small>{ui.joinFirst}</small> : null}
       {error ? <small className="community-error">{error}</small> : null}
       <button className="task-done-primary-button" type="button" disabled={status === "sending" || !body.trim()} onClick={publish}>
         {status === "sending" ? ui.publishing : ui.publish}
       </button>
     </section>
+  );
+}
+
+export function FirstFuturePost() {
+  const { locale } = useUserContext();
+  const ui = futureUi[communityLang(locale)];
+  const [postId, setPostId] = useState<string | null>(null);
+  return (
+    <div className="future-quest">
+      <a href={`/c/${FUTURE_SLUG}`} target="_blank" rel="noopener noreferrer">{ui.title}</a>
+      {postId ? (
+        <div role="status">{ui.published} <a href={`/d/${postId}`} target="_blank" rel="noopener noreferrer">{ui.read}</a></div>
+      ) : (
+        <>
+          <CommunityComposer compact slug={FUTURE_SLUG} member={false} onPosted={(post) => setPostId(post.id)} />
+          <small>{ui.alternative}</small>
+        </>
+      )}
+    </div>
   );
 }
 

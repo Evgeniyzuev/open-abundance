@@ -2,7 +2,7 @@
 // migration has content, and the «best» order prefers fresh activity.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { COMMUNITIES, COMMUNITY_RULES, communityBySlug, communityPostScore, pickJsonText } from "../lib/communities.ts";
+import { FUTURE_COVERS, FUTURE_SLUG, communityCover, COMMUNITIES, COMMUNITY_RULES, communityBySlug, communityPostScore, pickJsonText } from "../lib/communities.ts";
 
 const ids = new Set(COMMUNITIES.map((c) => c.id));
 const slugs = new Set(COMMUNITIES.map((c) => c.slug));
@@ -19,7 +19,20 @@ for (const c of COMMUNITIES) {
 }
 assert.equal(COMMUNITY_RULES.ru.length, COMMUNITY_RULES.en.length);
 
-const sql = readFileSync(new URL("../supabase/migrations/20261209020000_communities_v1.sql", import.meta.url), "utf8");
+const sql = ["20261209020000_communities_v1", "20261216173521_ai_future_community"]
+  .map((name) => readFileSync(new URL(`../supabase/migrations/${name}.sql`, import.meta.url), "utf8")).join("\n");
+assert.equal(communityBySlug(FUTURE_SLUG)?.title.ru, "Будущее с ИИ");
+assert.equal(new Set(FUTURE_COVERS.map(({ id }) => id)).size, 4);
+for (const cover of FUTURE_COVERS) {
+  assert.equal(communityCover(FUTURE_SLUG, cover.id), cover);
+  assert.ok(cover.alt.ru && cover.alt.en);
+  assert.match(cover.url, /^\/why\/[a-z]+\.webp$/);
+  assert.equal(readFileSync(new URL(`../public${cover.url}`, import.meta.url)).toString("ascii", 8, 12), "WEBP");
+  assert.equal(communityCover("debt", cover.id), undefined);
+}
+for (const invalid of ["https://example.org/a.jpg", "../secret", {}, null, ["garden"]]) {
+  assert.equal(communityCover(FUTURE_SLUG, invalid), undefined);
+}
 for (const c of COMMUNITIES) assert.ok(sql.includes(`'${c.id}'`), `migration has ${c.slug}`);
 
 assert.equal(communityBySlug("debt")?.id, "9b0f4180-3c42-4a4f-8f52-9a2d9adf1005");

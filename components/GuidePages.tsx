@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { communityLang, futureUi, FUTURE_SLUG } from "@/lib/communities";
 import OfferDraft from "./OfferDraft";
 import type { Guide } from "@/lib/guides";
 import {
@@ -106,6 +107,9 @@ export function GuideArticle({ locale, guide }: { locale: GuideLocale; guide: Gu
           </section>
         </div>
 
+        {(guide.slug === "ii-i-izobilie" || guide.slug === "ai-abundance") && (
+          <p><Link href={`/c/${FUTURE_SLUG}`}>{futureUi[communityLang(locale)].open}</Link></p>
+        )}
         {guide.slug === "ii-i-izobilie" && <p><Link href="/why">Прочитать «Кому достанется пятница?»</Link></p>}
         <Link className="legal-primary-action" href={startPath}>{labels.start}</Link>
         <p>{labels.startNote}</p>

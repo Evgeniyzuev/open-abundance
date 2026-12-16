@@ -1,4 +1,4 @@
-import { COMMUNITIES, communityBySlug, type CommunityContent, type CommunityFlair, isCommunityFlair } from "@/lib/communities";
+import { FUTURE_COVERS, COMMUNITIES, communityBySlug, type CommunityContent, type CommunityFlair, isCommunityFlair } from "@/lib/communities";
 import { createServiceSupabaseClient } from "@/lib/serverSupabase";
 
 export type CommunityTask = { id: string; title: unknown; description: unknown; reward_label: unknown; sort_order: number };
@@ -8,6 +8,7 @@ export type CommunityPostItem = {
   flair: CommunityFlair;
   title: string | null;
   body: string | null;
+  cover: string | null;
   authorName: string;
   authorUsername: string | null;
   createdAt: string;
@@ -58,7 +59,7 @@ async function loadPosts(supabase: ReturnType<typeof createServiceSupabaseClient
   if (links.length === 0) return [];
   const ids = links.map((link) => link.post_id);
   const { data: posts } = await supabase.from("feed_posts")
-    .select("id,author_user_id,author_label,title,body,created_at,published_at")
+    .select("id,author_user_id,author_label,title,body,created_at,published_at,feed_post_media(media_url,sort_order)")
     .in("id", ids).eq("status", "published").eq("visibility", "public").is("deleted_at", null);
   if (!posts?.length) return [];
   const authorIds = Array.from(new Set(posts.map((post) => post.author_user_id).filter((id): id is string => Boolean(id))));
@@ -80,6 +81,7 @@ async function loadPosts(supabase: ReturnType<typeof createServiceSupabaseClient
       flair: flairById.get(post.id) ?? "question",
       title: post.title,
       body: post.body,
+      cover: FUTURE_COVERS.find((cover) => post.feed_post_media.some((media) => media.sort_order === 0 && media.media_url === cover.url))?.url ?? null,
       authorName: profile?.display_name ?? (profile?.username ? `@${profile.username}` : post.author_label ?? "Open Abundance"),
       authorUsername: profile?.username ?? null,
       createdAt: post.created_at,

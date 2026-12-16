@@ -2269,3 +2269,19 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .story-step p { margin:0; line-height:1.45; }
 .story-step > div { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .story-step .secondary-button { width:auto; padding-inline:14px; }
+
+/* A first contribution to the shared future discussion. */
+.feed-toolbar:has(.feed-future-topic) { grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; }
+.feed-future-topic { display: inline-flex; align-items: center; padding: 6px 10px; min-height: 34px; border-radius: 20px; font-size: .79rem; font-weight: 750; color: var(--blue); background: var(--accent-soft); }
+.future-quest { display: grid; gap: 10px; line-height: 1.4; }
+.future-quest a { font-weight: 750; color: var(--blue); }
+.future-quest .community-composer strong { font-size: 1rem; text-transform: none; color: var(--text); }
+.future-quest small { color: var(--muted); }
+.future-quest .community-composer { padding: 0; box-shadow: none; background: transparent; }
+.future-pictures { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+.future-pictures button { position: relative; border-radius: 10px; padding: 0; overflow: hidden; min-height: 46px; }
+.future-pictures img, .community-cover { display: block; width: 100%; height: 100%; object-fit: cover; }
+.future-pictures img { aspect-ratio: 1.15; }
+.future-pictures button[aria-pressed=true] { outline: 2px solid var(--blue); outline-offset: 1px; }
+.future-pictures svg { position: absolute; right: 3px; bottom: 3px; background: var(--blue); color: white; border-radius: 50%; padding: 2px; }
+.community-cover { height: auto; aspect-ratio: 2.3; border-radius: 10px; }

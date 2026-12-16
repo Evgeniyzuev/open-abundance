@@ -23,7 +23,69 @@ export type CommunityContent = {
 
 export const COMMUNITY_FLAIRS: CommunityFlair[] = ["question", "idea", "help", "done"];
 
+export const FUTURE_SLUG = "ai-future";
+export const FUTURE_COVERS = [
+  { id: "friday", url: "/why/friday.webp", alt: { ru: "Мама и дочка мастерят змея над бухтой", en: "Making a kite together above the bay" } },
+  { id: "garden", url: "/why/garden.webp", alt: { ru: "Курьер у апельсинового дерева", en: "A courier by an orange tree" } },
+  { id: "workshop", url: "/why/workshop.webp", alt: { ru: "Мастерская под деревьями", en: "A workshop under the trees" } },
+  { id: "evening", url: "/why/evening.webp", alt: { ru: "Ужин соседей в саду на закате", en: "Neighbours sharing dinner at sunset" } }
+];
+
+export function communityCover(slug: string, id: unknown) {
+  return slug === FUTURE_SLUG ? FUTURE_COVERS.find((item) => item.id === id) : undefined;
+}
+
+export const futureUi = {
+  ru: {
+    title: "Будущее с ИИ",
+    prompt: "Представь обычный день через пять лет. Что благодаря ИИ стало доступно многим? А что изменилось лично для тебя?",
+    example: "Например, у каждого ребёнка есть бесплатный репетитор. А мы с сыном по вечерам снова играем в шахматы. Что бы вы делали вместе?",
+    pictures: "Выбери иллюстрацию",
+    public: "Пост с твоим именем будет виден в ленте и сообществе, в том числе без входа. Не указывай личные данные.",
+    open: "Читать и обсуждать в «Будущем с ИИ»",
+    alternative: "Можно выбрать другую тему и опубликовать пост в своём блоге. Если пост уже есть, сразу переходи к проверке.",
+    published: "Пост опубликован. Теперь можно проверить задание.",
+    read: "Открыть мой пост",
+    comment: "Найди в «Будущем с ИИ» идею, которая тебя зацепила. Что бы ты добавил или с чем поспорил?"
+  },
+  en: {
+    title: "Our future with AI",
+    prompt: "Picture an ordinary day five years from now. What has AI made possible for many people? What changed for you personally?",
+    example: "For example, every child has a free tutor. My son and I play chess again in the evenings. What would you do together?",
+    pictures: "Choose an illustration",
+    public: "Your name and post will be visible in the feed and community, even without signing in. Leave out personal details.",
+    open: "Join the discussion in Our future with AI",
+    alternative: "You can also post about another topic on your blog. If you have already posted, go straight to the check.",
+    published: "Published. You can now check the task.",
+    read: "View my post",
+    comment: "Find an idea in Our future with AI that caught your attention. What would you add or question?"
+  }
+};
+
 export const COMMUNITIES: CommunityContent[] = [
+  {
+    id: "9b0f4180-3c42-4a4f-8f52-9a2d9adf1008",
+    slug: FUTURE_SLUG,
+    icon: "bot",
+    color: "#6353c7",
+    title: { ru: futureUi.ru.title, en: futureUi.en.title },
+    tagline: {
+      ru: "Каким станет твой обычный день? Что ИИ может сделать доступным для всех?",
+      en: "How would your day change? What could AI bring within everyone’s reach?"
+    },
+    mission: {
+      ru: "Если ИИ справится с работой за четыре дня, кому достанется пятница? Обсуждаем, как разделить выигранное время, деньги и свободу. Делись мечтами, возражениями и тем, что уже удалось попробовать.",
+      en: "If AI helps us finish a week’s work in four days, who gets Friday? Tell us how to share the time, money and freedom we gain. Bring your hopes, objections and experiments."
+    },
+    values: {
+      ru: ["Начни с примера из жизни.", "Сомнения так же важны, как мечты.", "Спроси собеседника, что важно для него."],
+      en: ["Start with an everyday example.", "Doubts matter as much as dreams.", "Ask what matters to the other person."]
+    },
+    facts: {
+      ru: ["Читать посты можно без регистрации.", "У каждого поста своя ветка комментариев.", "Две истории ОА о пятнице и саде художественные."],
+      en: ["Anyone can read the posts.", "Each post has its own discussion.", "The OA stories about Friday and the garden are fiction."]
+    }
+  },
   {
     id: "9b0f4180-3c42-4a4f-8f52-9a2d9adf1001",
     slug: "voting",
@@ -391,7 +453,7 @@ const UI = {
     openTasks: "Задачи можно взять во вкладке «Тропы» → «Создавать».",
     back: "Все сообщества",
     flair: { question: "Вопрос", idea: "Идея", help: "Нужна помощь", done: "Сделано" } as Record<CommunityFlair, string>,
-    joinFirst: "Публикация добавит вас в сообщество"
+    joinFirst: "При первой публикации ты вступаешь в сообщество."
   },
   en: {
     communities: "Communities",

@@ -50,8 +50,9 @@ import { DuoQuestPanel } from "@/components/DuoQuest";
 import { DUO_LOGIC } from "@/lib/duoQuest";
 import { FocusDaysPanel, HelpNewcomerPanel } from "@/components/SimpleQuests";
 import { FOCUS_DAYS_LOGIC, HELP_NEWCOMER_LOGIC } from "@/lib/simpleQuests";
-import { CommunityBadge } from "@/components/CommunityPage";
-import { communityById, communityLang } from "@/lib/communities";
+import { FIRST_POST_LOGIC, FIRST_COMMENT_LOGIC } from "@/lib/achievements";
+import { CommunityBadge, FirstFuturePost } from "@/components/CommunityPage";
+import { communityById, communityLang, futureUi, FUTURE_SLUG } from "@/lib/communities";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { getChallengeAccessReasons, isChallengeAlmostAvailable, type ChallengeAccessReason } from "@/lib/challengeEligibility";
 import { trackProductEvent } from "@/lib/productAnalytics";
@@ -1413,7 +1414,8 @@ function ChallengeDetailContent({
   const needsFocusDays = challenge.verification_logic === FOCUS_DAYS_LOGIC && accepted && !completed && !locked;
   const needsHelpNewcomer = challenge.verification_logic === HELP_NEWCOMER_LOGIC && accepted && !completed && !locked;
   const dreamRound = !completed && !locked ? dreamRoundFromLogic(challenge.verification_logic) : null;
-  const hasOwnScene = Boolean(dreamRound) || needsFirstStep || needsWish || needsGoalPlan || needsInvite || needsAppInstalled || needsAbundanceQuiz || needsDuo || needsFocusDays || needsHelpNewcomer;
+  const firstPost = challenge.verification_logic === FIRST_POST_LOGIC && accepted && !completed && !locked;
+  const hasOwnScene = firstPost || Boolean(dreamRound) || needsFirstStep || needsWish || needsGoalPlan || needsInvite || needsAppInstalled || needsAbundanceQuiz || needsDuo || needsFocusDays || needsHelpNewcomer;
   const needsAttentionChallenge = challenge.verification_logic === "attention_value_audit" && accepted && !completed && !locked;
   const needsNicheChallenge = challenge.verification_logic === "niche_task_chosen" && accepted && !completed && !locked;
   const needsValuesChallenge = challenge.verification_logic === "values_goals_defined" && accepted && !completed && !locked;
@@ -1660,6 +1662,14 @@ function ChallengeDetailContent({
           </span>
         ) : null}
       </div>
+
+      {firstPost ? <FirstFuturePost key={viewerId} /> : null}
+      {challenge.verification_logic === FIRST_COMMENT_LOGIC && accepted && !completed && !locked ? (
+        <div className="future-quest">
+          <span>{futureUi[communityLang(locale)].comment}</span>
+          <a href={`/c/${FUTURE_SLUG}`} target="_blank" rel="noopener noreferrer">{futureUi[communityLang(locale)].open}</a>
+        </div>
+      ) : null}
 
       {instructionParts.why && !hasOwnScene ? (
         <section>

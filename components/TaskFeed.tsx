@@ -73,6 +73,12 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   const saveState = useCallback((next: FeedState) => { setFeedState(next); storageSet(FEED_STORAGE.state, JSON.stringify(next)); }, []);
   const savePrefs = useCallback((next: FeedPrefs) => { setPrefs(next); storageSet(FEED_STORAGE.prefs, JSON.stringify(next)); }, []);
   const flash = useCallback((text: string) => { setToast(text); window.setTimeout(() => setToast(null), 2200); }, []);
+  // What the person does with a card goes to the operators' summary (fire and forget; the feed never waits for it).
+  const report = useCallback((card: Pick<FeedCard, "kind" | "ref" | "title" | "chain"> | { kind: string; ref: string }, action: string, extraFields: Record<string, unknown> = {}) => {
+    const full = card as FeedCard;
+    const ref = full.kind === "chain" || full.kind === "practice" ? full.ref : full.kind === "step" ? full.ref.slice(0, full.ref.lastIndexOf(":")) : (full.title ?? full.ref);
+    void fetchWithSupabaseAuth("/api/task-feed/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: full.kind, ref: String(ref).slice(0, 120), action, ...extraFields }) }, { authRequired: true }).catch(() => null);
+  }, []);
 
   const refreshDone = useCallback(async () => {
     try { setDoneTasks((await getTaskCompletions()).map((completion) => completion.taskId)); } catch { setDoneTasks([]); }
@@ -204,6 +210,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
 
   function want(card: FeedCard) {
     trackProductEvent("task_feed_want", { kind: card.kind });
+    report(card, "want");
     if (card.kind === "pair") { setOpen(false); onOpenScreen?.("people.create"); return; }
     if (!card.chain) { next(); return; }
     let steps: FeedCard[] = [];
@@ -222,6 +229,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
 
   function notMine(card: FeedCard, reason?: string) {
     trackProductEvent("task_feed_not_mine", { kind: card.kind, reason: reason ?? "none" });
+    report(card, "not_mine", { reason: reason ?? null });
     // Only a reason on a thing to try mutes its kind; a post or a wish is just skipped (one post must not hide them all).
     if (reason && card.mode === "try" && card.kind !== "step") savePrefs(tuneKind(prefs, card.kind, "notMine"));
     next();
@@ -229,6 +237,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
 
   function moreLike(card: FeedCard) {
     trackProductEvent("task_feed_more", { kind: card.kind });
+    report(card, "more");
     savePrefs(tuneKind(prefs, card.kind, "more"));
     flash(ui("more"));
   }
@@ -248,6 +257,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       try {
         await saveTask({ id: taskId, title: stepText.slice(0, 120), description: extra[`wish:${chainKey.slice(5)}`]?.wishTitle ?? "", schedule: { type: "once", date: day }, syncStatus: "local" });
         saveState(addPromise(readState(storageGet(FEED_STORAGE.state)), { id: taskId, title: stepText.slice(0, 120), taskId, day }));
+        report({ kind: "wish", ref: extra[`wish:${chainKey.slice(5)}`]?.wishTitle ?? "" }, "promise");
         savedTask = ui("savedTask", { day: new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" }) });
       } catch { setFailed(true); }
     }
@@ -286,6 +296,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       await refreshDone();
       setGated(false);
       trackProductEvent("task_feed_gate_kept");
+      report({ kind: "wish", ref: promise.title }, "kept");
       attempt();
     } catch { setFailed(true); }
     setBusy(false);
@@ -293,6 +304,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
 
   function shelve(card: FeedCard) {
     trackProductEvent("task_feed_gate_shelved");
+    report(card, "shelved");
     saveState(addLater(readState(storageGet(FEED_STORAGE.state)), card.id));
     flash(ui("shelf", { n: feedState.later.length + 1 }));
     next();
@@ -306,6 +318,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
 
   function answerRecall() {
     trackProductEvent("task_feed_recall_answered", { length: note.trim().length });
+    report({ kind: "recall", ref: "" }, "recall");
     const state = readState(storageGet(FEED_STORAGE.state));
     saveState({ ...state, think: state.think ? { ...state.think, answered: true } : null });
     attempt();
@@ -315,7 +328,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   function closeFinish(leads?: Finish["leads"]) {
     if (!finish) return;
     trackProductEvent("task_feed_chain_rated", { chain: finish.chain.startsWith("wish:") ? "wish" : finish.chain, rating: rating ?? 0, commented: note.trim().length > 0, seconds: Math.round((Date.now() - chainStarted.current) / 1000) });
-    if (note.trim()) void fetchWithSupabaseAuth("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: `[Лента дел · ${finish.title}] ${rating !== null ? RATINGS[rating] : ""} ${note.trim()}`.slice(0, 1500), category: "idea", screen: "task_feed", locale }) }, { authRequired: true }).catch(() => null);
+    report({ kind: finish.chain.startsWith("wish:") ? "wish" : finish.chain === "breath" ? "practice" : "chain", ref: finish.chain.startsWith("wish:") ? finish.title : finish.chain }, "rated", { rating, comment: note.trim() });
     setFinish(null);
     setNote("");
     if (leads === "market") { setOpen(false); onOpenScreen?.("wallet.market"); return; }

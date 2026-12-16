@@ -74,3 +74,38 @@ assert.ok(f.THINK_QUESTIONS.some((q) => q.text.ru === f.thinkFor(["health"], "20
 assert.equal(f.feedUi("gateLead", "ru", { title: "X" }), "Твоё обещание себе: «X». Закончи его, и продолжишь.");
 assert.ok(f.feedUi("open", "de"));
 console.log("task feed contract: ok");
+
+// Stage 2: feedback checks, the operators' summary, AI drafts.
+const fb = await import("../lib/taskFeedFeedback.ts");
+assert.equal(fb.cleanFeedback({ kind: "post", ref: "x", action: "jump" }), null);
+assert.equal(fb.cleanFeedback({ kind: "Post!", ref: "x", action: "want" }), null);
+assert.deepEqual(fb.cleanFeedback({ kind: "chain", ref: "ai-service", action: "rated", rating: 4, comment: "  ок  ", reason: "hard" }), { kind: "chain", ref: "ai-service", action: "rated", rating: 4, reason: null, comment: "ок" });
+// Words only with a rating: never the answer to yesterday's question.
+assert.equal(fb.cleanFeedback({ kind: "recall", ref: "", action: "recall", comment: "secret" }).comment, "");
+assert.equal(fb.cleanFeedback({ kind: "post", ref: "p", action: "not_mine", reason: "time" }).reason, "time");
+assert.equal(fb.cleanFeedback({ kind: "post", ref: "p", action: "not_mine", reason: "evil" }).reason, null);
+assert.equal(fb.cleanFeedback({ kind: "chain", ref: "c", action: "rated", rating: 9 }).rating, null);
+
+const row = (user, kind, ref, action, extra = {}) => ({ user_id: user, card_kind: kind, card_ref: ref, action, rating: null, reason: null, comment: "", created_at: "2026-12-16T10:00:00Z", ...extra });
+const sum = fb.summarize([
+  row("u1", "chain", "ai-service", "want"), row("u2", "chain", "ai-service", "want"), row("u2", "chain", "ai-service", "rated", { rating: 4, comment: "Хочу больше таких" }),
+  row("u1", "chain", "ai-service", "rated", { rating: 2 }),
+  row("u3", "post", "Пост", "not_mine", { reason: "boring" }), row("u3", "wish", "Море", "promise"), row("u3", "wish", "Море", "kept"), row("u1", "recall", "", "recall")
+]);
+assert.equal(sum.people, 3);
+assert.equal(sum.cards[0].ref, "ai-service");
+assert.equal(sum.cards[0].want, 2);
+assert.equal(sum.cards[0].ratingAvg, 3);
+assert.equal(sum.cards[0].people, 2);
+assert.deepEqual(sum.reasons, { boring: 1 });
+assert.deepEqual(sum.promises, { made: 1, kept: 1, shelved: 0 });
+assert.equal(sum.recall, 1);
+assert.equal(sum.comments.length, 1);
+
+assert.equal(fb.normalizeDraft({ title: { ru: "Т" } }), null);
+const draft = fb.normalizeDraft({ title: { ru: "Помоги соседу", en: "Help a neighbour" }, body: { ru: "Сделай." }, schedule: "monthly", minLevel: 99, coreReward: 50 });
+assert.equal(draft.schedule, "once");
+assert.equal(draft.minLevel, 10);
+assert.equal(draft.coreReward, fb.DRAFT_REWARD_MAX);
+assert.equal(draft.body.en, "Сделай.");
+console.log("task feed stage 2 contract: ok");

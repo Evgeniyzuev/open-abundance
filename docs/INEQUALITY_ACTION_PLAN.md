@@ -2,6 +2,8 @@
 
 Версия 0.2 · 2026-11-21. Статус: общий план по запросу основателя, детали развиваются отдельными документами. Связан с [STRATEGY_GOALS.md](STRATEGY_GOALS.md), [FAIR_ECONOMY_DECISIONS.md](FAIR_ECONOMY_DECISIONS.md), [AI_OBJECTIVE_FORMALIZATION.md](AI_OBJECTIVE_FORMALIZATION.md), [BUSINESS_GAME_PLAN.md](BUSINESS_GAME_PLAN.md).
 
+Верхний документ с принципами архитектуры, перехватом потоков и рынком правил: [SYSTEM_ARCHITECTURE_FREEDOM_EQUALITY.md](SYSTEM_ARCHITECTURE_FREEDOM_EQUALITY.md) (2026-12-16). Здесь рычаги и меры.
+
 ## 1. Откуда берётся неравенство и чем мы отвечаем
 
 | Причина | Что делает Open Abundance |

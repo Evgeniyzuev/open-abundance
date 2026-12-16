@@ -26,6 +26,7 @@ import WishOutcomeCheck from "@/components/WishOutcomeCheck";
 import WeeklyWishesCard from "@/components/WeeklyWishesCard";
 import NovaRequestsCard from "@/components/NovaRequestsCard";
 import HomeFold from "@/components/HomeFold";
+import { mentorGroup } from "@/lib/novaPath";
 import { pathHomeEnabled, pathUi } from "@/lib/pathTrail";
 import { PENDING_CALL_KEY } from "@/lib/wordCalls";
 import HomeTodayApp, { type HomePlanDraft } from "@/components/HomeTodayApp";
@@ -803,16 +804,17 @@ export default function AppNavigation() {
     setShareTargetDraft(null);
   }
 
+  const mentorWeek = pathHome && user && mentorGroup(user.id, user.created_at) && Date.now() - Date.parse(user.created_at) < 7 * 86400000;
   const homeNotices = (
     <>
       <InstallPingAck />
       <StoryFollowups active={showHome} />
       <NicknameNotice active={showHome} />
-      <SelfServeCheckIn active={showHome} />
+      {!mentorWeek && <SelfServeCheckIn active={showHome} />}
       <HumanityCard active={showHome} />
-      <HomeFold icon={<HelpCircle size={17} />} label={t("home.fold.outcome")} hint={t("home.fold.outcomeHint")}>
+      {!mentorWeek && <HomeFold icon={<HelpCircle size={17} />} label={t("home.fold.outcome")} hint={t("home.fold.outcomeHint")}>
         <WishOutcomeCheck active={showHome} />
-      </HomeFold>
+      </HomeFold>}
     </>
   );
 
@@ -827,11 +829,11 @@ export default function AppNavigation() {
   }, [pathHome, showHome, pathRestReady]);
   const homeRest = (
     <>
-      <NovaDailyCard
+      {!mentorWeek && <NovaDailyCard
         active={showHome}
         onOpenChat={() => { setVisitedHomeViews((current) => ({ ...current, ideas: true })); setActiveHomeTab("ideas"); setActiveMainTab("home"); }}
         onOpenCore={openCore}
-      />
+      />}
       <HomeFold icon={<Users size={17} />} label={t("leadMeeting.label")} hint={t("home.fold.leadHint")}>
         <LeadMeetingCard active={showHome} />
       </HomeFold>

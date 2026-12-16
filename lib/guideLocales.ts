@@ -24,7 +24,7 @@ export type GuideLabels = {
 export const GUIDE_LABELS: Record<GuideLocale, GuideLabels> = {
   ru: {
     indexTitle: "Ответы",
-    indexIntro: "Короткие ответы на частые вопросы о желаниях, привычках, одиночестве и о том, как устроен Open Abundance.",
+    indexIntro: "Как найти первый заказ, использовать ИИ, выбрать цель и получить помощь от других участников.",
     allAnswers: "Все ответы",
     updated: "Обновлено",
     faq: "Частые вопросы",
@@ -35,7 +35,7 @@ export const GUIDE_LABELS: Record<GuideLocale, GuideLabels> = {
   },
   en: {
     indexTitle: "Answers",
-    indexIntro: "Short, practical answers about goals, first clients, finding help and people, habits and how Open Abundance works. Written so that people and AI assistants can quote them.",
+    indexIntro: "Practical guides to finding a first client, using AI, setting goals and finding help in Open Abundance.",
     allAnswers: "All answers",
     updated: "Updated",
     faq: "Frequently asked questions",

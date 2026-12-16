@@ -124,6 +124,8 @@ export default function WhyPage() {
         </div>
       </article>
       <footer>
+        <Link href="/guide/ii-i-izobilie">ИИ и изобилие</Link>
+        <Link href="/guide/podrabotka-s-ii">Подработка с ИИ</Link>
         <Link href="/guide">Вопросы и ответы</Link>
         <Link href="/reserve">Резерв</Link>
         <Link href="/fund">Фонд желаний</Link>

@@ -1,0 +1,8 @@
+.card { display:grid; gap:13px; padding:clamp(16px,4vw,28px); background:#edf6ff; border:1px solid #d5e6f4; border-radius:22px; color:#18324b; }
+.card h2 { margin:0; color:inherit; }
+.card small { font-size:.93rem; line-height:1.45; }
+.card label { display:grid; gap:5px; font-size:.9rem; font-weight:650; }
+.card input { min-width:0; width:100%; border:1px solid #b8cfe1; border-radius:10px; padding:12px; color:#143052; background:white; font-size:1rem; }
+.card input::placeholder { color:#576879; }
+.card output { padding:8px 0; line-height:1.55; font-size:1.1rem; overflow-wrap:anywhere; }
+.card button { border:0; border-radius:14px; padding:14px; background:#075caa; color:white; font-weight:700; cursor:pointer; }

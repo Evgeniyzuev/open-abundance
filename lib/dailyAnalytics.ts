@@ -1,3 +1,4 @@
+import { dayTwo, mentorGroup, PILOT_START } from "./novaPath.ts";
 // Daily analytics for the operator and Claude: one Markdown summary plus detail files on request.
 // Read-only. Imports are relative so `scripts/daily-analytics.mjs` and the internal route share it.
 //
@@ -220,6 +221,11 @@ function countBy<T>(items: T[], key: (item: T) => string | null | undefined): Ar
 
 // --- Participants (same shape as the coordinator digest) ---------------------------------------
 
+function eventStart(snapshot: AnalyticsSnapshot, now: number) {
+  if (!snapshot.tables.product_events || snapshot.truncated.includes("product_events")) return Infinity;
+  return now - snapshot.windowDays * DAY_MS;
+}
+
 export function participantsFromSnapshot(snapshot: AnalyticsSnapshot, now: number): ParticipantRecord[] {
   const t = snapshot.tables;
   const count = (rows: Row[] | undefined, key: string, keep: (row: Row) => boolean = () => true) => {
@@ -258,7 +264,7 @@ export function participantsFromSnapshot(snapshot: AnalyticsSnapshot, now: numbe
       activity.set(event.user_id, entry);
     }
     const props = event.properties && typeof event.properties === "object" ? event.properties : {};
-    if (event.event_name === "app_open") entry.dates.add(String(event.occurred_at).slice(0, 10));
+    if (event.event_name === "app_open") entry.dates.add(String(event.occurred_at));
     else if (event.event_name === "feed_post_impression") entry.stories.add(String(props.post_id ?? event.occurred_at));
     else if (event.event_name === "core_calculator_mode_selected") entry.calculator = true;
     else if (event.event_name === "feed_post_shared_external") entry.shares += 1;
@@ -269,11 +275,8 @@ export function participantsFromSnapshot(snapshot: AnalyticsSnapshot, now: numbe
   return (t.user_profiles ?? []).filter((profile) => !profile.deleted_at).map((profile): ParticipantRecord => {
     const id: string = profile.user_id;
     const registeredMs = Date.parse(profile.created_at);
-    const registeredDate = new Date(registeredMs).toISOString().slice(0, 10);
     const entry = activity.get(id);
-    const returnedDay2 = now - registeredMs < 2 * DAY_MS
-      ? null
-      : [...(entry?.dates ?? [])].some((date) => date > registeredDate && Date.parse(date) - Date.parse(registeredDate) <= 3 * DAY_MS);
+    const returnedDay2 = dayTwo(registeredMs, entry?.dates ?? [], now, eventStart(snapshot, now));
     return {
       id,
       registeredAt: profile.created_at,
@@ -411,7 +414,7 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   // Ad test "Тест 100$" (Evgen, 2026-12-02): shown for 30 days from its start.
   const adTestStart = Date.parse(`${AD_TEST.start}T00:00:00Z`);
   if (now >= adTestStart && now - adTestStart <= 30 * DAY_MS) {
-    const adTest = buildAdTestReport(t, now);
+    const adTest = buildAdTestReport(t, now, eventStart(snapshot, now));
     const row = (group: typeof adTest.total) => [
       group.group, group.people,
       group.day2Eligible ? `${group.day2Returned} из ${group.day2Eligible}` : "рано",
@@ -794,6 +797,42 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   // 13. What to offer
   out.push("\n## 13. Что предлагать (сигналы → направление)");
   out.push(table(["Направление", "Сигнал", "Идея"], productSignals({ categories, unmetNeeds, spend, listings, metrics, stepCounts: new Map(stepCounts), feedbackRows, events, within })));
+
+  // The experiment uses fixed choices only. Never copy goals or individual responses into this report.
+  if (now >= PILOT_START) {
+    const seen = new Set<string>();
+    const replies = new Map<string,string>();
+    const planned = new Set<string>();
+    const answered = new Set<string>();
+    for (const e of events) {
+      if (!e.user_id) continue;
+      if (e.event_name === "nova_path_planned") planned.add(e.user_id);
+      if (e.event_name === "nova_path_answered") answered.add(e.user_id);
+      if (e.event_name === "nova_path_shown") seen.add(e.user_id);
+      if (e.event_name === "nova_path_choice" && ["wallet", "wish", "skip"].includes(e.properties?.choice))
+        replies.set(e.user_id, e.properties.choice);
+    }
+    out.push("\n**Первая неделя с Новой.** Возврат — открытие приложения через 24–48 часов после регистрации. Только полные окна наблюдения.");
+    for (const guided of [true,false]) {
+      const group = participants.filter(p => Date.parse(p.registeredAt) >= Math.max(PILOT_START, eventStart(snapshot, now))
+        && mentorGroup(p.id,p.registeredAt) === guided);
+      const eligible = group.filter(p => p.returnedDay2 !== null);
+      const name = guided ? "Нова" : "Обычный Путь";
+      if (group.length < minGroup) { out.push(name + " — пока мало данных."); continue; }
+      out.push(name + " — " + group.length + " участников. Возврат " + (eligible.length >= minGroup
+        ? eligible.filter(p => p.returnedDay2).length + " из " + eligible.length : "пока не оцениваем") + ".");
+      if (!guided) continue;
+      const exposed = group.filter(p=>seen.has(p.id));
+      const answers = exposed.map(p=>replies.get(p.id)).filter(Boolean);
+      out.push("Видели вопрос — " + exposed.length + ". Ответили или пропустили — " + answers.length + ".");
+      if (exposed.length >= minGroup) out.push("Попросили вернуться к шагу — " + exposed.filter(p=>planned.has(p.id)).length + ". Ответили Нове — " + exposed.filter(p=>answered.has(p.id)).length + ".");
+      if (answers.length >= minGroup) {
+        const n = (c:string) => answers.filter(v=>v===c).length;
+        metrics.nova_wallet_interest = n("wallet");
+        out.push("Хочу задания с Wallet — " + n("wallet") + ". Сейчас важнее желание — " + n("wish") + ". Пропустили — " + n("skip") + ".");
+      }
+    }
+  }
 
   // 14. Proposals for the approval queue
   const proposals = buildProposals(participants, dateKey, now);

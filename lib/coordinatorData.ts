@@ -1,3 +1,4 @@
+import { dayTwo } from "./novaPath.ts";
 import type { ParticipantRecord } from "@/lib/coordinatorAnalysis";
 
 type AnyDb = { from: (table: string) => any };
@@ -31,7 +32,7 @@ export async function loadParticipantRecords(db: AnyDb, now = Date.now()): Promi
       .eq("period_type", "lifetime"),
     db.from("user_help_profiles").select("user_id,offers,needs,match_consent"),
     db.from("product_events")
-      .select("user_id,event_name,occurred_at,properties")
+      .select("user_id,event_name,occurred_at,properties", { count: "exact" })
       .in("event_name", [
         "app_open",
         "feed_post_impression",
@@ -104,7 +105,7 @@ export async function loadParticipantRecords(db: AnyDb, now = Date.now()): Promi
     const entry = aggregate(event.user_id);
     const props = event.properties && typeof event.properties === "object" ? event.properties : {};
     if (event.event_name === "app_open") {
-      entry.activeDates.add(String(event.occurred_at).slice(0, 10));
+      entry.activeDates.add(String(event.occurred_at));
       entry.lastOpenAt = String(event.occurred_at);
     }
     else if (event.event_name === "feed_post_impression") entry.stories.add(String(props.post_id ?? event.occurred_at));
@@ -114,15 +115,14 @@ export async function loadParticipantRecords(db: AnyDb, now = Date.now()): Promi
     else if (event.event_name === "self_serve_checkin_answered" && !entry.checkin && typeof props.answer === "string") entry.checkin = props.answer;
   }
 
+  const eventCount = (events.data ?? []).length;
+  const truncated = typeof events.count === "number" ? eventCount < events.count : eventCount >= EVENT_ROW_LIMIT;
   const participants = (profiles.data ?? []).map((profile: any): ParticipantRecord => {
     const id: string = profile.user_id;
     const registeredMs = Date.parse(profile.created_at);
-    const registeredDate = new Date(registeredMs).toISOString().slice(0, 10);
     const activity = byUser.get(id);
-    const tooNew = now - registeredMs < 2 * DAY_MS;
-    const returnedDay2 = tooNew
-      ? null
-      : Array.from(activity?.activeDates ?? []).some((date) => date > registeredDate && Date.parse(date) - Date.parse(registeredDate) <= 3 * DAY_MS);
+    const returnedDay2 = dayTwo(registeredMs, activity?.activeDates ?? [], now,
+      truncated ? Infinity : now - EVENT_WINDOW_DAYS * DAY_MS);
 
     return {
       id,
@@ -148,5 +148,5 @@ export async function loadParticipantRecords(db: AnyDb, now = Date.now()): Promi
     };
   });
 
-  return { participants, truncated: (events.data ?? []).length >= EVENT_ROW_LIMIT };
+  return { participants, truncated };
 }

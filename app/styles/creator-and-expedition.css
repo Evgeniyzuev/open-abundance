@@ -1172,3 +1172,12 @@
 .task-feed-review-cards li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--surface-soft); }
 .task-feed-review-cards span { color: var(--muted); font-size: 0.85rem; }
 .task-feed-review .secondary-button { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+
+.mentor-week { background: linear-gradient(130deg, color-mix(in srgb, #aa82ff 10%, var(--surface)), var(--surface) 80%); gap: 10px; }
+.mentor-week .path-eyebrow { display:flex; align-items:center; gap:6px; color:var(--primary); }
+.mentor-week p { margin:0; line-height:1.42; font-size:.94rem; }
+.mentor-week small { color:var(--muted); line-height:1.4; }
+.mentor-week strong, .mentor-week p { overflow-wrap:anywhere; }
+.mentor-options { display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center; }
+.mentor-options .secondary-button { flex:1 1 124px; line-height:1.24; padding:10px; }
+.mentor-options .text-button { font-size:.87rem; min-height:38px; }

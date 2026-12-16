@@ -21,6 +21,8 @@ import { selectJourneyChallenge, type JourneyChallenge } from "@/lib/journeyActi
 import { LIFE_STORAGE, LIFE_SPHERES, lifeStats, type LifeAnswers, type LifeLook } from "@/lib/lifeChoices";
 import { formatRoundedMoney } from "@/lib/moneyFormat";
 import { FIND_OPENED_KEY, findState, pickFind } from "@/lib/dailyFind";
+import { mentorGroup } from "@/lib/novaPath";
+import NovaPath from "./NovaPath";
 import { buildTrail, nextTrailStep, nextWalletStep, pathUi, type TrailNode } from "@/lib/pathTrail";
 import { buildStarMap, type MapItem, type Star, type StarMap } from "@/lib/starMap";
 import { trackProductEvent } from "@/lib/productAnalytics";
@@ -324,6 +326,38 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
                 : star.kind === "note" ? "goNote" : "goExplore"
   ) as Parameters<typeof pathUi>[0];
 
+  const guided = mentorGroup(user.id, user.created_at);
+  const firstWeek = Date.now() - Date.parse(user.created_at) < 7 * 86400000;
+  const standardStep = (
+    <div className="path-next">
+        <span className="path-eyebrow">{ui("next")}{next ? ` · ${ui(`kind.${next.kind}`)}` : ""}</span>
+        <strong>{next ? (next.kind === "sealed" ? ui("sealedTitle") : next.kind === "chest" ? ui("chestTitle") : next.title) : ui("nothing")}</strong>
+        {next?.reward ? <span className="path-chip">{ui("reward", { amount: money.format(next.reward) })}</span> : null}
+        {next?.wallet ? <span className="path-chip path-chip-wallet">{ui("walletReward", { amount: money.format(next.wallet) })}</span> : null}
+        {walletAhead && walletAhead.steps > 1 ? <span className="path-chip path-chip-wallet">{ui("walletAhead", { amount: money.format(walletAhead.amount), n: walletAhead.steps })}</span> : null}
+        <button className="challenge-primary-action" type="button" onClick={() => (next ? act(next) : onOpenNextChallenge())}>
+          {next ? ui(next.kind === "chest" ? "goChest" : next.kind === "sealed" ? "goSealed" : next.kind === "task" ? "go" : "goCall") : ui("pickNext")}<ArrowRight size={17} />
+        </button>
+      </div>
+  );
+  const targetWish = (id?: string) => {
+    const item = mapData?.wishes?.find(w => id ? w.id === id : !w.done);
+    return item ? { kind: "wish" as const, id: item.id, title: item.title, open: () => onOpenWish(item.id) } : null;
+  };
+  const displayName = (row: PathChallenge) => row.title?.[locale] || row.title?.ru || row.title?.en || ui("kind.task");
+  const targetTask = (item?: PathChallenge) => item
+    ? { kind: "task" as const, id: item.id, title: displayName(item), open: () => onOpenChallenge(item.id) }
+    : null;
+  const available = (rows ?? []).filter(r => r.user_challenge_status !== "completed" && r.can_accept !== false
+    && ["active","accepted","path_next","available","more"].includes(r.quest_placement ?? ""));
+  const current = available.find(r => r.user_challenge_active) ?? selectJourneyChallenge(available, mapLevel);
+  const payable = available.find(r => Number(r.wallet_reward_amount) > 0);
+  const goal = payable ?? (rows ?? []).filter(r => r.path_order != null && Number(r.wallet_reward_amount) > 0
+    && !["completed","declined"].includes(r.user_challenge_status ?? "")).sort((a,b) => Number(a.path_order)-Number(b.path_order))[0];
+  const walletHint = goal ? t(payable ? "mentor.payNow" : "mentor.payLater", {
+    task: displayName(goal), amount: money.format(Number(goal.wallet_reward_amount))
+  }) : undefined;
+
   return (
     <section className="path-home" aria-label={ui("myWish")}>
       <div className="path-pills">
@@ -339,6 +373,14 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         />
         <TaskFeed active={active} onOpenScreen={onOpenScreen} onOpenNova={onOpenNova} />
       </div>
+      {guided && (
+        <NovaPath active={active} firstWeek={firstWeek} owner={user.id}
+          wish={targetWish(wish?.id) ?? targetWish()} task={targetTask(payable ?? current ?? undefined)}
+          resolve={(id, kind) => kind === "task" ? targetTask(rows?.find(r => r.id === id)) : targetWish(id)}
+          onWishes={onOpenWishes} onTasks={onOpenNextChallenge} onNova={onOpenNova} walletHint={walletHint}>
+          {standardStep}
+        </NovaPath>
+      )}
       <button className="path-destination" type="button" onClick={onOpenWishes}>
         {/* eslint-disable-next-line @next/next/no-img-element -- wish covers come from any host the person chose */}
         {wish?.image_url ? <img className="path-destination-cover" alt="" src={wish.image_url} /> : null}
@@ -389,16 +431,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         )}
       </div>
 
-      <div className="path-next">
-        <span className="path-eyebrow">{ui("next")}{next ? ` · ${ui(`kind.${next.kind}`)}` : ""}</span>
-        <strong>{next ? (next.kind === "sealed" ? ui("sealedTitle") : next.kind === "chest" ? ui("chestTitle") : next.title) : ui("nothing")}</strong>
-        {next?.reward ? <span className="path-chip">{ui("reward", { amount: money.format(next.reward) })}</span> : null}
-        {next?.wallet ? <span className="path-chip path-chip-wallet">{ui("walletReward", { amount: money.format(next.wallet) })}</span> : null}
-        {walletAhead && walletAhead.steps > 1 ? <span className="path-chip path-chip-wallet">{ui("walletAhead", { amount: money.format(walletAhead.amount), n: walletAhead.steps })}</span> : null}
-        <button className="challenge-primary-action" type="button" onClick={() => (next ? act(next) : onOpenNextChallenge())}>
-          {next ? ui(next.kind === "chest" ? "goChest" : next.kind === "sealed" ? "goSealed" : next.kind === "task" ? "go" : "goCall") : ui("pickNext")}<ArrowRight size={17} />
-        </button>
-      </div>
+      {!guided && standardStep}
 
       <button className="path-backpack" type="button" onClick={onOpenCore}>
         <span><Backpack size={18} aria-hidden="true" />{ui("backpack")}</span>

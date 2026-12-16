@@ -1,3 +1,4 @@
+import { dayTwo } from "./novaPath.ts";
 // "Тест 100$" block of the daily analytics (Evgen, 2026-12-02): $70 on ads over 3–5 days from 2026-12-02, $30 on
 // small wishes of newcomers. Shows the newcomers since the start: by campaign (dec100 when the link is tagged),
 // day-2 return, how far they got on the Path, what they did, and the ad cost per day-2 returner.
@@ -30,7 +31,7 @@ function emptyGroup(group: string): AdTestGroup {
   return { group, people: 0, day2Eligible: 0, day2Returned: 0, firstQuest: 0, pathSteps: {}, wishes: 0, nova: 0, feed: 0, tasks: 0, chest: 0 };
 }
 
-export function buildAdTestReport(tables: Record<string, Row[]>, now: number): AdTestReport {
+export function buildAdTestReport(tables: Record<string, Row[]>, now: number, since = now - 45 * DAY_MS): AdTestReport {
   const startMs = Date.parse(`${AD_TEST.start}T00:00:00Z`);
   const profiles = (tables.user_profiles ?? []).filter((row) => !row.deleted_at && !isQaUser(row.user_id) && Date.parse(row.created_at) >= startMs);
   const ids = new Set(profiles.map((row) => String(row.user_id)));
@@ -43,7 +44,7 @@ export function buildAdTestReport(tables: Record<string, Row[]>, now: number): A
     const userId = event.user_id ? String(event.user_id) : null;
     if (!userId || !ids.has(userId)) continue;
     if (event.event_name === "registration_completed") variant.set(userId, variantOf(event.properties));
-    else if (event.event_name === "app_open") openDays.set(userId, (openDays.get(userId) ?? new Set()).add(String(event.occurred_at).slice(0, 10)));
+    else if (event.event_name === "app_open") openDays.set(userId, (openDays.get(userId) ?? new Set()).add(String(event.occurred_at)));
     else if (event.event_name === "chest_opened") chest.add(userId);
   }
 
@@ -78,10 +79,8 @@ export function buildAdTestReport(tables: Record<string, Row[]>, now: number): A
     const group = groups.get(label) ?? emptyGroup(label);
     groups.set(label, group);
     const registeredMs = Date.parse(profile.created_at);
-    const registeredDate = new Date(registeredMs).toISOString().slice(0, 10);
-    const eligible = now - registeredMs >= 2 * DAY_MS;
-    // Same rule as the cohort table: opened the app on a later day within 3 days of signing up.
-    const returned = eligible && [...(openDays.get(id) ?? [])].some((date) => date > registeredDate && Date.parse(date) - Date.parse(registeredDate) <= 3 * DAY_MS);
+    const returned = dayTwo(registeredMs, openDays.get(id) ?? [], now, since);
+    const eligible = returned !== null;
     const step = furthest.get(id) ?? 0;
     for (const target of [group, total]) {
       target.people += 1;

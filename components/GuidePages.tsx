@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import OfferDraft from "./OfferDraft";
 import type { Guide } from "@/lib/guides";
 import {
   GUIDE_LABELS,
@@ -86,6 +87,7 @@ export function GuideArticle({ locale, guide }: { locale: GuideLocale; guide: Gu
         <p className="legal-notice">{guide.answer}</p>
 
         <div className="legal-sections">
+          {["podrabotka-s-ii", "ai-side-income"].includes(guide.slug) && <OfferDraft locale={locale} />}
           {guide.sections.map((section) => (
             <section key={section.title}>
               <h2>{section.title}</h2>
@@ -104,6 +106,7 @@ export function GuideArticle({ locale, guide }: { locale: GuideLocale; guide: Gu
           </section>
         </div>
 
+        {guide.slug === "ii-i-izobilie" && <p><Link href="/why">Прочитать «Кому достанется пятница?»</Link></p>}
         <Link className="legal-primary-action" href={startPath}>{labels.start}</Link>
         <p>{labels.startNote}</p>
 

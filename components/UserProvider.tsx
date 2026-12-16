@@ -92,7 +92,7 @@ const SERVER_FETCH_TIMEOUT_MS = 12_000;
 
 const UserContext = createContext<UserContextValue | undefined>(undefined);
 
-export function UserProvider({ children }: { children: ReactNode }) {
+export function UserProvider({ children, publicPreview }: { children: ReactNode; publicPreview?: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [core, setCore] = useState<CoreAccount | null>(null);
@@ -658,7 +658,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   return (
     <UserContext.Provider value={value}>
-      {dictionaryLocale ? children : <DictionaryWait failed={dictionaryFailed} locale={locale} />}
+      {dictionaryLocale ? children : publicPreview ?? <DictionaryWait failed={dictionaryFailed} locale={locale} />}
       {pendingLevelUps[0] && !levelUpsHeld ? (
         <LevelUpModal
           level={pendingLevelUps[0]}

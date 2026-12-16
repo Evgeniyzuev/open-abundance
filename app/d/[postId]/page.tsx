@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PostDiscussion, { type DiscussionPost } from "@/components/PostDiscussion";
+import { DiscussionPreview } from "@/components/CommunityPreview";
 import { UserProvider } from "@/components/UserProvider";
 import { loadPostCommunity } from "@/lib/communitiesServer";
 import { createServiceSupabaseClient } from "@/lib/serverSupabase";
@@ -58,5 +59,5 @@ export default async function DiscussionRoute({ params }: { params: { postId: st
   const post = await loadDiscussionPost(params.postId);
   if (!post) notFound();
   const community = await loadPostCommunity(post.id);
-  return <UserProvider><PostDiscussion post={post} community={community ? { slug: community.slug, title: community.title } : null} /></UserProvider>;
+  return <UserProvider publicPreview={<DiscussionPreview post={post} community={community} />}><PostDiscussion post={post} community={community ? { slug: community.slug, title: community.title } : null} /></UserProvider>;
 }

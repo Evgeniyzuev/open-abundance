@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import CommunityList from "@/components/CommunityList";
+import { DirectoryPreview } from "@/components/CommunityPreview";
 import { UserProvider } from "@/components/UserProvider";
 import { loadCommunityList } from "@/lib/communitiesServer";
 
@@ -14,5 +15,5 @@ export const metadata: Metadata = {
 
 export default async function CommunitiesRoute() {
   const items = await loadCommunityList();
-  return <UserProvider><CommunityList items={items} /></UserProvider>;
+  return <UserProvider publicPreview={<DirectoryPreview items={items} />}><CommunityList items={items} /></UserProvider>;
 }

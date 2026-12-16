@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CommunityPage from "@/components/CommunityPage";
+import { CommunityPreview } from "@/components/CommunityPreview";
 import { UserProvider } from "@/components/UserProvider";
 import { communityBySlug } from "@/lib/communities";
 import { loadCommunity } from "@/lib/communitiesServer";
@@ -22,5 +23,5 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function CommunityRoute({ params }: { params: { slug: string } }) {
   const data = await loadCommunity(params.slug);
   if (!data) notFound();
-  return <UserProvider><CommunityPage data={data} /></UserProvider>;
+  return <UserProvider publicPreview={<CommunityPreview data={data} />}><CommunityPage data={data} /></UserProvider>;
 }

@@ -75,6 +75,16 @@ assert.equal(f.feedUi("gateLead", "ru", { title: "X" }), "Твоё обещан�
 assert.ok(f.feedUi("open", "de"));
 console.log("task feed contract: ok");
 
+// Variety: many posts and few wishes, «Ещё такого» on posts — wishes still get in, never three posts in a row.
+{
+  const posts = Array.from({ length: 14 }, (_, i) => watch(i));
+  const wishes = Array.from({ length: 4 }, (_, i) => ({ id: `wish:${i}`, mode: "watch", kind: "wish", ref: String(i), title: `wish${i}` }));
+  const mixed = f.buildFeed([...posts, ...wishes, tryCard("a")], f.tuneKind(f.defaultPrefs(), "post", "more"), f.emptyState(), null, null, 20);
+  assert.ok(mixed.filter((c) => c.kind === "wish").length >= 3);
+  const kinds = mixed.filter((c) => c.mode === "watch").map((c) => c.kind);
+  for (let i = 2; i < kinds.length; i++) if (kinds.slice(i - 2, i + 1).every((k) => k === "post")) assert.ok(!kinds.slice(i + 1).includes("wish"), "three posts in a row while wishes wait");
+}
+
 // Stage 2: feedback checks, the operators' summary, AI drafts.
 const fb = await import("../lib/taskFeedFeedback.ts");
 assert.equal(fb.cleanFeedback({ kind: "post", ref: "x", action: "jump" }), null);

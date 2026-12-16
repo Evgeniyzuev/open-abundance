@@ -32,7 +32,7 @@ export type FeedCard = {
 };
 
 export type FeedPrefs = { watchPerTry: number; notMine: string[]; more: string[] };
-export type Promise_ = { id: string; title: string; taskId: string; day: string };
+export type Promise_ = { id: string; title: string; taskId: string; day: string; /** The wish it leads to, so a kept promise is matched to the one made. */ wish?: string };
 export type FeedState = {
   /** Cards seen recently (ids), so the next evening starts with something new. */
   seen: string[];
@@ -126,7 +126,11 @@ export function buildFeed(cards: FeedCard[], prefs: FeedPrefs, state: FeedState,
       sinceTry = 0;
       placed += 1;
     } else {
-      out.push(watch.shift() as FeedCard);
+      // Variety: not more than two watch cards of one kind in a row while another kind is waiting.
+      const recent = out.filter((card) => card.mode === "watch").slice(-2).map((card) => card.kind);
+      const stuck = recent.length === 2 && recent[0] === recent[1] ? recent[0] : null;
+      const pick = stuck ? Math.max(0, watch.findIndex((card) => card.kind !== stuck)) : 0;
+      out.push(watch.splice(pick, 1)[0]);
       sinceTry += 1;
       lead -= 1;
     }

@@ -256,7 +256,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       const taskId = `feed-${chainKey.slice(5)}-${Date.now().toString(36)}`;
       try {
         await saveTask({ id: taskId, title: stepText.slice(0, 120), description: extra[`wish:${chainKey.slice(5)}`]?.wishTitle ?? "", schedule: { type: "once", date: day }, syncStatus: "local" });
-        saveState(addPromise(readState(storageGet(FEED_STORAGE.state)), { id: taskId, title: stepText.slice(0, 120), taskId, day }));
+        saveState(addPromise(readState(storageGet(FEED_STORAGE.state)), { id: taskId, title: stepText.slice(0, 120), taskId, day, wish: extra[`wish:${chainKey.slice(5)}`]?.wishTitle }));
         report({ kind: "wish", ref: extra[`wish:${chainKey.slice(5)}`]?.wishTitle ?? "" }, "promise");
         savedTask = ui("savedTask", { day: new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" }) });
       } catch { setFailed(true); }
@@ -296,7 +296,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       await refreshDone();
       setGated(false);
       trackProductEvent("task_feed_gate_kept");
-      report({ kind: "wish", ref: promise.title }, "kept");
+      report({ kind: "wish", ref: promise.wish ?? promise.title }, "kept");
       attempt();
     } catch { setFailed(true); }
     setBusy(false);

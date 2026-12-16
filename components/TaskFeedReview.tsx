@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Layers, Sparkles } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
+import { CHAINS } from "@/lib/taskFeed";
 import type { FeedSummary } from "@/lib/taskFeedFeedback";
 
 type Draft = { id: string; title: string; body: string; schedule: string; minLevel: number; coreReward: number };
@@ -49,6 +50,8 @@ export default function TaskFeedReview({ active }: { active: boolean }) {
   useEffect(() => { if (active && userId) void load(); }, [active, userId, load]);
 
   if (!data?.available || !data.summary) return null;
+  const lang = locale === "ru" ? "ru" : "en";
+  const label = (kind: string, ref: string) => ((kind === "chain" || kind === "practice") && CHAINS.find((chain) => chain.key === ref)?.title[lang]) || ref || kind;
   const summary = data.summary;
 
   async function post(key: string, body: unknown) {
@@ -92,7 +95,7 @@ export default function TaskFeedReview({ active }: { active: boolean }) {
         <ul className="project-task-list">
           {summary.comments.map((item, index) => (
             <li className="project-task" key={`${item.createdAt}-${index}`}>
-              <div className="project-task-head"><strong>{item.ref || item.kind}</strong><small>{item.rating !== null ? FACES[item.rating] : ""} {new Date(item.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}</small></div>
+              <div className="project-task-head"><strong>{label(item.kind, item.ref)}</strong><small>{item.rating !== null ? FACES[item.rating] : ""} {new Date(item.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}</small></div>
               <p className="project-task-note">{item.comment}</p>
               <button className="secondary-button" type="button" disabled={busy !== null} onClick={() => void post(`c${index}`, { action: "draft", text: item.comment })}>
                 <Sparkles size={15} aria-hidden="true" /> {busy === `c${index}` ? ui("drafting") : ui("draft")}
@@ -114,7 +117,7 @@ export default function TaskFeedReview({ active }: { active: boolean }) {
           <ul className="task-feed-review-cards">
             {summary.cards.slice(0, 15).map((card) => (
               <li key={`${card.kind}:${card.ref}`}>
-                <strong>{card.ref || card.kind}</strong>
+                <strong>{label(card.kind, card.ref)}</strong>
                 <span>{ui("want")} {card.want} · {ui("more")} {card.more} · {ui("notMine")} {card.notMine}{card.ratingAvg !== null ? ` · ${ui("rating")} ${FACES[Math.round(card.ratingAvg)]} ${card.ratingAvg}` : ""}</span>
               </li>
             ))}

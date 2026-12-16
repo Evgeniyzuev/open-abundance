@@ -289,7 +289,8 @@ export default function AppTestingSurvey({
           <span>8</span>
           <div>
             <h4>{t("appTesting.project.title")}</h4>
-            <p>{t("appTesting.project.description")}</p>
+            <p>{locale === "ru" ? t("why.question") : t("appTesting.project.description")}</p>
+            <a className="oa-why-link" href="/why" target="_blank" rel="noopener">{t("why.read")}</a>
           </div>
         </div>
         <RatingField label={t("appTesting.missionRating")} value={draft.missionRating} onChange={(missionRating) => setDraft((current) => ({ ...current, missionRating }))} />

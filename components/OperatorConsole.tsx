@@ -2,6 +2,7 @@
 
 import { RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import ProjectJournal from "./ProjectJournal";
 import Sheet from "@/components/ui/Sheet";
 import { useUserContext } from "@/components/UserProvider";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
@@ -91,7 +92,7 @@ export default function OperatorConsole({ onClose }: { onClose: () => void }) {
     setProposalBusy(true);
     try {
       if (generate) await fetchWithSupabaseAuth("/api/internal/coordinator/digest?propose=1", { cache: "no-store" }, { authRequired: true });
-      const response = await fetchWithSupabaseAuth("/api/internal/coordinator/recommendations", { cache: "no-store" }, { authRequired: true });
+      const response = await fetchWithSupabaseAuth("/api/internal/coordinator/recommendations?status=queue", { cache: "no-store" }, { authRequired: true });
       if (response.ok) setProposals(((await response.json()) as { items: Recommendation[] }).items);
     } catch {
       // The treasury panel stays usable if the coordinator queue is unavailable.
@@ -261,6 +262,7 @@ export default function OperatorConsole({ onClose }: { onClose: () => void }) {
           </section>
         ) : null}
 
+        <ProjectJournal />
         <section aria-label={t("operator.coordinator")}>
           <h3 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             {t("operator.coordinator.queue")}

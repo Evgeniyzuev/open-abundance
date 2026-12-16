@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useUserContext } from "@/components/UserProvider";
+import { readPrimaryWish } from "@/lib/wishJourney";
 import { trackClientEvent } from "@/lib/clientAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 
@@ -42,8 +43,10 @@ export default function WishOutcomeCheck({ active }: { active: boolean }) {
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { wishes?: Array<{ id: string; title: string; created_at: string }> } | null) => {
         if (cancelled || !data?.wishes?.length) return;
-        // Oldest active wish old enough to have had a chance to move.
-        const eligible = data.wishes
+        // Honour the selected wish. If it is too new, wait instead of asking about another.
+        const primary = readPrimaryWish(userId);
+        const focus = data.wishes.find(item => item.id === primary?.id);
+        const eligible = (focus ? [focus] : data.wishes)
           .filter((item) => Date.now() - Date.parse(item.created_at) >= ASK_AFTER_HOURS * 3_600_000)
           .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))[0];
         if (eligible) setWish({ id: eligible.id, title: eligible.title });

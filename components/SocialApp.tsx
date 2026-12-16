@@ -1872,6 +1872,7 @@ export default function SocialApp({
           ) : null}
           <AddLoginEmail />
           <ReferralProgramSummary />
+          <a className="oa-why-link" href="/why" target="_blank" rel="noopener">{t("why.about")}</a>
           <LegalDisclosure
             contact={t("legal.contact")}
             locale={locale}

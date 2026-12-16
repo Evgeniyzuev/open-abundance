@@ -4,7 +4,7 @@
 
 | Вопрос | Где искать и обновлять |
 |---|---|
-| Как быстро объяснить, что такое OA? | [Зачем OA](WHY_OA.md): описание за 30 секунд, ценности, история «Сад», публичная страница `/why` |
+| Как быстро объяснить, что такое OA? | [Зачем OA](WHY_OA.md): «Кому достанется пятница?», ценности, исходная история «Сад» и публичная страница `/why` |
 | Зачем система и как она устроена против неравенства? | [Архитектура свободы и равенства](SYSTEM_ARCHITECTURE_FREEDOM_EQUALITY.md), затем [лор](OPEN_ABUNDANCE_LORE.md), [стратегия в числах](STRATEGY_GOALS.md), [справедливая экономика](FAIR_ECONOMY_DECISIONS.md), [план против неравенства](INEQUALITY_ACTION_PLAN.md) |
 | Какие правила нельзя нарушать? | [Мастер-план](OPEN_ABUNDANCE_MASTER_PLAN.md) §2–8 (Core, Wallet, казна, anti-abuse) и [конституция ИИ](AI_CONSTITUTION.md) |
 | Как человек идёт от первого «вау» до вклада? | [Путь участника](USER_JOURNEY.md), затем механики: [простая ключевая механика и мини-путь](SIMPLE_CORE_LOOP_PLAN.md), [путь заданий](QUEST_PATH_PLAN.md), [Путь и острова](PATH_EXPERIENCE.md), [лента дел](TASK_FEED_PLAN.md) |
@@ -15,6 +15,7 @@
 | Как люди работают вместе? | [Координационный слой](COORDINATION_LAYER_PLAN.md), [круг роста](TEAMS_GROWTH_CIRCLE_PLAN.md), [сообщество](COMMUNITY_NETWORKING_PLAN.md) |
 | Деньги, казна, независимость от основателя | [Казна без основателя](SOVEREIGN_TREASURY_PLAN.md), [устойчивый капитал и взаиморасчёты](SETTLEMENT_LAYER_AND_RESILIENCE.md), [рассрочка под Core](CORE_INSTALLMENT_PLAN.md), [реферальная программа v2](REFERRAL_PROGRAM_V2.md) |
 | Как провести проверку и эксплуатацию? | [Правила](DEVELOPMENT_RULES.md), [база данных](DATABASE.md), [медиа](MEDIA_STORAGE_PLAN.md), [ежедневная процедура](DAILY_PROCEDURE.md) |
+| Как ОА проверяет улучшения? | [Журнал экспериментов и расписание координатора](AI_COORDINATOR_SYSTEM_GROWTH_PLAN.md) |
 | Почему так решили? | [Память проекта](PROJECT_MEMORY.md). Старые записи и датированные передачи контекста читаем как историю |
 
 ## Словарь

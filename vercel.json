@@ -4,6 +4,7 @@
   ],
   "ignoreCommand": "sh scripts/vercel-ignore-build.sh",
   "crons": [
+    { "path": "/api/internal/coordinator/cycle", "schedule": "0 6 * * *" },
     {
       "path": "/api/internal/media/r2-housekeeping",
       "schedule": "0 4 * * *"

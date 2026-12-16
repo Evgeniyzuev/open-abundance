@@ -529,6 +529,7 @@ function OnboardingApp({
               <span>{onboardingText(onboardingContent.guest.questEyebrow, locale)}</span>
               {inviter ? <InviterPathCard text={onboardingText(onboardingContent.guest.invitedBy, locale).replace("{name}", inviter)} path={inviterPath} locale={locale} /> : null}
             </div>
+            <a className="oa-why-link" href="/why" target="_blank" rel="noopener">{t("why.open")}</a>
             <FirstStepQuest
               art={GUEST_QUEST_ART}
               guest
@@ -574,6 +575,7 @@ function OnboardingApp({
                 </button>
               ) : null}
               {actionError ? <p className="onboarding-error" role="alert">{actionError}</p> : null}
+              <a className="oa-why-link" href="/why" target="_blank" rel="noopener">{t("why.open")}</a>
               <LegalDisclosure
                 acknowledgement={onboardingText(onboardingContent.legal.acknowledgement, locale)}
                 contact={onboardingText(onboardingContent.legal.contact, locale)}

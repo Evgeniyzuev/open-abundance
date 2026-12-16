@@ -1,107 +1,218 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
+import type { Agreement } from "@/lib/storyAgreements";
+import { useEffect, useRef, useState } from "react";
 import { followupKey, nextMorning, whyStories, whyStory } from "@/lib/whyStories";
 import { useUserContext } from "./UserProvider";
 
 type Story = (typeof whyStories)[keyof typeof whyStories];
 const changed = "oa:story-step-changed";
 
-function Step({ story, userId, home }: { story: Story; userId: string; home: boolean }) {
+const endpoint = "/api/nova/story-steps";
+
+function Steps({ userId, selected }: { userId: string; selected?: Story }) {
   const { t } = useUserContext();
-  const storageKey = followupKey(userId, story.key);
-  const [state, setState] = useState<"empty" | "later" | "due" | "failed" | "done" | "small">("empty");
+  const [steps, setSteps] = useState<Agreement[] | null>(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<Agreement | null>(null);
+  const version = useRef(0);
+  const writing = useRef(false);
+
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    function read() {
-      clearTimeout(timer);
+    let active = true;
+    async function read() {
+      if (document.hidden || writing.current) return;
+      const request = ++version.current;
       try {
-        const due = Number(localStorage.getItem(storageKey));
-        if (!Number.isFinite(due) || due <= 0) return setState("empty");
-        const delay = due - Date.now();
-        setState(delay > 0 ? "later" : "due");
-        if (delay > 0) timer = setTimeout(read, Math.min(delay, 90000000));
+        const res = await fetchWithSupabaseAuth(
+          endpoint + "?t=" + Date.now(),
+          { cache: "no-store" },
+          { authRequired: true }
+        );
+        if (!res.ok) throw Error();
+        const result = await res.json();
+        if (result.owner !== userId || !Array.isArray(result.steps)) throw Error();
+        if (!active || request !== version.current) return;
+        setOffset(result.now - Date.now());
+        setSteps(result.steps);
+        setError(false);
       } catch {
-        setState("failed");
+        if (active && request === version.current) setError(true);
       }
     }
     function sync(event: Event) {
-      if (event instanceof StorageEvent && event.key && event.key !== storageKey) return;
-      if (event instanceof CustomEvent && event.detail !== storageKey) return;
-      read();
+      if (event instanceof CustomEvent && event.detail !== userId) return;
+      if (event instanceof StorageEvent && event.key && !event.key.startsWith("oa:next-step:" + userId + ":")) return;
+      void read();
     }
-    read();
-    window.addEventListener("storage", sync);
+    void read();
+    document.addEventListener("visibilitychange", read);
+    window.addEventListener("online", read);
     window.addEventListener(changed, sync);
+    window.addEventListener("storage", sync);
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener("storage", sync);
+      active = false;
+      document.removeEventListener("visibilitychange", read);
+      window.removeEventListener("online", read);
       window.removeEventListener(changed, sync);
+      window.removeEventListener("storage", sync);
     };
-  }, [storageKey]);
+  }, [userId, retry]);
 
-  function update(action: "later" | "empty" | "done" | "small") {
+  // Existing on-device reminders were accepted as local only. Never upload them.
+  const cards = (selected ? [selected] : Object.values(whyStories)).map((story) => {
+    const account = steps?.find((s) => s.story_key === story.key);
+    let local: Agreement | undefined;
     try {
-      if (action === "later") localStorage.setItem(storageKey, String(nextMorning(new Date())));
-      else localStorage.removeItem(storageKey);
-      window.dispatchEvent(new CustomEvent(changed, { detail: storageKey }));
-      setState(action);
+      const due = Number(localStorage.getItem(followupKey(userId, story.key)));
+      if (due > 0 && (steps || error))
+        local = {
+          story_key: story.key,
+          revision: "local",
+          due_at: new Date(due).toISOString(),
+          status: "pending",
+          smaller: false
+        };
     } catch {
-      setState("failed");
+      /* Storage is optional for signed-in accounts. */
+    }
+    const step = account ?? local;
+    const remaining = step?.status === "pending" ? Date.parse(step.due_at) - Date.now() - (account ? offset : 0) : 0;
+    return { story, step, remaining };
+  });
+  const delay = Math.min(...cards.map((c) => c.remaining).filter((ms) => ms > 0));
+  useEffect(() => {
+    if (!Number.isFinite(delay)) return;
+    const timer = setTimeout(() => setTick((t) => t + 1), Math.min(delay + 50, 93600000));
+    return () => clearTimeout(timer);
+  }, [delay, tick]);
+
+  async function save(story: Story, step: Agreement | undefined, action: "schedule" | "done" | "not_yet" | "forget") {
+    if (writing.current) return;
+    writing.current = true;
+    version.current++;
+    setBusy(true);
+    setError(false);
+    try {
+      if (step?.revision === "local") {
+        localStorage.removeItem(followupKey(userId, story.key));
+        if (action === "done" || action === "not_yet") setReceipt({ ...step, status: action });
+      } else {
+        const res = await fetchWithSupabaseAuth(
+          endpoint,
+          {
+            method: "POST",
+            cache: "no-store",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              owner: userId,
+              key: story.key,
+              revision: step?.revision ?? null,
+              action,
+              due: nextMorning(new Date(Date.now() + offset))
+            })
+          },
+          { authRequired: true }
+        );
+        if (res.status === 409) setRetry((r) => r + 1);
+        if (!res.ok) throw Error();
+        const result = await res.json();
+        setSteps((current) => [
+          ...(current ?? []).filter((s) => s.story_key !== story.key),
+          ...(result.step ? [result.step] : [])
+        ]);
+        setReceipt(action === "done" || action === "not_yet" ? result.step : null);
+      }
+      window.dispatchEvent(new CustomEvent(changed, { detail: userId }));
+    } catch {
+      setError(true);
+    } finally {
+      writing.current = false;
+      setBusy(false);
     }
   }
 
-  if (home && (state === "empty" || state === "later" || state === "failed")) return null;
-  const kind = story.key === whyStories.friday.key ? "friday" : "garden";
   return (
-    <section className="story-step" aria-live="polite">
-      <strong>{t(state === "due" ? "storyStep.nova" : "storyStep.start")}</strong>
-      <p>
-        {state === "done"
-          ? t("storyStep.success")
-          : state === "failed"
-            ? t("storyStep.failed")
-            : state === "later"
-              ? t("storyStep.saved")
-              : t(`storyStep.${kind}.${state}`)}
-      </p>
-      <div>
-        {(state === "empty" || state === "small") && (
-          <button className="secondary-button" type="button" onClick={() => update("later")}>
-            {t("storyStep.ask")}
-          </button>
-        )}
-        {state === "due" && (
-          <>
-            <button className="secondary-button" type="button" onClick={() => update("done")}>
-              {t("storyStep.yes")}
-            </button>
-            <button className="secondary-button" type="button" onClick={() => update("small")}>
-              {t("storyStep.no")}
-            </button>
-          </>
-        )}
-        {state !== "empty" && state !== "failed" && (
-          <button className="text-button" type="button" onClick={() => update("empty")}>
-            {t(state === "later" ? "app.common.cancel" : "app.common.close")}
-          </button>
-        )}
-      </div>
-    </section>
+    <>
+      {cards.map(({ story, step, remaining }) => {
+        const kind = story.key === whyStories.friday.key ? "friday" : "garden";
+        const receiptHere =
+          receipt?.story_key === story.key &&
+          (receipt.revision === step?.revision || (!step && receipt.revision === "local"));
+        const current = receiptHere ? receipt : step;
+        const later = current?.status === "pending" && remaining > 0;
+        const due = current?.status === "pending" && !later;
+        if (!selected && !due && !receiptHere) return null;
+        if (!steps && !step && !error) return null;
+        const local = current?.revision === "local";
+        const small = current?.status === "not_yet";
+        const state = due ? (current.smaller ? "smallDue" : "due") : small ? "small" : "empty";
+        const action = (a: Parameters<typeof save>[2]) => () => void save(story, step, a);
+        return (
+          <section key={story.key} className="story-step" aria-live="polite">
+            <strong>{t(due ? "storyStep.nova" : "storyStep.start")}</strong>
+            <p>
+              {later
+                ? t(local ? "storyStep.local" : "storyStep.saved")
+                : current?.status === "done"
+                  ? t("storyStep.success")
+                  : t(`storyStep.${kind}.${state}`)}
+            </p>
+            {error && <p role="alert">{t("storyStep.failed")}</p>}
+            {!due && !later && current?.status !== "done" && !local && <small>{t("storyStep.privacy")}</small>}
+            <div>
+              {error && (
+                <button
+                  className="secondary-button"
+                  disabled={busy}
+                  type="button"
+                  onClick={() => setRetry((r) => r + 1)}
+                >
+                  {t("app.common.retry")}
+                </button>
+              )}
+              {!error && (!current || (small && !local)) && (
+                <button className="secondary-button" disabled={busy} type="button" onClick={action("schedule")}>
+                  {t("storyStep.ask")}
+                </button>
+              )}
+              {due && (
+                <>
+                  <button className="secondary-button" disabled={busy} type="button" onClick={action("done")}>
+                    {t("storyStep.yes")}
+                  </button>
+                  <button className="secondary-button" disabled={busy} type="button" onClick={action("not_yet")}>
+                    {t("storyStep.no")}
+                  </button>
+                </>
+              )}
+              {receiptHere && (!selected || local) && (
+                <button className="text-button" type="button" onClick={() => setReceipt(null)}>
+                  {t("app.common.close")}
+                </button>
+              )}
+              {step && (
+                <button className="text-button" disabled={busy} type="button" onClick={action("forget")}>
+                  {t(later ? "app.common.cancel" : "storyStep.forget")}
+                </button>
+              )}
+            </div>
+          </section>
+        );
+      })}
+    </>
   );
 }
 
 export function StoryFollowups({ active }: { active: boolean }) {
   const { user } = useUserContext();
-  if (!active || !user) return null;
-  return (
-    <>
-      {Object.values(whyStories).map((story) => (
-        <Step key={followupKey(user.id, story.key)} story={story} userId={user.id} home />
-      ))}
-    </>
-  );
+  return active && user ? <Steps key={user.id} userId={user.id} /> : null;
 }
 
 export function StoryEnding({ source }: { source: string | null }) {
@@ -119,7 +230,7 @@ export function StoryEnding({ source }: { source: string | null }) {
         height={story === whyStories.friday ? 887 : 1402}
         unoptimized
       />
-      {user && <Step key={followupKey(user.id, story.key)} story={story} userId={user.id} home={false} />}
+      {user && <Steps key={followupKey(user.id, story.key)} selected={story} userId={user.id} />}
       <a className="oa-why-link" href="/why#friday" target="_blank" rel="noopener">
         {t("storyStep.link")}
       </a>

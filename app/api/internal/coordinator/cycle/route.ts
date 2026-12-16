@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ paused: true }, { headers: NO_STORE_HEADERS });
   try {
     const result = await runProjectCycle(projectStore(createServiceSupabaseClient()));
+    console.info("project-cycle", { evaluated: result.evaluated, proposed: result.proposed });
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch {
     return NextResponse.json({ error: "Project cycle failed" }, { status: 500, headers: NO_STORE_HEADERS });

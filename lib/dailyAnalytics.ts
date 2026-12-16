@@ -107,7 +107,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "lead_week_checkins", select: "user_id,week_start,practice_key,goal,midweek_status,review_status,created_at", since: "created_at" },
   { table: "telegram_accounts", select: "user_id" },
   { table: "notification_events", select: "idempotency_key,created_at", since: "created_at", eq: ["event_type", "coach.next_step"] },
-  { table: "coordinator_recommendations", select: "kind,status,source,outcome,created_at,decided_at", since: "created_at" }
+  { table: "coordinator_recommendations", select: "kind,status,source,created_at,decided_at,dedupe_key,strategy_key,reviewed:payload->review->>at", since: "created_at" }
 ];
 
 /** Reads every table in TABLE_SPECS page by page. A table that fails is reported, not fatal. */
@@ -807,6 +807,17 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   }));
   const queue = t.coordinator_recommendations ?? [];
   if (queue.length) out.push(`\nОчередь рекомендаций за окно: ${countBy(queue, (row) => row.status).map(([status, value]) => `${status} ${value}`).join(", ")}.`);
+  // Only fixed labels leave the journal. Never include operator notes, prompts or user agreements.
+  const project = queue.filter(row => row.dedupe_key?.startsWith("project:v1:")).at(-1);
+  if (project) {
+    const topic = project.strategy_key === "project:v1:clarity" ? "понятность ОА"
+      : project.strategy_key === "project:v1:wish" ? "польза шага для желания" : "охват обратной связью";
+    const stage = project.status === "proposed" ? "ждёт решения оператора"
+      : project.status === "approved" ? "одобрен, ждёт внедрения"
+      : project.status === "done" ? (project.reviewed ? "оценка за неделю готова" : "ожидает оценки через семь дней после внедрения")
+      : "закрыт без внедрения";
+    out.push(`\nПоследний эксперимент ОА за окно — ${topic}. Статус — ${stage}. Подробности в журнале оператора.`);
+  }
 
   // 15. The growth path
   const path = buildPathReport(t, { now, minGroup, pseudonym: p });

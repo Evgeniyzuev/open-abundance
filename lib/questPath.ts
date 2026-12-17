@@ -95,26 +95,16 @@ export function sortPath(quests: QuestRecord[]): QuestRecord[] {
     .sort((left, right) => Number(left.path_order) - Number(right.path_order) || left.sort_order - right.sort_order);
 }
 
-/**
- * Places every quest. A skipped (declined) or unfinished path quest never blocks the rest: the next path quest is
- * open as soon as the one before it is completed, skipped or simply accepted, and side quests open by the number of
- * completed quests, whichever they were.
- */
+// Path order guides recommendations only. Access still depends on server eligibility and unlock thresholds.
 export function buildQuestPath(quests: QuestRecord[], motive: QuestMotive | QuestMotive[] | null, options: { signedIn: boolean } = { signedIn: true }): QuestPathView {
   const completedCount = completedQuestCount(quests);
   const path = sortPath(quests);
   const placements: Record<string, QuestPlacement> = {};
   const questsMissing: Record<string, number> = {};
 
-  // A path quest is open when every path quest before it was at least started (accepted, completed or skipped).
-  const openPath = new Set<string>();
-  for (const quest of path) {
-    openPath.add(quest.id);
-    if (!status(quest)) break;
-  }
-
+  const available = (quest: QuestRecord) => quest.can_accept !== false && questUnlocked(quest, completedCount);
   const explicitActive = quests.find((quest) => quest.user_challenge_active && isAccepted(quest)) ?? null;
-  const currentIndex = path.findIndex((quest) => !isCompleted(quest) && !isDeclined(quest) && openPath.has(quest.id));
+  const currentIndex = path.findIndex((quest) => !isCompleted(quest) && !isDeclined(quest) && (isAccepted(quest) || available(quest)));
   const currentPath = currentIndex >= 0 ? path[currentIndex] : null;
   const defaultActive = currentPath && (isAccepted(currentPath) || currentPath.can_accept !== false)
     ? currentPath
@@ -124,7 +114,10 @@ export function buildQuestPath(quests: QuestRecord[], motive: QuestMotive | Ques
 
   const pathIndex = activeId ? path.findIndex((quest) => quest.id === activeId) : -1;
   // The next path quest after the current one, so a person can move on without finishing it.
-  const nextPath = path.find((quest, index) => index > currentIndex && openPath.has(quest.id) && !status(quest) && quest.can_accept !== false) ?? null;
+  const anchor = pathIndex >= 0 ? pathIndex : currentIndex;
+  const nextPath = anchor >= 0 && isAccepted(path[anchor])
+    ? path.find((quest, index) => index > anchor && !status(quest) && available(quest)) ?? null
+    : null;
 
   const motives = parseMotives(motive);
   // A side quest that fits more of the person's answers comes first.
@@ -150,7 +143,7 @@ export function buildQuestPath(quests: QuestRecord[], motive: QuestMotive | Ques
     }
     if (quest.path_order != null) {
       if (nextPath?.id === quest.id) placements[quest.id] = "path_next";
-      else if (openPath.has(quest.id) && (isDeclined(quest) || quest.can_accept !== false)) placements[quest.id] = "more";
+      else if (available(quest)) placements[quest.id] = "more";
       else placements[quest.id] = "hidden";
       continue;
     }

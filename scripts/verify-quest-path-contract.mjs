@@ -11,13 +11,13 @@ import { chooseNudge } from "../lib/coordinatorNextStep.ts";
 const quest = (id, extra = {}) => ({ id, category: "focus", sort_order: 100, difficulty_level: 1, can_accept: true, unlock_at_completed: 0, path_order: null, ...extra });
 const path = (n, extra = {}) => quest(`p${n}`, { path_order: n, sort_order: n, category: "start_path", ...extra });
 
-// A newcomer: the first path quest becomes active by itself, nothing else on the path is open yet.
+// A newcomer: the first path quest becomes active by itself, other eligible steps remain selectable.
 {
   const quests = [path(1), path(2), path(3), ...Array.from({ length: 8 }, (_, i) => quest(`s${i}`, { sort_order: 200 + i })), quest("later", { unlock_at_completed: 1 }), quest("far", { unlock_at_completed: 4 })];
   const view = buildQuestPath(quests, null);
   assert.equal(view.autoActivateId, "p1");
   assert.equal(view.activeId, "p1");
-  assert.equal(view.placements.p2, "hidden");
+  assert.equal(view.placements.p2, "more");
   assert.equal(Object.values(view.placements).filter((p) => p === "available").length, 5, "five side quests when no next path quest is shown");
   assert.equal(view.placements.s7, "more", "the rest waits in More");
   assert.equal(view.placements.later, "almost");
@@ -32,7 +32,17 @@ const path = (n, extra = {}) => quest(`p${n}`, { path_order: n, sort_order: n, c
   assert.equal(view.activeId, "p1");
   assert.equal(view.activePathStep, 1);
   assert.equal(view.placements.p2, "path_next");
-  assert.equal(view.placements.p3, "hidden");
+  assert.equal(view.placements.p3, "more");
+}
+
+{
+  const view = buildQuestPath([path(1, {can_accept:false}), path(2), path(3, {user_challenge_active:true,user_challenge_status:"accepted"}),path(4,{unlock_at_completed:2}),path(5)], null);
+  assert.equal(view.activeId,"p3");
+  assert.equal(view.placements.p1,"hidden");
+  assert.equal(view.placements.p2,"more");
+  assert.equal(view.placements.p4,"hidden");
+  assert.equal(view.placements.p5,"path_next");
+  assert.equal(buildQuestPath([path(1,{can_accept:false}),path(2)],null).autoActivateId,"p2");
 }
 
 // A skipped path quest does not block the path: the next one becomes active, the skipped one can be taken again.

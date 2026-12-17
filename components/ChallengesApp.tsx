@@ -650,7 +650,8 @@ export default function ChallengesApp({ active, activeTab, challengesUnread = fa
     const pathNext = availableChallenges.find((item) => item.quest_placement === "path_next" && notThis(item));
     const taken = acceptedChallenges.find((item) => notThis(item) && !item.is_permanent && item.verification_logic !== "day_2_return");
     const available = availableChallenges.find((item) => notThis(item) && item.can_accept !== false);
-    const next = pathNext ?? taken ?? available;
+    const other = moreChallenges.find((item) => notThis(item) && item.can_accept !== false && item.user_challenge_status !== "declined");
+    const next = pathNext ?? taken ?? available ?? other;
     if (!next) throw new Error(t("quests.skipNothing"));
     if (next !== taken) await acceptChallenge(next);
     await makeQuestActive(next);

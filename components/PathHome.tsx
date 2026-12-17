@@ -1,5 +1,6 @@
 "use client";
 
+import NovaSeason from "./NovaSeason";
 import { islandPoints, type IslandWish } from "@/lib/islandPoints";
 import PathHomeSky from "@/components/PathHomeSky";
 import dynamic from "next/dynamic";
@@ -36,6 +37,7 @@ const IslandSceneHost = dynamic(() => import("@/components/IslandSceneHost"), { 
 const TrailSceneHost = dynamic(() => import("@/components/TrailSceneHost"), { ssr: false });
 
 type PathChallenge = JourneyChallenge & {
+  verification_logic?: string | null;
   path_order?: number | null; core_reward_amount?: number | null; wallet_reward_amount?: number | null; image_url?: string | null;
   user_challenge_active?: boolean | null; user_challenge_updated_at?: string | null; quest_placement?: string | null; access_reasons?: string[] | null; quests_missing?: number | null;
 };
@@ -189,7 +191,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     // Long texts are not needed to draw the trail; they would only fill the storage.
     const lean = rows.map((row) => {
       const copy: Record<string, unknown> = { ...row };
-      for (const key of ["description", "instructions", "requirements", "verification_logic"]) delete copy[key];
+      for (const key of ["description", "instructions", "requirements"]) delete copy[key];
       return copy;
     });
     try { window.localStorage.setItem(cacheKey, JSON.stringify({ rows: lean, calls, mapData, level: mapLevel })); } catch { /* storage full or off */ }
@@ -348,7 +350,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const targetTask = (item?: PathChallenge) => item
     ? { kind: "task" as const, id: item.id, title: displayName(item), open: () => onOpenChallenge(item.id) }
     : null;
-  const available = (rows ?? []).filter(r => r.user_challenge_status !== "completed" && r.can_accept !== false
+  const available = (rows ?? []).filter(r => r.user_challenge_status !== "completed" && r.user_challenge_status !== "declined" && r.can_accept !== false
     && ["active","accepted","path_next","available","more"].includes(r.quest_placement ?? ""));
   const current = available.find(r => r.user_challenge_active) ?? selectJourneyChallenge(available, mapLevel);
   const payable = available.find(r => Number(r.wallet_reward_amount) > 0);
@@ -394,6 +396,9 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
         ) : null}
       </button>
 
+      {userId && rows?.length ? (
+        <NovaSeason key={userId} owner={userId} rows={rows} locale={locale} onOpen={onOpenChallenge} onNova={onOpenNova} />
+      ) : null}
       <div className="path-map-wrap">
         <button className="path-nova" type="button" aria-label={ui("nova")} onClick={onOpenNova}>
           <Image src="/nova-fox-robot.webp" alt="" width={40} height={40} />

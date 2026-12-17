@@ -6,3 +6,6 @@
 .card input::placeholder { color:#576879; }
 .card output { padding:8px 0; line-height:1.55; font-size:1.1rem; overflow-wrap:anywhere; }
 .card button { border:0; border-radius:14px; padding:14px; background:#075caa; color:white; font-weight:700; cursor:pointer; }
+.card a { padding: 10px 0; font-weight: 700; color:#075caa; text-align:center; }
+.card button.share { background:white; border:1px solid #aac9e6; color:#075caa; }
+.card small { overflow-wrap:anywhere; }

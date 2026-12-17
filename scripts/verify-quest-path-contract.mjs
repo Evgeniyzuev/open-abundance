@@ -201,4 +201,17 @@ const row = (challengeId, status, daysAgo, isActive = false) => ({ challengeId, 
   assert.ok(report.proposals.some((proposal) => proposal.title.includes("шаг 2")), "the step that loses people is named");
 }
 
+{
+  const statuses = ["accepted", "declined", "completed", "accepted", "declined"];
+  const report = buildPathReport({
+    challenges: [{ id: "stay", path_order: 3, verification_logic: "app_installed" }],
+    user_challenges: statuses.map((status, i) => ({
+      challenge_id: "stay", user_id: String(i), status, updated_at: new Date(NOW - 3 * DAY).toISOString(),
+      stay_steps: i < 3 ? ["bot"] : []
+    }))
+  }, { now: NOW, minGroup: 5, pseudonym: id => id });
+  const { completed, partial, declined, stuck } = report.steps[0];
+  assert.deepEqual([completed, partial, declined, stuck], [1, 2, 1, 1]);
+  assert.equal(report.metrics.path_stay_partial, 2);
+}
 console.log("quest path contract ok");

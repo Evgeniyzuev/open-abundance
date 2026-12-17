@@ -172,9 +172,9 @@ const PUSH_TIMEOUT_MS = 20_000;
 type TelegramStatus = { configured: boolean; linked: boolean; canWrite: boolean; botUrl: string | null };
 
 /**
- * «Будем на связи» (path step 3, verification_logic app_installed): a wizard of three steps, each can be skipped: the
+ * «Будем на связи» (path step 3, verification_logic app_installed): choose any remaining step: the
  * Telegram bot's Start, installing the app on the phone, notifications on in the app. Each step shows its reward
- * ($0.3 Core); the reward for the steps done is claimed at the end (app/api/challenges/check verifies each step on the
+ * ($0.3 Core); the reward can be claimed after one step (app/api/challenges/check verifies each step on the
  * server). Taken again later, only the steps not rewarded yet are shown (lib/stayInTouch.ts).
  */
 export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: string; t: TFunction; onClaim: () => void; claiming: boolean }) {
@@ -187,7 +187,10 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
   const [push, setPush] = useState<"idle" | "busy" | "on" | "denied" | "unsupported" | "failed">("idle");
   const [rewarded, setRewarded] = useState<StayStep[] | null>(null);
   const [stepReward, setStepReward] = useState(0.3);
-  const [index, setIndex] = useState(0);
+  const [selected, select] = useState<StayStep | null>(null);
+  const [installed, setInstalled] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
+  const [botFailed, setBotFailed] = useState(false);
 
   useEffect(() => {
     const isStandalone = isStandaloneDisplay();
@@ -205,7 +208,9 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ verificationLogic: "app_installed", proofKey: "app_installed" })
-      }, { authRequired: true }).catch(() => undefined);
+      }, { authRequired: true }).then((response) => {
+        if (response.ok) setInstalled(true);
+      }).catch(() => undefined);
     }
     const update = () => setInstallPromptAvailable(canPromptPwaInstall());
     update();
@@ -216,9 +221,11 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
     let cancelled = false;
     void fetchWithSupabaseAuth("/api/challenges/stay-in-touch", { cache: "no-store" }, { authRequired: true })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { rewarded?: StayStep[]; stepReward?: number } | null) => {
+      .then((payload: { rewarded?: StayStep[]; stepReward?: number; installed?: boolean; subscribed?: boolean } | null) => {
         if (cancelled) return;
         setRewarded(payload?.rewarded ?? []);
+        if (payload?.installed) setInstalled(true);
+        if (payload?.subscribed) setSubscribed(true);
         if (payload?.stepReward) setStepReward(payload.stepReward);
       })
       .catch(() => !cancelled && setRewarded([]));
@@ -264,6 +271,7 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
     const response = await fetchWithSupabaseAuth("/api/auth/telegram/link", { method: "POST", cache: "no-store" }, { authRequired: true }).catch(() => null);
     const payload = response?.ok ? ((await response.json()) as { url?: string }) : null;
     if (payload?.url) window.location.href = payload.url;
+    else setBotFailed(true);
   }
 
   async function turnOn() {
@@ -289,46 +297,25 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
   const iosBrowser = ios && !standalone && !telegram;
   const canTurnOn = !telegram && push !== "unsupported" && !iosBrowser;
   const steps = STAY_STEPS.filter((step) => !rewarded.includes(step));
-  const isDone = (step: StayStep) => (step === "bot" ? Boolean(bot?.canWrite) : step === "app" ? standalone : push === "on");
+  const isDone = (step: StayStep) => (step === "bot" ? Boolean(bot?.canWrite) : step === "app" ? installed : subscribed || push === "on");
   const money = (amount: number) => formatRoundedMoney(amount, locale as AppLocale);
   const doneSteps = steps.filter(isDone);
-  const current = steps[index] ?? null;
-
-  if (!current) {
-    return (
-      <section className="quest-channel">
-        <p><b>{t("quests.stay.summary")}</b></p>
-        <ul className="quest-steps">
-          {steps.map((step) => (
-            <li className={isDone(step) ? "done" : ""} key={step}>
-              {t(`quests.stay.${step}.short` as MessageKey)} · {isDone(step) ? `+${money(stepReward)}` : t("quests.stay.skipped")}
-            </li>
-          ))}
-        </ul>
-        {doneSteps.length ? (
-          <button className="challenge-primary-action" type="button" disabled={claiming} onClick={onClaim}>
-            {claiming ? t("app.common.loading") : t("quests.stay.claim", { amount: money(stepReward * doneSteps.length) })}
-          </button>
-        ) : (
-<p className="challenge-note">{t("quests.stay.nothingDone")}</p>
-        )}
-        {doneSteps.length && doneSteps.length < steps.length ? <p className="challenge-note">{t("quests.stay.later")}</p> : null}
-        <button className="text-button" type="button" onClick={() => setIndex(0)}>{t("quests.stay.back")}</button>
-      </section>
-    );
-  }
-
-  const done = isDone(current);
+  const current = selected && steps.includes(selected) ? selected : steps.find(isDone) ??
+    (telegram && steps.includes("bot") ? "bot" : canTurnOn && push !== "denied" && steps.includes("push") ? "push" : steps[0]);
+  const done = current && isDone(current);
   return (
     <section className="quest-channel">
-      <p className="challenge-note">{t("quests.stay.stepOf", { step: index + 1, total: steps.length })} · <b>+{money(stepReward)}</b></p>
-      <ol className="quest-steps">
-        <li className={done ? "done" : "current"}>
-          <b>{t(`quests.stay.${current}.title` as MessageKey)}</b>
-          {done ? <span> {t(`quests.stay.${current}.done` as MessageKey)}</span> : null}
-        </li>
-      </ol>
-
+      <p>{t("quests.stay.choose", { amount: money(stepReward) })}</p>
+      <div className="stay-options">
+        {steps.map((step) => (
+          <button key={step} type="button" aria-pressed={step === current} onClick={() => select(step)}>
+            <span>{t(`quests.stay.${step}.short` as MessageKey)}</span>
+            <b>{isDone(step) ? "✓ " : ""}+{money(stepReward)}</b>
+          </button>
+        ))}
+      </div>
+      {current ? <p>{t(`quests.stay.${current}.${done ? "done" : "title"}` as MessageKey)}</p> : null}
+      {botFailed && current === "bot" && !done ? <p role="alert">{t("quests.stay.botError")}</p> : null}
       {current === "bot" && !done ? (
         bot ? (
           <button className="secondary-button" type="button" onClick={() => void openBot()}>
@@ -365,13 +352,15 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
         </>
       ) : null}
 
-      <div className="quest-tabs">
-        {done ? (
-          <button className="challenge-primary-action" type="button" onClick={() => setIndex(index + 1)}>{t("quests.stay.next")}</button>
-        ) : (
-          <button className="challenge-secondary-action" type="button" onClick={() => setIndex(index + 1)}>{t("quests.stay.skipStep")}</button>
-        )}
-      </div>
+      {doneSteps.length > 0 ? (
+        <button className="challenge-primary-action" type="button" disabled={claiming} onClick={onClaim}>
+          {claiming ? t("app.common.loading") : t("quests.stay.claim", { amount: money(stepReward * doneSteps.length) })}
+        </button>
+      ) : (
+        <button className="challenge-secondary-action" type="button" disabled={claiming} onClick={onClaim}>
+          {claiming ? t("app.common.loading") : t("quests.stay.recheck")}
+        </button>
+      )}
     </section>
   );
 }

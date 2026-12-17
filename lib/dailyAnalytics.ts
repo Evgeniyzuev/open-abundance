@@ -80,8 +80,8 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "feed_posts", select: "id,author_user_id,post_type,visibility,status,source_key,repost_of_post_id,created_at,deleted_at", since: "created_at" },
   { table: "feed_post_comments", select: "id,post_id,user_id,body,created_at,deleted_at", since: "created_at" },
   { table: "feed_post_likes", select: "post_id,user_id,created_at", since: "created_at" },
-  { table: "challenges", select: "id,title,track_key,category,verification_type,core_reward_amount,wallet_reward_amount,is_active,path_order" },
-  { table: "user_challenges", select: "user_id,challenge_id,status,created_at,updated_at,is_active", cap: 50_000 },
+  { table: "challenges", select: "id,title,track_key,category,verification_logic,verification_type,core_reward_amount,wallet_reward_amount,is_active,path_order" },
+  { table: "user_challenges", select: "user_id,challenge_id,status,created_at,updated_at,is_active,stay_steps:verification_data->stay_rewarded_steps", cap: 50_000 },
   { table: "challenge_feedback_submissions", select: "user_id,status,overall_rating,submitted_at" },
   { table: "challenge_essay_submissions", select: "status,score,submitted_at,reviewed_at" },
   { table: "peer_review_answers", select: "status,created_at,submitted_at", since: "created_at" },
@@ -867,6 +867,8 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
       step.step, step.title, step.reached, `${step.completed} (${pct(step.completed, step.reached)})`, step.declined, step.stuck, step.medianDays ?? "—"
     ]))
     : "_путь не задан_");
+  const stay = path.steps.find(step => step.partial !== undefined);
+  if (stay) out.push(`Будем на связи: полный зачёт — ${stay.completed}, частичный — ${stay.partial}, всего с зачётом — ${stay.completed + (stay.partial ?? 0)} из ${stay.reached}. Учтены и ранее зачтённые шаги. В пропусках и застрявших показаны только люди без зачёта.`);
   out.push(`\n«Первый шаг» в первые сутки: ${path.firstStepDay1.done} из ${path.firstStepDay1.eligible} (${pct(path.firstStepDay1.done, path.firstStepDay1.eligible)}, цель 70%). Ответили «зачем ты здесь»: ${metrics.path_motive_answered}.`);
   out.push("\nСообщения Новы и контрольная группа (старше 72 ч):");
   out.push(path.nudges.length

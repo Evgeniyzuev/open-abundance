@@ -13,6 +13,7 @@ export type PathStepStats = {
   title: string;
   reached: number;
   completed: number;
+  partial?: number;
   declined: number;
   /** Accepted, no change for 2+ days. */
   stuck: number;
@@ -80,6 +81,9 @@ export function buildPathReport(
   const steps: PathStepStats[] = path.map((quest, index) => {
     const previous = index > 0 ? new Set((rowsByChallenge.get(path[index - 1].id) ?? []).filter(passed).map((row) => row.user_id)) : null;
     const rows = (rowsByChallenge.get(quest.id) ?? []).filter((row) => !previous || passed(row) || previous.has(row.user_id));
+    const stay = quest.verification_logic === "app_installed";
+    const partial = (row: Row) => stay && row.status !== "completed" && Array.isArray(row.stay_steps) &&
+      row.stay_steps.some((value: unknown) => value === "bot" || value === "push" || value === "app");
     const done = rows.filter((row) => row.status === "completed");
     return {
       step: index + 1,
@@ -87,8 +91,9 @@ export function buildPathReport(
       title: titleOf(quest.title).slice(0, 50),
       reached: rows.length,
       completed: done.length,
-      declined: rows.filter((row) => row.status === "declined").length,
-      stuck: rows.filter((row) => row.status === "accepted" && now - Date.parse(row.updated_at) >= 2 * DAY_MS).length,
+      ...(stay ? { partial: rows.filter(partial).length } : {}),
+      declined: rows.filter((row) => !partial(row) && row.status === "declined").length,
+      stuck: rows.filter((row) => !partial(row) && row.status === "accepted" && now - Date.parse(row.updated_at) >= 2 * DAY_MS).length,
       medianDays: (() => {
         const days = done.map((row) => (Date.parse(row.updated_at) - Date.parse(row.created_at)) / DAY_MS).filter((value) => Number.isFinite(value) && value >= 0);
         const value = median(days);
@@ -99,6 +104,7 @@ export function buildPathReport(
   steps.forEach((step) => {
     metrics[`path_step${step.step}_reached`] = step.reached;
     metrics[`path_step${step.step}_completed`] = step.completed;
+    if (step.partial !== undefined) metrics.path_stay_partial = step.partial;
   });
 
   // First step finished within a day of sign-up, for people who signed up at least a day ago.
@@ -196,12 +202,12 @@ export function pathProposals(
   // The step that loses the most people among those who reached it.
   const worst = steps
     .filter((step) => step.reached >= 5)
-    .map((step) => ({ step, rate: step.completed / step.reached }))
+    .map((step) => ({ step, rate: (step.completed + (step.partial ?? 0)) / step.reached }))
     .sort((a, b) => a.rate - b.rate)[0];
   if (worst && worst.rate < 0.5) {
     proposals.push({
       title: `Упростить шаг ${worst.step.step} «${worst.step.title}»`,
-      why: `Выполнили ${share(worst.step.completed, worst.step.reached)}% из ${worst.step.reached} дошедших, застряли ${worst.step.stuck}. Разбить на два коротких шага или дать готовый пример.`
+      why: `Получили хотя бы один зачёт ${share(worst.step.completed + (worst.step.partial ?? 0), worst.step.reached)}% из ${worst.step.reached} дошедших, застряли ${worst.step.stuck}. Разбить на два коротких шага или дать готовый пример.`
     });
   }
   const stuckMost = [...steps].sort((a, b) => b.stuck - a.stuck)[0];

@@ -1644,7 +1644,7 @@ function ChallengeDetailContent({
 
   return (
     <div className="challenge-modal-body challenge-inline-detail">
-      {displayText(challenge.description, "", locale) && !needsFirstStep ? <p>{displayText(challenge.description, "", locale)}</p> : null}
+      {displayText(challenge.description, "", locale) && !needsFirstStep && !needsAppInstalled ? <p>{displayText(challenge.description, "", locale)}</p> : null}
 
       <div className="challenge-detail-grid">
         <span>

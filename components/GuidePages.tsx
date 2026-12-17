@@ -88,7 +88,7 @@ export function GuideArticle({ locale, guide }: { locale: GuideLocale; guide: Gu
         <p className="legal-notice">{guide.answer}</p>
 
         <div className="legal-sections">
-          {["podrabotka-s-ii", "ai-side-income"].includes(guide.slug) && <OfferDraft locale={locale} />}
+          {["podrabotka-s-ii", "ai-side-income"].includes(guide.slug) && <OfferDraft locale={locale} startPath={startPath} />}
           {guide.sections.map((section) => (
             <section key={section.title}>
               <h2>{section.title}</h2>

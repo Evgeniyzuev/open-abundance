@@ -2285,3 +2285,7 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .future-pictures button[aria-pressed=true] { outline: 2px solid var(--blue); outline-offset: 1px; }
 .future-pictures svg { position: absolute; right: 3px; bottom: 3px; background: var(--blue); color: white; border-radius: 50%; padding: 2px; }
 .community-cover { height: auto; aspect-ratio: 2.3; border-radius: 10px; }
+.stay-options { display:grid; gap:7px; }
+.stay-options button { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px; min-height:46px; text-align:start; font-weight:650; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:14px; }
+.stay-options button[aria-pressed=true] { border-color:var(--blue); background:var(--accent-soft); color:var(--blue); }
+.stay-options b { white-space:nowrap; }

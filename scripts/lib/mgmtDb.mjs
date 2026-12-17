@@ -23,7 +23,8 @@ export function createMgmtDb({ projectRef, token }) {
     from(table) {
       const state = { columns: "*", where: [], order: null };
       const builder = {
-        select(columns) { state.columns = columns.split(",").map((c) => ident(c.trim())).join(", "); return builder; },
+        select(columns) { state.columns = columns.split(",").map((c) => c === "stay_steps:verification_data->stay_rewarded_steps"
+          ? "verification_data->'stay_rewarded_steps' as stay_steps" : ident(c.trim())).join(", "); return builder; },
         gte(column, value) { state.where.push(`${ident(column)} >= ${literal(value)}`); return builder; },
         eq(column, value) { state.where.push(`${ident(column)} = ${literal(value)}`); return builder; },
         order(column, options = {}) { state.order = `${ident(column)} ${options.ascending === false ? "desc" : "asc"}`; return builder; },

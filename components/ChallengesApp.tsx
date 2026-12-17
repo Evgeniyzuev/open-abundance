@@ -1663,6 +1663,11 @@ function ChallengeDetailContent({
         ) : null}
       </div>
 
+      {(needsFirstStep || firstPost || needsInvite) && (
+        <a className="challenge-secondary-action" href={firstPost || needsInvite ? "/studio" : "/studio#paths"} target="_blank" rel="noopener noreferrer">
+          {t(firstPost || needsInvite ? "studio.open" : "studio.paths")} ↗
+        </a>
+      )}
       {firstPost ? <FirstFuturePost key={viewerId} /> : null}
       {challenge.verification_logic === FIRST_COMMENT_LOGIC && accepted && !completed && !locked ? (
         <div className="future-quest">

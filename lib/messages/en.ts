@@ -3454,6 +3454,8 @@ const en = {
     "quests.stay.skipStep": "Skip step",
     "quests.stay.summary": "Summary",
     "quests.stay.skipped": "skipped",
+    "studio.open": "Make an invitation video",
+    "studio.paths": "Who could I become in OA?",
     "quests.stay.choose": "Choose what works for you. Each step adds {amount} to Core. Claim after just one and leave the others for later.",
     "quests.stay.recheck": "Already connected? Check now",
     "quests.stay.botError": "Could not open Telegram. Try again or choose another option.",

@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { studioInvite } from "../lib/studio.ts";
+const landing = "https://open-abundance.vercel.app/studio?ref=someone&caption=private#paths";
+const guest = new URL(studioInvite(landing, null, null));
+assert.equal(guest.pathname, "/studio");
+assert.equal(guest.searchParams.get("ref"), null);
+assert.equal(guest.searchParams.get("utm_campaign"), "future10");
+const task = "ac000020-0000-4000-8000-000000000001";
+const author = new URL(studioInvite(landing, "own_code-03", task));
+assert.equal(author.searchParams.get("ref"), "own_code-03");
+assert.equal(author.searchParams.get("utm_medium"), "acquisition_challenge");
+assert.equal(author.searchParams.get("utm_campaign"), task);
+assert.ok(!author.href.includes("private") && !author.href.includes("someone"));
+assert.equal(studioInvite(landing, null, "fake&ref=bad"), guest.href);
+assert.throws(() => studioInvite(landing, "broken&ref=bad", task));
+console.log("Studio guest, author, challenge attribution and privacy OK");

@@ -175,6 +175,9 @@ setSubmissions(payload.submissions ?? []);
         !isMetric ? (
         <>
           <button className="challenge-secondary-action" type="button" disabled={busy} onClick={() => void prepareLink()}>{busy ? "…" : (trackedUrl ? text.copy : (ru ? "Получить трек-ссылку" : "Get tracked link"))}</button>
+          <a className="challenge-secondary-action" target="_blank" rel="noopener noreferrer" href={`/studio?task=${encodeURIComponent(challenge.id)}`}>
+            {ru ? "Сделать ролик с личной ссылкой" : "Create a video with my invite"} ↗
+          </a>
           {trackedUrl ? (
             <div className="challenge-acquisition-link">
               <input value={trackedUrl} readOnly aria-label={text.link} onFocus={(event) => event.currentTarget.select()} />

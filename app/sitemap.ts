@@ -12,6 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Only listings that pass the quality bar (lib/marketplaceGuestVisibility.ts) are offered to search engines.
   const listings = (await loadPublicListings()).filter((listing) => listing.indexable);
   return [
+    { url: `${SITE_URL}/studio`, changeFrequency: "weekly", priority: 0.8 },
     {
       url: `${SITE_URL}/`,
       changeFrequency: "weekly",

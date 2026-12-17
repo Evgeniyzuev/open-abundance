@@ -124,6 +124,7 @@ export default function WhyPage() {
         </div>
       </article>
       <footer>
+        <Link href="/studio">Снять «Моя жизнь через 10 лет»</Link>
         <Link href="/c/ai-future">Обсудить будущее с ИИ</Link>
         <Link href="/guide/ii-i-izobilie">ИИ и изобилие</Link>
         <Link href="/guide/podrabotka-s-ii">Подработка с ИИ</Link>

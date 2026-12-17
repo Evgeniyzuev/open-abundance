@@ -3454,6 +3454,8 @@ const ru: Record<string, string> = {
     "quests.stay.skipStep": "Пропустить шаг",
     "quests.stay.summary": "Итог",
     "quests.stay.skipped": "пропущен",
+    "studio.open": "Создать ролик с приглашением",
+    "studio.paths": "Кем я могу стать в ОА?",
     "quests.stay.choose": "Выбери удобный способ. За каждый шаг — {amount} в Core. Забрать награду можно сразу после одного шага, остальные оставить на потом.",
     "quests.stay.recheck": "Уже подключено? Проверить",
     "quests.stay.botError": "Не удалось открыть Telegram. Попробуй ещё раз или выбери другой способ.",

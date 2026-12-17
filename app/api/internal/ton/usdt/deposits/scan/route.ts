@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Address, Cell, TonClient } from "@ton/ton";
+import type * as TonLib from "@ton/ton";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
 import { authorizeClaudeOrOperator } from "@/lib/claudeActionsAuth";
 import { createServiceSupabaseClient } from "@/lib/serverSupabase";
 import type { Json } from "@/lib/database.types";
-import { loadTonUsdtConfig } from "@/lib/tonUsdt";
+import type { TonUsdtConfig } from "@/lib/tonUsdt";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -21,6 +21,11 @@ type TonCenterTransaction = {
 };
 type ParsedEvent = { event: Record<string, unknown>; rejectionReason: "bounced" | "aborted" | null };
 
+// Vercel Active CPU (Hobby: 4 hours a month). Loading @ton/ton costs ~100 ms of CPU on every cold start, and the full
+// config load derives the reserve Jetton wallet over RPC. Most scheduled scans find nothing new, so the TON libraries
+// are loaded only after the quick check below has seen a new transaction.
+let ton: typeof TonLib;
+
 function jsonResponse(body: unknown, init?: ResponseInit) { return NextResponse.json(body, { ...init, headers: { ...NO_STORE_HEADERS, ...init?.headers } }); }
 export async function GET(request: NextRequest) { return scan(request); }
 export async function POST(request: NextRequest) { return scan(request); }
@@ -36,9 +41,14 @@ async function scan(request: NextRequest) {
     if (request.headers.get("x-ton-scanner-secret")?.trim() !== scannerSecret) return jsonResponse({ error: "Unauthorized TON USDT scanner request." }, { status: 401 });
   }
   const supabase = createServiceSupabaseClient() as any;
+  if (!rescan && await nothingNewSinceCursor(supabase).catch(() => false)) {
+    return jsonResponse({ assetCode: "USDT", scanned: 0, inserted: 0, skipped: true, reason: "no_new_transactions", quick: true });
+  }
   let leaseId: string | null = null;
   try {
-    const config = await loadTonUsdtConfig(supabase);
+    const [tonUsdt, tonLib] = await Promise.all([import("@/lib/tonUsdt"), import("@ton/ton")]);
+    ton = tonLib;
+    const config = await tonUsdt.loadTonUsdtConfig(supabase);
     if (!config?.ready) return jsonResponse({ error: "TON USDT deposit is not configured yet.", reason: config?.reason ?? "disabled" }, { status: 503 });
     const { data: claimedLease, error: leaseError } = await supabase.rpc("claim_ton_chain_scan", { p_network: config.network, p_deposit_address: config.depositJettonWalletAddress });
     if (leaseError) throw new Error(leaseError.message);
@@ -55,7 +65,7 @@ async function scan(request: NextRequest) {
       return Boolean(lt && /^\d+$/.test(lt) && BigInt(lt) > BigInt(cursor.last_logical_time));
     }).sort(compareTransactionsAscending);
     if (!transactions.length) return jsonResponse({ network: config.network, assetCode: "USDT", scanned: 0, inserted: 0, skipped: true, reason: "no_new_transactions" });
-    const client = new TonClient({ endpoint: config.rpcEndpoint, apiKey: config.apiKey, timeout: 15_000 });
+    const client = new ton.TonClient({ endpoint: config.rpcEndpoint, apiKey: config.apiKey, timeout: 15_000 });
     let inserted = 0;
     let ignored = 0;
     for (const transaction of transactions) {
@@ -96,7 +106,7 @@ async function scan(request: NextRequest) {
   }
 }
 
-async function saveCursor(supabase: any, config: Awaited<ReturnType<typeof loadTonUsdtConfig>> extends infer T ? Exclude<T, null> : never, logicalTime: string, transactionHash: string | null) {
+async function saveCursor(supabase: any, config: TonUsdtConfig, logicalTime: string, transactionHash: string | null) {
   const { error } = await supabase.from("ton_usdt_chain_cursors").upsert({ network: config.network, master_address: config.masterAddress, deposit_jetton_wallet_address: config.depositJettonWalletAddress, last_logical_time: logicalTime, last_transaction_hash: transactionHash, updated_at: new Date().toISOString() }, { onConflict: "network,master_address,deposit_jetton_wallet_address" });
   if (error) throw new Error(error.message);
 }
@@ -136,7 +146,7 @@ async function loadTransactions(apiUrl: string, address: string, cursorLogicalTi
   return { transactions: [...transactions.values()], latestLogicalTime, latestTransactionHash };
 }
 
-function parseIncomingNotification(transaction: TonCenterTransaction, config: NonNullable<Awaited<ReturnType<typeof loadTonUsdtConfig>>>): ParsedEvent | null {
+function parseIncomingNotification(transaction: TonCenterTransaction, config: TonUsdtConfig): ParsedEvent | null {
   const transactionHash = transaction.transaction_id?.hash?.trim();
   const logicalTime = transaction.transaction_id?.lt?.trim();
   const message = transaction.in_msg;
@@ -185,7 +195,7 @@ function parseIncomingNotification(transaction: TonCenterTransaction, config: No
 function parseNotificationBody(body: string | undefined): { amountUnits: string; sender: string | null; comment: string | null } | null {
   if (!body) return null;
   try {
-    const roots = Cell.fromBoc(Buffer.from(body, "base64"));
+    const roots = ton.Cell.fromBoc(Buffer.from(body, "base64"));
     if (!roots[0]) return null;
     const slice = roots[0].beginParse();
     if (slice.loadUint(32) !== 0x7362d09c) return null;
@@ -203,10 +213,10 @@ function parseNotificationBody(body: string | undefined): { amountUnits: string;
   }
 }
 
-async function verifyJettonWalletSource(client: TonClient, sourceAddress: string, senderOwnerAddress: string | null, masterAddress: string): Promise<boolean> {
+async function verifyJettonWalletSource(client: TonLib.TonClient, sourceAddress: string, senderOwnerAddress: string | null, masterAddress: string): Promise<boolean> {
   if (!senderOwnerAddress) return false;
   try {
-    const result = await client.runMethod(Address.parse(sourceAddress), "get_wallet_data");
+    const result = await client.runMethod(ton.Address.parse(sourceAddress), "get_wallet_data");
     result.stack.readBigNumber();
     const owner = result.stack.readAddress();
     const master = result.stack.readAddress();
@@ -223,7 +233,51 @@ function invoiceCodeFromComment(comment: string | null): string | null {
 }
 function normalizeRawAddress(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
-  try { return Address.parse(value.trim()).toRawString(); } catch { return null; }
+  try { return ton.Address.parse(value.trim()).toRawString(); } catch { return null; }
+}
+/**
+ * True only when it is certain that the reserve Jetton wallet has no transaction after the saved cursor: the configured
+ * wallet (database row first, then TON_USDT_JETTON_WALLET_ADDRESS, as in loadTonUsdtConfig) has exactly one cursor and
+ * its newest transaction on TON Center is not newer. No configured wallet, another wallet, an API error or a newer
+ * transaction → false, and the full scan runs (it also re-checks the wallet against the master contract).
+ */
+async function nothingNewSinceCursor(supabase: any): Promise<boolean> {
+  if (process.env.TON_USDT_ENABLED?.trim().replace(/^["']|["']$/g, "").toLowerCase() !== "true") return false;
+  const network = process.env.TON_USDT_NETWORK?.trim().replace(/^["']|["']$/g, "") === "testnet" ? "testnet" : "mainnet";
+  const { data: row, error: rowError } = await supabase.from("ton_usdt_config").select("deposit_jetton_wallet_address,toncenter_api_url").eq("network", network).eq("asset_code", "USDT").eq("enabled", true).limit(1).maybeSingle();
+  if (rowError) return false;
+  const env = (name: string) => process.env[name]?.trim().replace(/^["']|["']$/g, "") || undefined;
+  const wallet = rawTonAddress(row?.deposit_jetton_wallet_address || env("TON_USDT_JETTON_WALLET_ADDRESS"));
+  if (!wallet) return false;
+  const { data: cursors, error: cursorError } = await supabase.from("ton_usdt_chain_cursors").select("last_logical_time").eq("network", network).eq("deposit_jetton_wallet_address", wallet).limit(2);
+  if (cursorError || !Array.isArray(cursors) || cursors.length !== 1) return false;
+  const cursorLt = String(cursors[0].last_logical_time ?? "");
+  if (!/^\d+$/.test(cursorLt) || cursorLt === "0") return false;
+  const apiUrl = (row?.toncenter_api_url || env("TON_USDT_TONCENTER_URL") || env("TONCENTER_API_URL") || (network === "mainnet" ? "https://toncenter.com/api/v2" : "https://testnet.toncenter.com/api/v2"))
+    .replace(/\/+$/, "").replace(/\/jsonRPC$/i, "");
+  const url = new URL(`${apiUrl}/getTransactions`);
+  url.searchParams.set("address", wallet); url.searchParams.set("limit", "1");
+  const headers: HeadersInit = { Accept: "application/json" };
+  const apiKey = process.env.TONCENTER_API_KEY?.trim();
+  if (apiKey) headers["X-API-Key"] = apiKey;
+  const response = await fetch(url, { cache: "no-store", headers, signal: AbortSignal.timeout(10_000) });
+  const payload = (await response.json().catch(() => ({}))) as TonCenterPayload;
+  if (!response.ok || payload.ok === false || !Array.isArray(payload.result)) return false;
+  const newest = payload.result[0]?.transaction_id?.lt?.trim();
+  if (!newest) return false;
+  return /^\d+$/.test(newest) && BigInt(newest) <= BigInt(cursorLt);
+}
+
+/** Raw form `workchain:hex` of a raw or friendly TON address, without loading @ton/ton (same as Address.toRawString). */
+function rawTonAddress(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  const raw = /^(-?\d+):([0-9a-fA-F]{64})$/.exec(trimmed);
+  if (raw) return `${Number(raw[1])}:${raw[2].toLowerCase()}`;
+  if (!/^[A-Za-z0-9_\-+/]{48}$/.test(trimmed)) return null;
+  const bytes = Buffer.from(trimmed.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  if (bytes.length !== 36) return null;
+  return `${bytes.readInt8(1)}:${bytes.subarray(2, 34).toString("hex")}`;
 }
 function compareTransactionsAscending(left: TonCenterTransaction, right: TonCenterTransaction): number {
   const a = left.transaction_id?.lt; const b = right.transaction_id?.lt;

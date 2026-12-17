@@ -304,6 +304,8 @@ Vercel bills the CPU time of every function call; on Hobby the whole month is 4 
 - **Do pure database work in the database.** Logic that only reads and writes Postgres belongs in a SQL function run by pg_cron, not in a Vercel route called by pg_cron.
 - **Cache public pages:** `export const revalidate = <seconds>` on pages and routes that guests and crawlers hit; `force-dynamic` / `revalidate = 0` only where per-request data is really needed.
 - **Return early:** auth and "nothing to do" checks before loading configs, SDKs or calling external APIs.
+- **Load heavy SDKs lazily.** `@ton/ton` costs ~100 ms of CPU on each cold start, and a route called every few minutes is cold almost every time. Import it with `await import(...)` after the "nothing to do" check, not at the top of the route (see the quick check in `app/api/internal/ton/usdt/deposits/scan/route.ts`).
+- **Measured budget (2026-12-07):** ~70 s of Active CPU a day, about 90% of it scheduled jobs (USDT and TON scans, coordinator nudges, treasury check). Check Usage → Fluid Active CPU by route before optimizing user-facing routes.
 - When adding a cron job or a poll, write in the commit message how many calls a day it makes at most.
 
 ## Before Pushing To main

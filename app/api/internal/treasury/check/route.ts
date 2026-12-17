@@ -14,7 +14,7 @@ export const fetchCache = "force-no-store";
 /**
  * POST /api/internal/treasury/check
  *
- * Called by pg_cron every 15 minutes with the shared scanner secret. Builds the
+ * Called by pg_cron every 3 hours (02:07, 05:07 ... UTC) with the shared scanner secret. Builds the
  * coverage report, stores the last state and sends a notification to Growth
  * Operators when the light turns yellow or red, when the report fails (unknown),
  * and with one status digest per day. It never blocks withdrawals. The reserve guard adds an alert when the reserve

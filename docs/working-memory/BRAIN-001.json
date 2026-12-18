@@ -1,0 +1,10 @@
+{
+  "id": "BRAIN-001",
+  "revision": 1,
+  "updated": "2026-12-18T09:28:35.947Z",
+  "owner": "Codex",
+  "state": "done",
+  "finding": "Local revision guards and transfer between agents verified with isolated fixtures.",
+  "next": "Check handoff from a separate checkout after push.",
+  "evidence": "scripts/verify-project-memory.mjs"
+}

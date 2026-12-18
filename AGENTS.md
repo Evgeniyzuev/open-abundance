@@ -27,6 +27,8 @@ FOUNDER OS is a read-only operating review by default. Do not change project sta
 
 ## Documentation and delivery
 
+Check shared working memory before taking a task and leave a brief handoff when pausing or finishing tracked work. See [operations](docs/AI_OPERATIONS.md).
+
 For project analysis, run `node scripts/project-context.mjs` with an optional tracker ID before opening large files. For cross-agent work and integration boundaries read the [operations guide](docs/AI_OPERATIONS.md). The [short brief](docs/PROJECT_BRIEF.md) routes agents to canonical sources.
 
 Use [the documentation map](docs/README.md) to find the relevant plan. Keep priorities, owners and delivery status in [the tracker](docs/MASTER_KANBAN.md). Update the existing topic document with decisions, acceptance criteria and verified results. Label proposals and dated snapshots clearly. Preserve unique context and check links and file consumers before retiring duplicate material.

@@ -15,3 +15,7 @@ vercel
 
 # Daily analytics output (personal data, never commit)
 reports/
+
+# Local working-memory writes
+/docs/working-memory/*.lock
+/docs/working-memory/*.tmp

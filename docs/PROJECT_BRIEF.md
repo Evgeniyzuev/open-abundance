@@ -4,6 +4,8 @@ Run `node scripts/project-context.mjs` from the repo root. Append a task ID for 
 
 For handoffs, daily work or external connections use the [operations guide](AI_OPERATIONS.md). Add `--json` for a local machine-readable packet. Public assistants start at [llms.txt](https://open-abundance.vercel.app/llms.txt).
 
+Inspect working memory before starting. Run `node scripts/project-memory.mjs list` for all handoffs. Update the selected task on pause or completion following the operations guide.
+
 ## Decision order
 
 1. Respect [agent rules](../AGENTS.md), [development rules](DEVELOPMENT_RULES.md), [AI constitution](AI_CONSTITUTION.md) and [Core invariants](OPEN_ABUNDANCE_MASTER_PLAN.md). Flag conflicts before changing rights or money flows.

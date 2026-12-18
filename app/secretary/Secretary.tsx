@@ -21,6 +21,7 @@ import {
   readScene,
   replyURL,
   scenes,
+  secretaryLanguages,
   type Language,
   type Scene,
 } from "@/lib/secretary";
@@ -216,7 +217,7 @@ export default function Secretary() {
           <div className={s.row}>
             <span>{l("Язык реплики", "Speak in")}</span>
             <div className={s.lang}>
-              {(["ru", "en"] as const).map((item) => (
+              {secretaryLanguages.map((item) => (
                 <button
                   key={item}
                   aria-pressed={lang === item}

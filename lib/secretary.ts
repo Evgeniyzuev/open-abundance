@@ -1,4 +1,8 @@
-export type Language = "ru" | "en";
+import type { AppLocale } from "./locales";
+
+// Only languages with complete pairs in the secretary catalog.
+export const secretaryLanguages = ["ru", "en"] as const satisfies readonly AppLocale[];
+export type Language = (typeof secretaryLanguages)[number];
 export const scenes = ["hello", "join", "ask"] as const;
 export type Scene = (typeof scenes)[number];
 type Pair = Record<Language, string>;

@@ -26,3 +26,12 @@ for (const scene of scenes){
 }
 assert.equal(samples.size,36);
 console.log("Secretary scenarios, local voices and clean links verified");
+
+// Navigation must remain visible for all personas, even inside a conversation.
+const { readFileSync } = await import("node:fs");
+const chat = readFileSync("components/AiChatApp.tsx", "utf8");
+const nav = chat.match(/<nav className="nova-hub-nav"[\s\S]*?<\/nav>/)?.[0];
+assert.ok(nav && nav.includes("/secretary") && nav.includes("ai.chat.hub.chats") && nav.includes("app.nav.home"));
+assert.doesNotMatch(nav, /persona\.isNova|messages\.length/);
+assert.match(chat, /item\.content\.toLocaleLowerCase\(locale\)\.includes\(needle\)/);
+console.log("Nova home, chats and secretary entry verified");

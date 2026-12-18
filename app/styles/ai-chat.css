@@ -1,7 +1,7 @@
 /* AI chat (Nova). Imported in order by app/globals.css; order is part of the cascade. */
 /* AI Chat */
 .ai-chat-screen {
-  width: min(100vw, 610px);
+  width: min(100%, 610px);
   min-height: calc(100dvh - 176px);
   margin: 0 auto;
   padding: 0 6px calc(20px + var(--safe-bottom));
@@ -316,5 +316,29 @@
 @media (prefers-reduced-motion: reduce) { .nova-portrait-blink, .nova-portrait-talk { display: none; } .nova-portrait-frame { transition: none; } }
 
 /* Header (name, settings) and the character's face stay in place; only the conversation scrolls under them. */
-.ai-chat-top { position: sticky; top: calc(var(--top-nav-height) + var(--safe-top)); z-index: 6; display: grid; gap: 6px; margin: 0 -6px; padding: 4px 6px 6px; background: var(--bg); }
+.app-content .ai-chat-top { top: calc(var(--top-nav-height) + var(--safe-top)); }
+.ai-chat-top { position: sticky; top: 0; z-index: 6; display: grid; gap: 6px; margin: 0 -6px; padding: 4px 6px 6px; background: var(--bg); }
 .ai-chat-top .nova-portrait-strip { margin: 0 6px; }
+
+/* Nova home and local conversations */
+.app-content .ai-chat-screen { scroll-margin-top: calc(var(--safe-top) + var(--top-nav-height)); }
+.nova-hub-nav { display: grid; grid-template-columns: auto auto minmax(0,1fr) 40px; align-items: center; gap: 4px; background: var(--surface); padding: 4px; border-radius: 17px; }
+.nova-hub-nav button,.nova-hub-nav a,.nova-new {
+  display: inline-flex; gap: 5px; align-items: center; justify-content: center;
+  font: inherit; font-size: clamp(12px,3.3vw,15px); font-weight: 650; color: var(--muted);
+  border: 0; border-radius: 13px; padding: 7px clamp(4px,2vw,14px); background: transparent;
+  cursor: pointer; min-height: 40px; text-decoration: none; text-align: center;
+}
+.nova-hub-nav button[aria-pressed=true] { color: var(--blue); background: var(--accent-soft); }
+.nova-hub-nav a { background: linear-gradient(115deg,#eee9ff,#e6edff); color:#5438b8; padding-inline: 3px; }
+.nova-hub-nav svg { flex: none; }
+.nova-new { background: var(--blue); color: white; font-size: 15px; padding-inline: 14px; min-height: 44px; }
+.nova-new:disabled { opacity: .6; }
+.ai-chat-empty.nova-home { flex: none; padding: 0; }
+.nova-home .nova-portrait-hero,.nova-home .ai-chat-welcome-hero { height: clamp(160px,30dvh,310px); min-height: 0; margin: 0 auto 8px; width: min(100%,400px); }
+.nova-chat-search { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: 12px; font-size: 16px; border-radius: 14px; }
+.nova-chat-list { grid-template-columns: minmax(0,1fr); }
+.nova-chat-list .ai-chat-history-row > button:first-child { padding: 12px; grid-template-columns: minmax(0,1fr); gap: 4px; }
+.nova-chat-list .ai-chat-history-row span { font-size: .94rem; font-weight: 600; }
+.nova-chat-list .nova-current small { color: var(--blue); font-weight: 700; }
+.nova-chat-list .ai-chat-history-delete { width: 42px; height: 42px; }

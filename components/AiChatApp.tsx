@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import ProtectedImage from "@/components/ProtectedImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CircleHelp, History, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { AudioLines, ChevronRight, CircleHelp, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
 import NovaPortrait from "@/components/NovaPortrait";
 import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, emotionForReply, lookLabel, parseCharacterChoice, portraitFor, type PortraitEmotion, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
@@ -98,7 +98,9 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const [isRestoring, setIsRestoring] = useState(true);
   const [isSavingChat, setIsSavingChat] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [view, setView] = useState<"home" | "list" | "chat">("home");
+  const [query, setQuery] = useState("");
+  const screenRef = useRef<HTMLElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiSettings, setAiSettings] = useState<AiChatSettings | null>(null);
   const [openrouterKey, setOpenrouterKey] = useState("");
@@ -128,6 +130,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
 
   useEffect(() => {
     setSelectedContentId(contentPostId);
+    if (contentPostId) setView("chat");
     if (!contentPostId) { setSharedContent(null); return; }
     let cancelled = false;
     setSharedContentLoading(true);
@@ -220,8 +223,12 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   );
 
   useEffect(() => {
-    if (active) messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [active, messages]);
+    if (active && view === "chat") messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [active, messages, view]);
+
+  useEffect(() => {
+    if (active && (view !== "chat" || !messagesEndRef.current)) screenRef.current?.scrollIntoView({ block: "start" });
+  }, [active, view]);
 
   useEffect(() => {
     let cancelled = false;
@@ -229,12 +236,15 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     inFlightRef.current = false;
     setIsLoading(false);
     setIsRestoring(true);
+    setSavedChats([]);
+    setActiveChat(null);
+    setMessages([]);
+    setQuery("");
+    setInput("");
     setActiveWishTitles([]);
+    setPendingAction(null);
 
     if (!userId) {
-      setMessages([]);
-      setActiveChat(null);
-      setSavedChats([]);
       setQuota(null);
       setMemoryItems([]);
       setActiveWishTitles([]);
@@ -389,6 +399,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     async (text: string, opts?: { retry?: boolean; deep?: boolean }) => {
       const trimmed = text.trim();
       if (!trimmed || isLoading || inFlightRef.current || isRestoring) return;
+      setView("chat");
       inFlightRef.current = true;
       // A second look still running must not hold up the new question.
       followupAbortRef.current?.abort();
@@ -642,7 +653,8 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     setSuggestionsLoading(false);
     setActiveChat(null);
     setQuestionsOpen(false);
-    setHistoryOpen(false);
+    setView("chat");
+    setSettingsOpen(false);
     setPendingAction(null);
   }, []);
 
@@ -653,11 +665,13 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     setSuggestedPrompts([]);
     setSuggestionsLoading(false);
     setQuestionsOpen(false);
-    setHistoryOpen(false);
+    setView("chat");
+    setSettingsOpen(false);
   }, []);
 
   const requestChatTransition = useCallback(async (action: PendingChatAction) => {
-    if (isLoading) return;
+    if (isLoading || isRestoring) return;
+    if (input.trim() && !window.confirm(t("ai.chat.hub.discard"))) return;
     if (activeChat?.status === "draft" && persistableMessages.length) {
       setPendingAction(action);
       return;
@@ -682,7 +696,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
 
     if (action.type === "new") resetChat();
     else completeOpenChat(action.chat);
-  }, [activeChat, completeOpenChat, isLoading, locale, persistableMessages, resetChat, userId]);
+  }, [activeChat, completeOpenChat, input, isLoading, isRestoring, locale, persistableMessages, resetChat, t, userId]);
 
   const resolvePendingAction = useCallback(async (saveDraft: boolean) => {
     if (!pendingAction) return;
@@ -721,11 +735,11 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   }, [requestChatTransition]);
 
   const handleDeleteSavedChat = useCallback(async (chat: AiLocalChat) => {
-    if (!userId) return;
+    if (!userId || !window.confirm(t("ai.chat.hub.delete"))) return;
     await deleteChat(chat.id, userId);
     setSavedChats((current) => current.filter((item) => item.id !== chat.id));
-    if (activeChat?.id === chat.id) resetChat();
-  }, [activeChat?.id, resetChat, userId]);
+    if (activeChat?.id === chat.id) { resetChat(); setView("list"); }
+  }, [activeChat?.id, resetChat, t, userId]);
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -742,6 +756,8 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     : null;
 
   const selectPrompt = useCallback((text: string) => {
+    setView("chat");
+    setSettingsOpen(false);
     setInput(text);
     setQuestionsOpen(false);
     window.requestAnimationFrame(() => inputRef.current?.focus());
@@ -841,52 +857,59 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     if (next) playUiSound("action");
   }, [soundsOn]);
 
-  return (
-    <section className="ai-chat-screen">
-      <div className="ai-chat-top">
-      <header className="ai-chat-header">
-        {messages.length > 0 ? (
-          <div className="ai-chat-identity">
-            <Image className="ai-chat-avatar" src={persona.avatar} alt="" width={44} height={44} priority />
-            <div>
-              <span className="ai-chat-kicker">{persona.isNova ? t("ai.chat.novaLabel") : personaUi.kicker}</span>
-              <h2 className="ai-chat-welcome-title">{shownName}</h2>
-            </div>
-          </div>
-        ) : <span />}
-        <div className="ai-chat-header-actions">
-          <button
-            className="ai-chat-icon-btn"
-            type="button"
-            onClick={() => setSettingsOpen((open) => !open)}
-            aria-label={settingsOpen ? t("ai.openrouter.settings.close") : t("ai.openrouter.settings.open")}
-            aria-expanded={settingsOpen}
-          >
-            <Settings2 size={18} />
-          </button>
-          <button
-            className="ai-chat-icon-btn"
-            type="button"
-            onClick={() => setHistoryOpen((open) => !open)}
-            aria-label={t("ai.chat.history.open")}
-            aria-expanded={historyOpen}
-          >
-            <History size={18} />
-          </button>
-          <button
-            className="ai-chat-icon-btn"
-            type="button"
-            onClick={() => void requestChatTransition({ type: "new" })}
-            disabled={isLoading || isRestoring}
-            aria-label={t("ai.chat.new")}
-          >
-            <Plus size={19} />
-          </button>
-        </div>
-      </header>
+  const openView = (next: typeof view) => {
+    setSettingsOpen(false);
+    setQuestionsOpen(false);
+    setQuery("");
+    setView(next);
+  };
+  const hasCurrent = messages.length > 0 || (view === "list" && Boolean(input.trim()));
+  const currentTitle = messages.length ? getChatTitle(persistableMessages, locale) : input;
+  const needle = query.trim().toLocaleLowerCase(locale);
+  const matches = (title: string, items: AiLocalChat["messages"]) => !needle ||
+    title.toLocaleLowerCase(locale).includes(needle) ||
+    items.some(item => item.content.toLocaleLowerCase(locale).includes(needle));
+  const recent = savedChats.filter(chat => chat.userId === userId && chat.id !== activeChat?.id);
+  const visibleChats = view === "home" ? recent.slice(0, 2) : recent.filter(chat => matches(chat.title, chat.messages));
+  const showCurrent = hasCurrent && (view === "home" || matches(currentTitle, messages));
+  const showComposer = view === "chat" || (view === "home" && !messages.length);
+  const startNew = () => {
+    if (!messages.length) {
+      openView("chat");
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+    } else void requestChatTransition({ type: "new" });
+  };
 
-      {portrait && messages.length > 0 ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
+  return (
+    <section className="ai-chat-screen" ref={screenRef}>
+      <div className="ai-chat-top">
+        <nav className="nova-hub-nav" aria-label={t("ai.chat.novaLabel")}>
+          <button type="button" aria-pressed={view === "home"} onClick={() => openView("home")}>{t("app.nav.home")}</button>
+          <button type="button" aria-pressed={view === "list"} onClick={() => openView("list")}>{t("ai.chat.hub.chats")}</button>
+          <Link href={locale === "ru" ? "/secretary" : "/secretary?lang=en"}>
+            <AudioLines size={17} aria-hidden="true" />{t("ai.chat.hub.secretary")}
+          </Link>
+          <button className="ai-chat-icon-btn" type="button" onClick={() => { setSettingsOpen(open => !open); screenRef.current?.scrollIntoView({ block: "start" }); }}
+            aria-label={settingsOpen ? t("ai.openrouter.settings.close") : t("ai.openrouter.settings.open")}
+            aria-expanded={settingsOpen}><Settings2 size={18} /></button>
+        </nav>
+        {view === "chat" && messages.length > 0 ? (
+          <header className="ai-chat-header">
+            <div className="ai-chat-identity">
+              <Image className="ai-chat-avatar" src={persona.avatar} alt="" width={44} height={44} priority />
+              <div>
+                <span className="ai-chat-kicker">{persona.isNova ? t("ai.chat.novaLabel") : personaUi.kicker}</span>
+                <h2 className="ai-chat-welcome-title">{shownName}</h2>
+              </div>
+            </div>
+            <button type="button" className="nova-new" disabled={isLoading || isRestoring} onClick={startNew}>
+              <Plus size={17} />{t("ai.chat.new")}
+            </button>
+          </header>
+        ) : null}
+        {portrait && view === "chat" && messages.length > 0 ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
       </div>
+
       {selectedContentId ? <aside className="ai-chat-shared-content" aria-live="polite">
         {sharedContentLoading ? <p>{t("app.common.loading")}</p> : sharedContent ? <>
           {sharedContent.thumbnailUrl ? <ProtectedImage src={sharedContent.thumbnailUrl} alt="" /> : null}
@@ -1079,37 +1102,11 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         </aside>
       ) : null}
 
-      {historyOpen ? (
-        <aside className="ai-chat-history" aria-label={t("ai.chat.history")}>
-          <div className="ai-chat-history-heading">
-            <strong>{t("ai.chat.history")}</strong>
-            <button className="ai-chat-close-btn" type="button" onClick={() => setHistoryOpen(false)} aria-label={t("app.common.close")}>
-              <X size={16} />
-            </button>
-          </div>
-          {savedChats.length ? savedChats.map((chat) => (
-            <div className="ai-chat-history-row" key={chat.id}>
-              <button type="button" onClick={() => handleOpenSavedChat(chat)} disabled={isLoading}>
-                <span>{chat.title || t("ai.chat.new")}</span>
-                <small>{formatChatDate(chat.updatedAt, locale)}</small>
-              </button>
-              <button
-                className="ai-chat-history-delete"
-                type="button"
-                onClick={() => void handleDeleteSavedChat(chat)}
-                aria-label={t("ai.chat.history.delete")}
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          )) : <p className="ai-chat-history-empty">{t("ai.chat.history.empty")}</p>}
-        </aside>
-      ) : null}
-
       {isRestoring ? (
         <div className="ai-chat-loading">{t("ai.chat.loading")}</div>
-      ) : messages.length === 0 ? (
-        <div className="ai-chat-empty">
+      ) : view !== "chat" || !messages.length ? (
+        <>
+        {view !== "list" && <div className="ai-chat-empty nova-home">
           {portrait ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
             <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
               <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
@@ -1117,12 +1114,50 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             </div>
           )}
           <h1 className="ai-chat-empty-title">{shownName}</h1>
-          {persona.isNova ? (
-            <Link className="text-button" href={locale === "ru" ? "/secretary" : "/secretary?lang=en"}>
-              <Volume2 size={16} aria-hidden="true" /> {locale === "ru" ? "Скажи за меня" : "Say it for me"}
-            </Link>
-          ) : <p className="ai-chat-character-note">{personaUi.kicker}</p>}
-        </div>
+          {!persona.isNova && <p className="ai-chat-character-note">{personaUi.kicker}</p>}
+        </div>}
+        {view !== "chat" && <>
+          <button type="button" className="nova-new" onClick={startNew} disabled={isLoading || isRestoring}>
+            <Plus size={18} />{t("ai.chat.new")}
+          </button>
+          {view === "list" && <input className="nova-chat-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
+            aria-label={t("ai.chat.hub.search")} placeholder={t("ai.chat.hub.search")} />}
+          {(view === "list" || hasCurrent || recent.length > 0) && (
+            <section className="ai-chat-history nova-chat-list" aria-label={t("ai.chat.history")}>
+              <div className="ai-chat-history-heading">
+                <strong>{view === "home" ? t("ai.chat.hub.recent") : t("ai.chat.history")}</strong>
+                {view === "home" && <button className="text-button" type="button" onClick={() => openView("list")}>{t("ai.chat.hub.chats")} ›</button>}
+              </div>
+              {showCurrent && <div className="ai-chat-history-row">
+                <button className="nova-current" type="button" onClick={() => openView("chat")}>
+                  <small>{t("ai.chat.hub.resume")}</small>
+                  <span>{currentTitle || t("ai.chat.new")}</span>
+                </button>
+                {view === "list" && activeChat?.status === "saved" ? (
+                  <button className="ai-chat-history-delete" type="button" disabled={isLoading}
+                    onClick={() => void handleDeleteSavedChat(activeChat)} aria-label={t("ai.chat.history.delete")}>
+                    <Trash2 size={15} />
+                  </button>
+                ) : <ChevronRight size={17} aria-hidden="true" />}
+              </div>}
+              {visibleChats.map(chat => (
+                <div className="ai-chat-history-row" key={chat.id}>
+                  <button type="button" onClick={() => handleOpenSavedChat(chat)} disabled={isLoading}>
+                    <span>{chat.title || t("ai.chat.new")}</span>
+                    <small>{formatChatDate(chat.updatedAt, locale)}</small>
+                  </button>
+                  {view === "list" && <button className="ai-chat-history-delete" type="button" disabled={isLoading}
+                    onClick={() => void handleDeleteSavedChat(chat)} aria-label={t("ai.chat.history.delete")}>
+                    <Trash2 size={15} />
+                  </button>}
+                </div>
+              ))}
+              {!showCurrent && !visibleChats.length && <p className="ai-chat-history-empty">{t(needle ? "ai.chat.hub.none" : "ai.chat.history.empty")}</p>}
+              {view === "list" && <small className="ai-chat-history-empty">{t("ai.chat.hub.local")}</small>}
+            </section>
+          )}
+        </>}
+        </>
       ) : (
         <div className="ai-chat-messages">
           {messages.map((message, index) => (
@@ -1170,6 +1205,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         </div>
       )}
 
+      {showComposer && <>
       {memoryCandidate ? (
         <div className="ai-chat-memory-candidate" role="status">
           <span>{t("ai.chat.memory.candidate", { value: memoryCandidate })}</span>
@@ -1240,6 +1276,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         {!isByok && quota ? <small>{t("ai.chat.quotaReset")}</small> : null}
       </div>
 
+      </>}
       {pendingAction ? (
         <div className="ai-chat-modal-backdrop" role="presentation">
           <section className="ai-chat-modal" role="dialog" aria-modal="true" aria-labelledby="ai-chat-save-title">

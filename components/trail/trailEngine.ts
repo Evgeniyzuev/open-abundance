@@ -375,12 +375,25 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   controls.minAzimuthAngle = -1.25;
   controls.maxAzimuthAngle = 1.25;
   const heroFocus = new THREE.Vector3();
-  // The camera leans a little toward the platform of the terrace, so its sign (the level above and the Core it wants) is in view.
+  // Where the camera looks on the ground (a unit vector). The aim point sits ahead of the hero along this direction, not along a
+  // fixed world axis, so turning the view left or right keeps the hero in the same place on the screen.
+  let lookX = 0;
+  let lookZ = -1;
+  const updateLook = () => {
+    const dx = controls.target.x - camera.position.x;
+    const dz = controls.target.z - camera.position.z;
+    const length = Math.hypot(dx, dz);
+    if (length > 0.01) { lookX = dx / length; lookZ = dz / length; }
+  };
+  // The camera leans a little toward the platform of the terrace (to the side of the screen where it is), so its sign (the level above and the Core it wants) is in view.
   const focusOf = () => {
     const pad = layout.tiers[tier].padUp;
-    const lean = pad ? Math.max(-2.2, Math.min(2.2, (pad.x - x) * 0.32)) : 0;
-    // A one-step mountain has its gate right behind the terrace: aim a little further back so the gate sign stays clear of the top bar.
-    return heroFocus.set(x + lean, y + 1.1, z - (layout.count <= 1 ? 4.7 : 3));
+    // Screen-right on the ground is (-lookZ, lookX); the pad's sideways distance from the hero decides the lean.
+    const sideways = pad ? (pad.x - x) * -lookZ + (pad.z - z) * lookX : 0;
+    const lean = Math.max(-2.2, Math.min(2.2, sideways * 0.32));
+    // A one-step mountain has its gate right behind the terrace: aim a little further ahead so the gate sign stays clear of the top bar.
+    const ahead = layout.count <= 1 ? 4.7 : 3;
+    return heroFocus.set(x + lookX * ahead - lookZ * lean, y + 1.1, z + lookZ * ahead + lookX * lean);
   };
   // On opening the view is from above, at an angle and far: a tall phone screen is narrow, and close by it shows only the hero.
   const portrait = aspectOf() < 0.9;
@@ -1185,6 +1198,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     updateFishing(dt, time);
 
     // The camera keeps the angle the person gave it and follows the hero (or shows the whole mountain).
+    updateLook();
     cameraTarget.copy(cine.on ? (cine.follow ? (dressing ? dressFocus() : focusOf()) : cine.target) : overview ? mountain : focusOf());
     controls.target.lerp(cameraTarget, 1 - Math.exp(-dt * (cine.on ? 2.2 : overview ? 2.4 : 3.2)));
     camera.position.add(tmp.copy(controls.target).sub(previousTarget));

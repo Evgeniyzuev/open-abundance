@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import ProtectedImage from "@/components/ProtectedImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleHelp, History, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
@@ -1116,7 +1117,11 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             </div>
           )}
           <h1 className="ai-chat-empty-title">{shownName}</h1>
-          {persona.isNova ? null : <p className="ai-chat-character-note">{personaUi.kicker}</p>}
+          {persona.isNova ? (
+            <Link className="text-button" href={locale === "ru" ? "/secretary" : "/secretary?lang=en"}>
+              <Volume2 size={16} aria-hidden="true" /> {locale === "ru" ? "Скажи за меня" : "Say it for me"}
+            </Link>
+          ) : <p className="ai-chat-character-note">{personaUi.kicker}</p>}
         </div>
       ) : (
         <div className="ai-chat-messages">

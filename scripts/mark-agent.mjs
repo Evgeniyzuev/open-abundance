@@ -1,4 +1,5 @@
 // Fixed-scope editorial inputs. No account impersonation, financial operations or auto-publication.
+import { mentorExperiment } from "../lib/mentorExperiment.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { canAcceptChallenge } from "../lib/challengeEligibility.ts";
@@ -52,7 +53,7 @@ if (process.argv.includes("--test")) {
   const [accounts, plans, days, progress, quests, posts, settings, runs, purchases] = await Promise.all([
     get("core_accounts","balance,level",own),
     get("user_core_growth_plans","daily_additions,target_value,target_type",{...own,is_active:"eq.true"}),
-    get("daily_core_accruals","accrual_date,core_before,core_after,core_amount",{...own,order:"accrual_date.desc",limit:"2"}),
+    get("daily_core_accruals","accrual_date,core_before,core_after,core_amount",{...own,order:"accrual_date.desc",accrual_date:"gte.2026-12-15",limit:"1000"}),
     get("user_challenges","status,challenge_id",own),
     get("challenges","id,title,category,difficulty_level,verification_logic,prerequisite_challenge_id,core_reward_amount,wallet_reward_amount,unlock_at_completed",{is_active:"eq.true",verification_logic:"in.("+[...actions].join(",")+")",order:"path_order.asc"}),
     get("feed_system_story_metadata","series_order,autopost_queued,feed_posts(status,visibility,deleted_at,feed_post_translations(body,locale))",{series_key:"eq.mark_season",system_account_key:"eq.mark_sokolov",order:"series_order.desc",limit:"60"}),
@@ -63,6 +64,7 @@ if (process.argv.includes("--test")) {
   assert.equal(accounts.length,1);
   const today = new Date().toISOString().slice(0,10);
   const yesterday = new Date(Date.parse(today)-86400000).toISOString().slice(0,10);
+  const { history, ...simulation } = mentorExperiment("mark", Number(accounts[0].balance), days.slice().reverse(), today);
   const [end,start] = days;
   const closed = end?.accrual_date === today && start?.accrual_date === yesterday ?
     { date:yesterday, balance:end.core_before, reinvested:start.core_amount, otherGrowth:Number((end.core_before-start.core_after).toFixed(12)) } : null;
@@ -70,5 +72,5 @@ if (process.argv.includes("--test")) {
   const calendar = today >= "2026-12-19" && today <= "2027-01-17" ? schedule.find(s=>s.startsWith("| "+today.slice(5).split("-").reverse().join(".")+" |")) : null;
   const season = episodeWindow(posts);
   if (!season.last) throw Error("No public Mark episode found");
-  console.log(JSON.stringify({today, closed, afterburn:settings[0] ?? null, lastRun:runs[0] ?? null, purchases, now:accounts[0], plans, calendar, candidates:candidates(quests,progress,accounts[0].level), season}, null, 2));
+  console.log(JSON.stringify({today, closed, simulation, lastDemoGrant:history.at(-1)?.grant, afterburn:settings[0] ?? null, lastRun:runs[0] ?? null, purchases, now:accounts[0], plans, calendar, candidates:candidates(quests,progress,accounts[0].level), season}, null, 2));
 }

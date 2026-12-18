@@ -2437,7 +2437,7 @@ function DirectMessageModal({
   onSend: () => void;
 }) {
   const targetProfile = payload?.targetProfile ?? null;
-  const targetLevel = targetProfile?.level;
+  const targetLevel = targetProfile?.demoLevel ?? targetProfile?.level;
   const targetName = targetProfile ? personName(targetProfile, t("profile.guest")) : t("social.people.message");
 
   return (
@@ -2454,7 +2454,7 @@ function DirectMessageModal({
               label={targetLevel !== undefined ? t("profile.levelBadge", { level: targetLevel }) : undefined}
               level={targetLevel}
             >
-              {targetName}
+              {targetName}{targetProfile?.demoLevel !== undefined ? " · " + t("social.feed.demoBadge") : ""}
             </UserNameWithLevel>
           </button>
         </header>

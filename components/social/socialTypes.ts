@@ -241,7 +241,7 @@ export type DirectMessage = {
   deleted_at: string | null;
 };
 export type DirectConversationPayload = {
-  targetProfile: TeamProfile;
+  targetProfile: TeamProfile & { demoLevel?: number };
   conversation: {
     id: string;
     conversation_key: string;

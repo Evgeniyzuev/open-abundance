@@ -54,7 +54,7 @@ export function MentorPortrait({
       label={level === undefined ? undefined : (ru ? "Уровень " : "Level ") + level}
       photo={mentor.coverUrl}
       position={mentor.key === "mark" ? "50% 40%" : "50% 16%"}
-      subtitle={`@${mentor.key} · ${role}`}
+      subtitle={`@${mentor.key} · ${role} · ${ru ? "Демо" : "Demo"}`}
     >
       {children}
     </ProfilePortrait>

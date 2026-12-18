@@ -719,3 +719,10 @@
 .modal-sheet.sheet-fullscreen.public-profile-modal { grid-template-columns:minmax(0,1fr); gap:12px; }
 .public-profile-modal .public-user-content { width:100%; min-width:0; text-align:start; }
 .public-profile-modal .profile-facts:empty { display:none; }
+
+.oa-demo-breakdown { padding: 0 5px 6px; font-size: .88rem; line-height: 1.4; }
+.oa-demo-breakdown p { margin: 0 0 10px; color: inherit; }
+.oa-demo-breakdown div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 7px; }
+.oa-demo-breakdown b, .oa-fiction .oa-ledger b { white-space: nowrap; }
+.oa-fiction .oa-ledger div { gap: 6px; flex-wrap: wrap; }
+.oa-fiction .oa-ledger small { display: block; color: #91ffe0; }

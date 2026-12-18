@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { levelForCore } from "@/lib/wishPrice";
+import type { MentorCore } from "@/lib/mentorCoreServer";
 
 export function GrowthLine({ values }: { values: number[] }) {
   if (values.length < 2) return null;
@@ -22,53 +22,31 @@ export function GrowthLine({ values }: { values: number[] }) {
   );
 }
 
-// Editorial closing balances from SEASON_QUEUE, excluding fractional interest.
-// Never use unpublished points to fill gaps or extrapolate past the journal.
-const balances = [
-  4, 6, 6.9, 7, 7.8, 7.8, 8.8, 9.3, 9.3, 10.3, 13.3, 13.3, 14.3, 16.3, 16.3, 16.3, 17.3, 17.3, 17.3, 18.3, 18.3, 18.3,
-];
-
-function publishedDays(days: number[]) {
-  return [...new Set(days)].filter((d) => Number.isInteger(d) && d > 0 && d <= balances.length).sort((a, b) => a - b);
-}
-
-export function mentorLevel(days: number[]) {
-  const last = publishedDays(days).at(-1);
-  return last ? levelForCore(balances[last - 1]) : undefined;
-}
-
-export function MentorGrowth({ days, ru = true }: { days: number[]; ru?: boolean }) {
-  const published = publishedDays(days);
-  const last = published.at(-1);
-  if (!last) return null;
-  const values = published.map((d) => balances[d - 1]);
-  const amount = (v: number) => v.toLocaleString(ru ? "ru-RU" : "en-US", { minimumFractionDigits: 2 }) + " $";
-  const label = ru ? "День" : "Day";
+export function MentorGrowth({ core, ru = true }: { core?: MentorCore; ru?: boolean }) {
+  if (!core) return null;
+  const values = core.history.map(point => point.balance);
+  if (values.at(-1) !== core.balance) values.push(core.balance);
+  const gain = core.balance - values[0];
+  const amount = (v: number) => v.toLocaleString(ru ? "ru-RU" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 }) + " $";
   return (
     <details className="oa-growth oa-fiction">
       <summary>
         <span>
-          <small>{ru ? "Ядро · Данные реалити" : "Core · Fictional data"}</small>
-          <strong>{amount(balances[last - 1])}</strong>
-          <small>
-            {label} {last}
-          </small>
+          <small>{ru ? "Ядро · Демо-аккаунт" : "Core · Demo account"}</small>
+          <strong>{amount(core.balance)}</strong>
+          {gain > 0 && <small>+{amount(gain)} {ru ? "за период" : "this period"}</small>}
         </span>
         <GrowthLine values={values} />
         <ChevronDown size={18} />
       </summary>
       <div className="oa-ledger">
-        {published
-          .slice()
-          .reverse()
-          .map((d) => (
-            <div key={d}>
-              <span>
-                {label} {d}
-              </span>
-              <b>{amount(balances[d - 1])}</b>
-            </div>
-          ))}
+        <div><span>{ru ? "Сейчас" : "Now"}</span><b>{amount(core.balance)}</b></div>
+        {core.history.slice().reverse().map(({ date, balance }) => (
+          <div key={date}>
+            <span>{date ? date + " UTC" : ru ? "До первого начисления за период" : "Opening balance"}</span>
+            <b>{amount(balance)}</b>
+          </div>
+        ))}
       </div>
     </details>
   );

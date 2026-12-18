@@ -1,3 +1,4 @@
+import { loadMentorCore } from "@/lib/mentorCoreServer";
 import { MentorPortrait } from "./ProfilePortrait";
 import { MentorGrowth } from "./ProfileGrowth";
 import Link from "next/link";
@@ -8,14 +9,14 @@ import { MENTORS, type MentorKey } from "@/lib/mentors";
 /** A mentor's public profile (lib/mentors.ts, docs/mentors/): who they are, their invitation and chat, their stories. */
 export default async function MentorProfile({ mentorKey }: { mentorKey: MentorKey }) {
   const mentor = MENTORS[mentorKey];
-  const stories = await loadAlinaStories(mentor.systemAccountKey);
+  const [stories, core] = await Promise.all([loadAlinaStories(mentor.systemAccountKey), loadMentorCore(mentorKey)]);
   const season = stories.filter((s) => s.series === mentor.key + "_season").sort((a, b) => b.day - a.day);
   const latest = season[0];
   const cta = `/?utm_source=${mentor.key}&utm_medium=profile`;
   return (
     <main className="legal-page alina-page">
       <article className="oa-mentor">
-        <MentorPortrait mentor={mentor} days={season.map((s) => s.day)}>
+        <MentorPortrait mentor={mentor} level={core?.level}>
           <Link href={cta}>Open Abundance</Link>
         </MentorPortrait>
         <p>{mentor.hero}</p>
@@ -23,7 +24,7 @@ export default async function MentorProfile({ mentorKey }: { mentorKey: MentorKe
           <a href="#chat">{mentor.writeTo.ru}</a>
           {stories.length ? <a href={stories.length === 1 && latest ? `/d/${latest.id}` : "#stories"}>Истории</a> : null}
         </nav>
-        <MentorGrowth days={season.map((s) => s.day)} />
+        <MentorGrowth core={core} />
         {latest ? (
           <Link className="oa-latest" href={`/d/${latest.id}`}>
             {latest.cover ? <img alt="" src={latest.cover} /> : null}

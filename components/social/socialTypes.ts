@@ -182,6 +182,8 @@ export type SocialProfilePayload = {
 };
 export type PublicProfilePayload = {
   viewerSignedIn?: boolean;
+  mentorCore?: import("@/lib/mentorCoreServer").MentorCore;
+  mentorKey?: import("@/lib/mentors").MentorKey;
   mentorEpisodes?: Array<{day: number; id: string; cover: string | null; title: string | null}>;
   economyMetrics?: Array<Record<string, string | number>>;
   followersCount?: number;
@@ -239,7 +241,7 @@ export type DirectMessage = {
   deleted_at: string | null;
 };
 export type DirectConversationPayload = {
-  targetProfile: TeamProfile & { mentorDays?: number[] };
+  targetProfile: TeamProfile;
   conversation: {
     id: string;
     conversation_key: string;

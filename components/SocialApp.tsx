@@ -3,7 +3,7 @@
 import { MentorPortrait } from "./ProfilePortrait";
 import { PublicPortrait, PublicProfileView } from "./PublicProfileView";
 import { personName, socialHandle } from "@/lib/personName";
-import { MentorGrowth, mentorLevel } from "@/components/ProfileGrowth";
+import { MentorGrowth } from "@/components/ProfileGrowth";
 import { MENTORS, leadMentorFor, mentorBySystemAccount } from "@/lib/mentors";
 import { OA_RELAY_LEAD_ID } from "@/lib/qaAccounts";
 import FeedbackButton from "@/components/FeedbackButton";
@@ -2437,7 +2437,7 @@ function DirectMessageModal({
   onSend: () => void;
 }) {
   const targetProfile = payload?.targetProfile ?? null;
-  const targetLevel = targetProfile?.mentorDays ? mentorLevel(targetProfile.mentorDays) : targetProfile?.level;
+  const targetLevel = targetProfile?.level;
   const targetName = targetProfile ? personName(targetProfile, t("profile.guest")) : t("social.people.message");
 
   return (
@@ -2991,8 +2991,7 @@ function SystemProfileView({
   const posts = payload?.posts ?? [];
   const mentor = mentorBySystemAccount(account?.account_key);
 
-  const days = posts.flatMap(({systemStory: story}) =>
-    mentor && story?.series_key === mentor.key + "_season" ? [story.series_order] : []);
+
   const back = <button className="system-profile-back" type="button" onClick={onBack}>
     <ArrowLeft size={18} />
     {t("social.systemProfile.backToFeed")}
@@ -3001,7 +3000,7 @@ function SystemProfileView({
   return (
     <section className="feed-layout system-profile-view">
       {mentor ? (
-        <MentorPortrait mentor={mentor} days={days} ru={locale === "ru"}>{back}</MentorPortrait>
+        <MentorPortrait mentor={mentor} level={payload?.mentorCore?.level} ru={locale === "ru"}>{back}</MentorPortrait>
       ) : (
       <section className="system-profile-header">
         {back}
@@ -3017,7 +3016,7 @@ function SystemProfileView({
       )}
       {mentor ? (
         <>
-        <MentorGrowth ru={locale === "ru"} days={days} />
+        <MentorGrowth ru={locale === "ru"} core={payload?.mentorCore} />
         <section className="system-profile-invite">
           <strong>{mentor.invite.title[locale === "ru" ? "ru" : "en"]}</strong>
           <p>{mentor.invite.short[locale === "ru" ? "ru" : "en"]}</p>

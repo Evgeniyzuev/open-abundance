@@ -81,8 +81,6 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
     };
     const links = (linksResult.data ?? []).filter((link) => canViewVisibility(normalizeProfileVisibility(link.visibility), relation));
     const publicWishes = canViewWishes ? await loadPublicWishes(supabase, targetUserId, viewerId) : [];
-    // Only the official relay has a parallel public story identity. Keep its account
-    // level and permissions intact for contacts, messaging and team operations.
     const mentorEpisodes = await publishedMentorEpisodes(targetUserId);
     const economyMetrics = await loadPublicEconomyMetrics(supabase, targetUserId, economyVisibilityResult.data ?? []);
 
@@ -92,7 +90,7 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
         links,
         publicWishes,
         economyMetrics,
-        mentorEpisodes,
+        ...mentorEpisodes,
         relation,
         followersCount: followersResult.count ?? 0,
         viewerSignedIn: Boolean(viewerId),

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Triangle, UserRound } from "lucide-react";
-import { mentorLevel } from "./ProfileGrowth";
+
 import type { Mentor } from "@/lib/mentors";
 
 type PortraitProps = {
@@ -36,16 +36,16 @@ export function ProfilePortrait({ name, photo, position, level, label, subtitle,
 
 export function MentorPortrait({
   mentor,
-  days,
+  level,
   ru = true,
   children,
 }: {
   mentor: Mentor;
-  days: number[];
+  level?: number;
   ru?: boolean;
   children?: ReactNode;
 }) {
-  const level = mentorLevel(days);
+
   const role = ru ? (mentor.key === "mark" ? "ИИ-наставник" : "ИИ-наставница") : "AI mentor";
   return (
     <ProfilePortrait

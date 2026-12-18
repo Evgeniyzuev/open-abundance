@@ -1,3 +1,5 @@
+import { loadMentorCore } from "@/lib/mentorCoreServer";
+import { mentorBySystemAccount } from "@/lib/mentors";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
@@ -246,6 +248,7 @@ export async function GET(request: NextRequest) {
     });
 
     const authorProfile = authorUserId ? profiles.find((item) => item.user_id === authorUserId) ?? null : null;
+    const mentorCore = await loadMentorCore(mentorBySystemAccount(systemAccount?.account_key)?.key);
     const blogHeader = publicBlog && authorUserId ? await loadPublicBlogHeader(supabase, authorUserId) : null;
 
     return NextResponse.json(
@@ -256,6 +259,7 @@ export async function GET(request: NextRequest) {
         author: authorProfile,
         blogHeader,
         systemAccount,
+        mentorCore,
         nextCursor: hasMore && rawPostRows.length ? (scope === "blog" ? encodeBlogCursor(rawPostRows[rawPostRows.length - 1]) : scope === "feed" ? rawPostRows.at(-1)?.published_at : rawPostRows.at(-1)?.created_at) : null,
         reviewSummary,
         posts: visiblePostRows.map((post) => {

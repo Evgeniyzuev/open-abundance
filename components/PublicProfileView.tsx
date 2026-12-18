@@ -25,7 +25,7 @@ export function PublicPortrait({
 }) {
   if (payload.mentorEpisodes)
     return (
-      <MentorPortrait mentor={MENTORS.alina} days={payload.mentorEpisodes.map((item) => item.day)} ru={locale === "ru"} />
+      <MentorPortrait mentor={MENTORS[payload.mentorKey ?? "alina"]} level={payload.mentorCore?.level} ru={locale === "ru"} />
     );
   const profile = payload.profile;
   return (
@@ -54,7 +54,7 @@ export function PublicProfileView({
   return (
     <section className="public-user-content">
       {payload.mentorEpisodes ? (
-        <MentorGrowth ru={locale === "ru"} days={payload.mentorEpisodes.map((item) => item.day)} />
+        <MentorGrowth ru={locale === "ru"} core={payload.mentorCore} />
       ) : null}
       {payload.mentorEpisodes?.length ? (
         <a className="oa-latest" href={`/d/${payload.mentorEpisodes[0].id}`}>
@@ -68,8 +68,8 @@ export function PublicProfileView({
         </a>
       ) : null}
       {payload.mentorEpisodes ? (
-        <a className="legal-primary-action" href="/alina">
-          {locale === "ru" ? "Все истории Алины" : "Alina’s stories"}
+        <a className="legal-primary-action" href={MENTORS[payload.mentorKey ?? "alina"].path}>
+          {locale === "ru" ? "Все истории" : "All stories"}
         </a>
       ) : null}
       {payload.profile.bio ? <p className="public-user-bio">{payload.profile.bio}</p> : null}

@@ -192,6 +192,7 @@ export type FeedPayload = {
   category?: FeedCategory;
   postType?: "project_review" | null;
   author: FeedAuthor | null;
+  mentorCore?: import("@/lib/mentorCoreServer").MentorCore;
   systemAccount: FeedSystemAccount | null;
   posts: FeedPost[];
   nextCursor?: string | null;

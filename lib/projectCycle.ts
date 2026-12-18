@@ -41,22 +41,22 @@ export function summarizeSignals(answers: Answer[], surveys: Survey[]): Signals 
   };
 }
 
-export function planExperiment(s: Signals) {
-  if (s.unclear)
+export function planExperiment(s: Signals, paused: ReadonlySet<string> = new Set()) {
+  if (s.unclear && !paused.has("clarity"))
     return {
       key: "clarity",
       title: "Проверить, понятно ли, чем ОА может помочь сегодня",
       step: "Показать до входа один пример реальной просьбы. Спросить у добровольцев, что уже работает и что в истории пока вымысел.",
       metric: "Больше участников оценивают понятность проекта на 4 или 5."
     };
-  if (s.answers > s.helped)
+  if (s.answers > s.helped && !paused.has("wish"))
     return {
       key: "wish",
       title: "Проверить связь шага с выбранным желанием",
       step: "На карточке шага показать желание и предложить сменить его. Спросить о результате именно этого шага.",
       metric: "Выше доля ответов «помогло» среди ответивших о желаниях."
     };
-  if (s.answers < 5)
+  if (s.answers < 5 && !paused.has("coverage"))
     return {
       key: "coverage",
       title: "Выяснить, чего не хватает для обратной связи",
@@ -121,15 +121,14 @@ export async function runProjectCycle(store: ProjectStore, now = Date.now()) {
   const end = Math.floor(now / DAY) * DAY;
   const monday = end - ((new Date(end).getUTCDay() + 6) % 7) * DAY;
   const baseline = await store.signals(iso(end - WEEK), iso(end));
-  const plan = planExperiment(baseline);
-  if (
-    !plan ||
-    recent.some(
-      (r) => r.strategy_key === PROJECT_PREFIX + plan.key && r.decided_at && Date.parse(r.decided_at) > now - 28 * DAY
-    )
-  ) {
-    return { evaluated, proposed: false };
-  }
+  // A cooldown applies only to its own strategy. Other signals still deserve review.
+  const paused = new Set(
+    recent
+      .filter((r) => r.decided_at && Date.parse(r.decided_at) > now - 28 * DAY)
+      .map((r) => r.strategy_key.slice(PROJECT_PREFIX.length))
+  );
+  const plan = planExperiment(baseline, paused);
+  if (!plan) return { evaluated, proposed: false };
   const proposed = await store.propose({ ...plan, week: iso(monday).slice(0, 10), baseline });
   return { evaluated, proposed };
 }

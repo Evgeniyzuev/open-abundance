@@ -27,6 +27,8 @@ FOUNDER OS is a read-only operating review by default. Do not change project sta
 
 ## Documentation and delivery
 
+For project analysis, run `node scripts/project-context.mjs` with an optional tracker ID before opening large files. The [short brief](docs/PROJECT_BRIEF.md) routes agents to canonical sources.
+
 Use [the documentation map](docs/README.md) to find the relevant plan. Keep priorities, owners and delivery status in [the tracker](docs/MASTER_KANBAN.md). Update the existing topic document with decisions, acceptance criteria and verified results. Label proposals and dated snapshots clearly. Preserve unique context and check links and file consumers before retiring duplicate material.
 
 For this project, unless the user specifies otherwise, push completed, verified work to `origin/main` without a separate confirmation. Review the outgoing commits, exclude unrelated work, follow the pre-push checks in the development rules and verify the remote commit. Never force-push to main.

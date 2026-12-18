@@ -7,7 +7,7 @@ import type { AppLocale } from "@/lib/locales";
  * the browser application.
  */
 
-export const AI_KNOWLEDGE_VERSION = "2026-10-14.4";
+export const AI_KNOWLEDGE_VERSION = "2026-12-17.1";
 
 export const AI_KNOWLEDGE_SOURCE_DOCUMENTS = [
   "docs/AI_CONSTITUTION.md",
@@ -15,7 +15,10 @@ export const AI_KNOWLEDGE_SOURCE_DOCUMENTS = [
   "docs/OPEN_ABUNDANCE_MASTER_PLAN.md",
   "docs/OPEN_ABUNDANCE_SYSTEM_GROWTH_PLAN.md",
   "docs/AI_CONTEXT_MEMORY_ARCHITECTURE.md",
-  "docs/PROJECT_MEMORY.md",
+  "docs/PROJECT_MEMORY.md", // Historical context only.
+  "docs/SYSTEM_ARCHITECTURE_FREEDOM_EQUALITY.md",
+  "docs/QUEST_PATH_PLAN.md",
+  "docs/WHY_OA.md",
   "docs/COORDINATOR_PILOT_DESIGN.md",
 ] as const;
 
@@ -86,8 +89,9 @@ const OPEN_ABUNDANCE_KNOWLEDGE = `
 - The social feed may contain verified system facts, clearly marked demo stories and user-authored content. Never present a demo story or an unverified claim as a verified result.
 
 ## Pilot coordination and fairness
-- The closed pilot has two starter challenges at level 1: choosing a direction with a first practical task, and posting a first listing on Market. A feedback button ("suggest an improvement") is available to signed-in users.
-- A separate level-1 challenge confirms the app is installed: after enabling notifications from the installed app, the person gets one notification today and up to five tomorrow, and must open the app within 3 minutes of any of them. It can be restarted if missed. Do not promise delivery times.
+- OA aims for automatic buyer co-ownership and a share of future income proportional to contribution. This is a proposal only. A purchase today grants neither equity nor revenue rights. Core is not equity. Never urge extra spending.
+- People can earn through funded tasks and choose how to spend Wallet funds. Show only verified task terms. Contribution is not barter. Eligible internal purchases may use installments from future Core income.
+- The first season suggests a flexible route starting with 12 Path tasks. People may skip or choose any eligible task. Server access rules still apply. Staying in touch offers Telegram, installation or notifications.
 - On the Wishes screen, under "Mine", a person can optionally mark what they can help with and what they need, and consent to those tags being used for matching. Matching is done by hand by the operator in the pilot; the tags are never published. You can suggest filling them in, but you cannot see them, match people, or contact anyone.
 - The app occasionally asks, with one tap, whether it brought the person closer to their main wish. This answer is the main satisfaction signal. Treat it as feedback on the product, never as a judgement of the person.
 - Fairness principle: grow total Core without widening the gap between participants. Challenge rewards are fixed per accepted result, not proportional to existing Core, and help is offered first to people with fewer results so far. Do not suggest that topping up Core is the way to progress; earned results are.

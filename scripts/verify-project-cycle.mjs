@@ -66,11 +66,20 @@ rows[0].status = "done";
 assert.equal((await runProjectCycle(store, start + week - 1)).evaluated, 0);
 assert.deepEqual(await runProjectCycle(store, start + week), { evaluated: 1, proposed: false });
 assert.deepEqual(measured, [new Date(start).toISOString(), new Date(start + week).toISOString()]);
-assert.deepEqual(await runProjectCycle(store, start + week * 2), { evaluated: 0, proposed: false });
 assert.match(rows[0].payload.review.finding, /Мало/);
-rows[0].status = "rejected";
-assert.equal((await runProjectCycle(store, start + week * 3)).proposed, false);
-assert.equal((await runProjectCycle(store, start + week * 5)).proposed, true);
+assert.deepEqual(await runProjectCycle(store, start + week * 2), { evaluated: 0, proposed: true });
+assert.equal(rows[1].strategy_key, PROJECT_PREFIX + "wish");
+assert.equal((await runProjectCycle(store, start + week * 2)).proposed, false);
+rows[1].status = "rejected";
+rows[1].decided_at = new Date(start + week * 2).toISOString();
+assert.equal((await runProjectCycle(store, start + week * 3)).proposed, true);
+assert.equal(rows[2].strategy_key, PROJECT_PREFIX + "coverage");
+rows[2].status = "rejected";
+rows[2].decided_at = new Date(start + week * 3).toISOString();
+assert.equal((await runProjectCycle(store, start + week * 3 + 86400000)).proposed, false);
+assert.equal((await runProjectCycle(store, start + week * 4)).proposed, true);
+assert.equal(rows[3].strategy_key, PROJECT_PREFIX + "clarity");
+assert.equal(planExperiment(baseline, new Set(["clarity","wish","coverage"])), null);
 const read = (file) => readFileSync(file, "utf8");
 assert.ok(
   JSON.parse(read("vercel.json")).crons.some(

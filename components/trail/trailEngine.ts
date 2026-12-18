@@ -372,8 +372,9 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   controls.enabled = !farewell;
   controls.minPolarAngle = 0.35;
   controls.maxPolarAngle = 1.38;
-  controls.minAzimuthAngle = -1.25;
-  controls.maxAzimuthAngle = 1.25;
+  // A full turn around the hero is allowed (no limit on the side angle); only the tilt is kept above the ground.
+  controls.minAzimuthAngle = -Infinity;
+  controls.maxAzimuthAngle = Infinity;
   const heroFocus = new THREE.Vector3();
   // Where the camera looks on the ground (a unit vector). The aim point sits ahead of the hero along this direction, not along a
   // fixed world axis, so turning the view left or right keeps the hero in the same place on the screen.
@@ -385,15 +386,11 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     const length = Math.hypot(dx, dz);
     if (length > 0.01) { lookX = dx / length; lookZ = dz / length; }
   };
-  // The camera leans a little toward the platform of the terrace (to the side of the screen where it is), so its sign (the level above and the Core it wants) is in view.
+  // The camera looks at the hero (a little ahead of him, so he stands slightly below the centre of the screen, clear of the
+  // top bar), in whatever direction the view is turned. The aim point follows the direction of the gaze, never a fixed world axis.
   const focusOf = () => {
-    const pad = layout.tiers[tier].padUp;
-    // Screen-right on the ground is (-lookZ, lookX); the pad's sideways distance from the hero decides the lean.
-    const sideways = pad ? (pad.x - x) * -lookZ + (pad.z - z) * lookX : 0;
-    const lean = Math.max(-2.2, Math.min(2.2, sideways * 0.32));
-    // A one-step mountain has its gate right behind the terrace: aim a little further ahead so the gate sign stays clear of the top bar.
-    const ahead = layout.count <= 1 ? 4.7 : 3;
-    return heroFocus.set(x + lookX * ahead - lookZ * lean, y + 1.1, z + lookZ * ahead + lookX * lean);
+    const ahead = layout.count <= 1 ? 2.2 : 0.9;
+    return heroFocus.set(x + lookX * ahead, y + 1.1, z + lookZ * ahead);
   };
   // On opening the view is from above, at an angle and far: a tall phone screen is narrow, and close by it shows only the hero.
   const portrait = aspectOf() < 0.9;

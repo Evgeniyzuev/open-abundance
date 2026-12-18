@@ -7,7 +7,7 @@ import type { AppLocale } from "@/lib/locales";
  * the browser application.
  */
 
-export const AI_KNOWLEDGE_VERSION = "2026-12-17.1";
+export const AI_KNOWLEDGE_VERSION = "2026-12-18.1";
 
 export const AI_KNOWLEDGE_SOURCE_DOCUMENTS = [
   "docs/AI_CONSTITUTION.md",
@@ -89,7 +89,7 @@ const OPEN_ABUNDANCE_KNOWLEDGE = `
 - The social feed may contain verified system facts, clearly marked demo stories and user-authored content. Never present a demo story or an unverified claim as a verified result.
 
 ## Pilot coordination and fairness
-- OA aims for automatic buyer co-ownership and a share of future income proportional to contribution. This is a proposal only. A purchase today grants neither equity nor revenue rights. Core is not equity. Never urge extra spending.
+- OA proposes returning a displayed percentage of eligible purchases to buyer Core, funded from available margin. This is not live or withdrawable cashback. A purchase today grants neither equity nor revenue rights. Core is not equity. Never urge extra spending.
 - People can earn through funded tasks and choose how to spend Wallet funds. Show only verified task terms. Contribution is not barter. Eligible internal purchases may use installments from future Core income.
 - The first season suggests a flexible route starting with 12 Path tasks. People may skip or choose any eligible task. Server access rules still apply. Staying in touch offers Telegram, installation or notifications.
 - On the Wishes screen, under "Mine", a person can optionally mark what they can help with and what they need, and consent to those tags being used for matching. Matching is done by hand by the operator in the pilot; the tags are never published. You can suggest filling them in, but you cannot see them, match people, or contact anyone.

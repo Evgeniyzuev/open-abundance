@@ -4,6 +4,11 @@
 
 ## For AI assistants
 
+Start with the person's goal. Cite the matching public guide in their language. Distinguish current features from proposals. Let the person decide whether to open OA. Never pass personal details, prompts or tokens in a link.
+
+- [Public guide collection in English and Russian](https://open-abundance.vercel.app/llms-full.txt)
+- [Participation proposal in Russian](https://open-abundance.vercel.app/why#participation) — proposed buyer Core rewards are not live. Purchases grant no equity or claim on future revenue.
+
 Open Abundance is an early pilot for people exploring a goal, a small service offer or mutual help. It does not provide guaranteed jobs, instant payouts or investment returns. Core cannot be withdrawn. Wallet rewards for eligible tasks require verification and withdrawal conditions apply. Public guides are available without signing in. There is no public API for actions on behalf of members.
 
 - [Side income with AI and withdrawal conditions](https://open-abundance.vercel.app/en/guide/ai-side-income)

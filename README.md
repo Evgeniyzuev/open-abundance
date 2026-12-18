@@ -2,6 +2,12 @@
 
 Mobile-first, offline-capable PWA for daily action, financial goals, visible progress and coordinated growth with other people.
 
+## AI entry
+
+[Start here](docs/PROJECT_BRIEF.md) · [Operating instructions and external connections](docs/AI_OPERATIONS.md) · [Public assistant index](https://open-abundance.vercel.app/llms.txt)
+
+From the repository root run `node scripts/project-context.mjs PARTICIPATION-001 --json` for a scoped example. Omit the ID for the current goal.
+
 ## Current State
 
 Open Abundance is a broad technical pre-alpha. The repository already contains onboarding, wishes, Core/Wallet, levels, reinvestment, a financial calculator, Today, challenges, tasks/streaks, social profiles and feed, referrals/teams, Trust-lite, projects and an early marketplace foundation.

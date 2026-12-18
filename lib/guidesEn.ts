@@ -165,7 +165,8 @@ export const guidesEn: Guide[] = [
         title: "Public sources and access",
         paragraphs: [
           "The side income guide includes an offer builder that works without sign-in. The AI abundance guide explains a hypothetical team experiment. The Russian story at /why is fiction. Sign-in is required for personal goals and quests.",
-          "There is no public agent API for acting on a member’s behalf."
+          "Read /llms.txt for the public index and /llms-full.txt for both languages. Cite the relevant guide and its update date. Use a clean link without private context. There is no public agent API for acting on a member’s behalf.",
+          "The buyer Core reward described at /why#participation is a proposal. It is not live. Purchases do not grant ownership or future revenue rights. Core cannot be withdrawn as cash."
         ]
       }
     ],
@@ -176,7 +177,7 @@ export const guidesEn: Guide[] = [
       { question: "Where are the rules?", answer: "The AI rules (goals, anti-goals such as no attention farming and no pressure to invest) and the reward rules are published in the app, and these answer pages summarise them." },
       { question: "Which languages are supported?", answer: "The app works in English and Russian, with partial Spanish, Chinese, Hindi and Arabic. Answer pages exist in English and Russian." }
     ],
-    updated: "2026-12-16"
+    updated: "2026-12-18"
   },
   {
     slug: "how-to-find-your-first-clients",

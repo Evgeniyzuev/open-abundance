@@ -307,13 +307,13 @@ export const COMMUNITIES: CommunityContent[] = [
         "Типичный заём «до зарплаты» в США стоит $15 за каждые $100 на две недели: это почти 400% годовых.",
         "Кредитные союзы принадлежат своим членам, а не акционерам; по миру в них состоят сотни миллионов человек.",
         "В Словении в 2020 году за три месяца обязательный взаимозачёт погасил €12 млн долгов между фирмами без переводов денег.",
-        "«Взять и купить» в Open Abundance: часть цены сразу, остаток возвращает доход Core, без процентов и штрафов."
+        "«Аванс от Core» позволяет купить в рассрочку. Остаток цены погашается из дохода ядра без процентов и штрафов."
       ],
       en: [
         "A typical US payday loan costs $15 per $100 for two weeks: almost 400% a year.",
         "Credit unions belong to their members, not shareholders; hundreds of millions of people worldwide are members.",
         "In Slovenia in 2020 mandatory set-off cleared €12 million of debts between firms in three months without moving money.",
-        "«Take and buy» in Open Abundance: part of the price now, Core income repays the rest, with no interest or penalties."
+        "Core Advance lets you buy in installments. Core income repays the outstanding amount without interest or penalties."
       ]
     }
   },

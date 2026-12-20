@@ -13,9 +13,11 @@ for (const heading of ["Пульс", "Воронка", "Движения люд�
 assert.ok(report.summary.includes(DELTAS_PLACEHOLDER));
 assert.equal(report.metrics.users_total, 40);
 for (const [status, reviewed, expected] of [["proposed", null, "ждёт решения"], ["approved", null, "ждёт внедрения"], ["done", null, "через семь дней"], ["done", "2026-10-23", "оценка за неделю готова"]]) {
-  const item = { dedupe_key: "project:v1:2026-10-12", strategy_key: "project:v1:coverage", status, reviewed, decision_note: "SECRET_NOTE" };
+  const item = { created_at: "2026-10-12T01:00:00Z", dedupe_key: "project:v1:2026-10-12", strategy_key: "project:v1:coverage", status, reviewed, decision_note: "SECRET_NOTE" };
   const daily = buildDailyReport({ ...snapshot, tables: { ...snapshot.tables, coordinator_recommendations: [item] } }, { salt: "test", now: NOW });
   assert.ok(daily.summary.includes("охват обратной связью") && daily.summary.includes(expected));
+  assert.equal(daily.summary.includes("Решение по предложению от 2026-10-12 UTC"), status === "proposed");
+  assert.equal(daily.summary.includes("пропустить его без потери награды?"), status === "proposed");
   assert.ok(!JSON.stringify(daily).includes("SECRET_NOTE"));
 }
 

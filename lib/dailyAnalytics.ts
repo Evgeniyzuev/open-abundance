@@ -850,12 +850,24 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   const project = queue.filter(row => row.dedupe_key?.startsWith("project:v1:")).at(-1);
   if (project) {
     const topic = project.strategy_key === "project:v1:clarity" ? "понятность ОА"
-      : project.strategy_key === "project:v1:wish" ? "польза шага для желания" : "охват обратной связью";
+      : project.strategy_key === "project:v1:wish" ? "польза шага для желания" : project.strategy_key === "project:v1:coverage" ? "охват обратной связью" : "другая тема";
     const stage = project.status === "proposed" ? "ждёт решения оператора"
       : project.status === "approved" ? "одобрен, ждёт внедрения"
       : project.status === "done" ? (project.reviewed ? "оценка за неделю готова" : "ожидает оценки через семь дней после внедрения")
       : "закрыт без внедрения";
     out.push(`\nПоследний эксперимент ОА за окно — ${topic}. Статус — ${stage}. Подробности в журнале оператора.`);
+    if (project.status === "proposed") {
+      const created = Date.parse(project.created_at);
+      const since = Number.isFinite(created) ? ` от ${new Date(created).toISOString().slice(0, 10)} UTC` : "";
+      const question = project.strategy_key === "project:v1:coverage"
+        ? "Проверить с добровольцами, виден ли вопрос о результате шага и можно ли пропустить его без потери награды? Через неделю сравнить число разных ответивших."
+        : project.strategy_key === "project:v1:clarity"
+        ? "Показать до входа пример просьбы и проверить, понятны ли возможности ОА? Через неделю сравнить долю оценок 4 и 5."
+        : project.strategy_key === "project:v1:wish"
+        ? "Показать выбранное желание на карточке шага с возможностью сменить его? Через неделю сравнить долю ответов «помогло»."
+        : "Одобрить или отклонить предложение в журнале оператора?";
+      out.push(`Решение по предложению${since}. ${question}`);
+    }
   }
 
   // 15. The growth path

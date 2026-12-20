@@ -515,6 +515,18 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   out.push(table(["Желание", "Вид", "Людей", "Медиана цены", "Уровень", "Можно начать сейчас", "Исполнено"], demandShown.slice(0, 12).map((row) => [
     row.label, WISH_KIND_LABEL[row.kind], row.people, row.medianPrice === null ? "без денег" : money(row.medianPrice), row.level, row.readyNow, row.completed
   ])));
+  // Distinct accounts per action. A person may skip and answer on different visits.
+  if (t.product_events && !snapshot.truncated.includes("product_events")) {
+    const outcomePeople = (name: string) => new Set(events
+      .filter(e => e.user_id && e.event_name === name && within(e.occurred_at, 7))
+      .map(e => e.user_id)).size;
+    metrics.wish_outcome_shown_7d = outcomePeople("wish_outcome_shown");
+    metrics.wish_outcome_skipped_7d = outcomePeople("wish_outcome_skipped");
+    metrics.wish_outcome_answered_7d = outcomePeople("wish_outcome_answered");
+    out.push(`\nВопрос о результате за 7 дней (уникальные аккаунты). Карточка была видна у ${metrics.wish_outcome_shown_7d}, пропустили ${metrics.wish_outcome_skipped_7d}, ответили ${metrics.wish_outcome_answered_7d}. Группы могут пересекаться.`);
+  } else {
+    out.push("\nВопрос о результате за 7 дней — недостаточно данных о событиях.");
+  }
   const smallEvents = (name: string) => events.filter((event) => event.event_name === name && within(event.occurred_at, 7));
   metrics.small_wish_offer_shown_7d = new Set(smallEvents("small_wish_offer_shown").map((event) => event.user_id).filter(Boolean)).size;
   metrics.small_wish_added_7d = smallEvents("small_wish_added").length;

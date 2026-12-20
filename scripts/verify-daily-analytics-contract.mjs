@@ -107,3 +107,22 @@ assert.ok(partial.summary.includes("Не прочитаны таблицы"));
 }
 
 console.log("daily analytics contract ok");
+
+// Repeated views, guests and old events must not inflate weekly coverage.
+{
+  const event = (action, user_id = "one", days = 1) => ({
+    event_name: "wish_outcome_" + action, user_id,
+    occurred_at: new Date(NOW - days * 86400000).toISOString(), properties: {}
+  });
+  const product_events = [
+    event("shown"), event("shown"), event("shown", "two"), event("shown", null),
+    event("shown", "old", 8), event("skipped"), event("answered", "two")
+  ];
+  const sample = { ...snapshot, tables: { ...snapshot.tables, product_events } };
+  const options = { salt: "test", now: NOW };
+  const { metrics } = buildDailyReport(sample, options);
+  assert.equal(metrics.wish_outcome_shown_7d, 2);
+  assert.equal(metrics.wish_outcome_skipped_7d, 1);
+  assert.equal(metrics.wish_outcome_answered_7d, 1);
+  assert.equal(buildDailyReport({ ...sample, truncated: ["product_events"] }, options).metrics.wish_outcome_shown_7d, undefined);
+}

@@ -12,6 +12,7 @@ import { hashSeed, lootRng, trailItem, type TrailFind, type TrailLoadout } from 
 import { playUiSound } from "@/lib/ui/sound";
 import { daylightFor, trailHour } from "@/lib/trailDaylight";
 import { buildTravelerHero, loadTraveler } from "./trailTraveler";
+import { createMystery } from "./trailMystery";
 import { buildAmbient, buildBirds, buildButterflies, buildHero, buildNova, buildSlimes, turnTo, type HeroLoadout, type HeroRig, type Look } from "./trailActors";
 import { buildDisplay, buildHat, buildHeld, buildTop, rarityColor } from "./trailItems";
 import { GATE_UNLOCK_SECONDS, buildBursts, buildChests, buildGate, buildMarker, buildPads, buildStones, hitArea, pickOf, type GateOptions, type PadTag, type PickInfo } from "./trailProps";
@@ -217,6 +218,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const gateCtl = buildGate(kit, gate, pickables);
   const chests = buildChests(kit, chestOpenable ? Math.min(homeTier, layout.count - 1) : null, pickables, bursts);
 
+
   // The living things.
   const blob = quality.shadowMap === 0 ? textures.blobTexture() : null;
   let hero = buildHero(look, blob);
@@ -259,6 +261,12 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   hero.equip(lastLoadout);
   buildNova(kit, pickables, "/nova-fox-robot.webp");
   const slimes = buildSlimes(kit, pickables, bursts, blob, userId ?? "");
+
+  // Fog of discovery: from afar the monsters, finds and chests are only dark silhouettes; they show themselves when the hero is close.
+  // The mountain itself stays clear. The chest of the day (real) glows from afar on purpose and is not hidden.
+  const mystery = createMystery();
+  for (const root of slimes.roots) mystery.add(root);
+  for (const chest of chests) if (!chest.real) mystery.add(chest.root);
   buildBirds(kit);
   buildButterflies(kit);
   buildAmbient(kit);
@@ -340,6 +348,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       pickables.push(hit);
     }
     kit.scene.add(group);
+    if (!fromChest) mystery.add(group);
     const pickup: Pickup = { find, group, floater, glow, ring, hit, x: spot.x, z: spot.z, phase: lootRng(find)() * Math.PI * 2, state: fromChest ? "rise" : "idle", t: 0, from: new THREE.Vector3() };
     pickups.push(pickup);
     return pickup;
@@ -1190,6 +1199,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     hero.animate(dt, time, { walk: walkBlend, jump: jumpAmount, crouch: crouchAmount, wave: waveAmount, lift: Math.max(0, y - groundY(tier, x, z)) });
     frameInfo.hero.set(x, y, z);
     frameInfo.heroTier = tier;
+    mystery.update(frameInfo.hero, time, (at) => bursts.emit(tmp.copy(at).setY(at.y + 0.7), "#cfe3ff", 10, 0.5));
     checkPickups();
     updatePickups(dt, time);
     updateFishing(dt, time);

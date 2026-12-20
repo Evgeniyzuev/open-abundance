@@ -377,6 +377,8 @@ export function slimeGeometry(): THREE.BufferGeometry {
 }
 
 export type Slimes = {
+  /** The model of every slime (for the fog of discovery). */
+  roots: THREE.Object3D[];
   /** The slime reacts to a tap: it wakes, hops and sends hearts up. */
   poke: (id: number) => void;
   /** Where a slime is now, for the hero to look at it. */
@@ -604,6 +606,8 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
   });
 
   return {
+    /** The model of every slime (for the fog of discovery). */
+    roots: slimes.map((slime) => slime.group as THREE.Object3D),
     poke(id) {
       const slime = slimes.find((item) => item.id === id);
       if (!slime) return;

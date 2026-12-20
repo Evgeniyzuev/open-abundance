@@ -975,7 +975,7 @@ export function chestLid(): THREE.BufferGeometry {
   ]);
 }
 
-export type ChestActor = { tier: number; real: boolean; spot: Spot; stand: Spot; open: (seconds?: number) => void; /** A faint glimmer: something lies inside. */ hint: (on: boolean) => void };
+export type ChestActor = { tier: number; real: boolean; /** The model of the chest (for the fog of discovery). */ root: THREE.Object3D; spot: Spot; stand: Spot; open: (seconds?: number) => void; /** A faint glimmer: something lies inside. */ hint: (on: boolean) => void };
 
 export function buildChests(kit: Kit, realTier: number | null, pickables: THREE.Object3D[], bursts: Bursts): ChestActor[] {
   const glow = textures.glowTexture();
@@ -1027,6 +1027,7 @@ export function buildChests(kit: Kit, realTier: number | null, pickables: THREE.
     actors.push({
       tier: index,
       real,
+      root: group,
       spot,
       stand,
       open(seconds = 3.2) {

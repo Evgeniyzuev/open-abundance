@@ -123,8 +123,8 @@ export function FeedView({
 }) {
   const posts = feedPayload?.posts ?? EMPTY_POSTS;
   const hasMore = Boolean(feedPayload?.nextCursor);
-  const [layout, setLayout] = useState<FeedLayout>("reels");
-  const [showRings, setShowRings] = useState(true);
+  const [layout, setLayout] = useState<FeedLayout>("grid");
+  const [showRings, setShowRings] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -133,7 +133,7 @@ export function FeedView({
     try {
       const savedLayout = window.localStorage.getItem(FEED_LAYOUT_KEY);
       if (savedLayout === "grid" || savedLayout === "reels") setLayout(savedLayout);
-      setShowRings(window.localStorage.getItem(FEED_RINGS_KEY) !== "0");
+      setShowRings(window.localStorage.getItem(FEED_RINGS_KEY) === "1");
     } catch {
       // Preferences still work for this session without storage.
     }

@@ -1404,11 +1404,18 @@
 .ui-chip-row-more { animation: none; }
 .feed-filter-row button { flex: 0 0 auto; white-space: nowrap; }
 .feed-new-banner { position: sticky; top: 8px; z-index: 5; justify-self: center; min-height: var(--control-sm, 32px); padding: 0 16px; border-radius: var(--radius-pill, 999px); background: var(--accent-fill); color: var(--fixed-white); font-size: 0.8125rem; font-weight: 800; box-shadow: var(--shadow-soft); cursor: pointer; }
-.feed-layout { margin-top: -6px; }
-.feed-toolbar { position: sticky; top: calc(var(--top-nav-height) + var(--safe-top) + 10px); z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; min-height: 44px; margin: 0 0 2px; padding-inline: 8px; background: var(--surface); border-radius: 22px; transition: opacity 160ms ease, transform 160ms ease; }
+/* Pin to the viewport even in WebViews where overflow-x on .social-screen
+   creates a scroll container. Reserve room for the first row below it. */
+.feed-layout {
+  --feed-toolbar-height: 44px;
+  --anchor-top: calc(var(--safe-top) + var(--top-nav-height) + 10px);
+  margin-top: calc(10px - var(--content-gap, 36px));
+  padding-top: calc(var(--feed-toolbar-height) + 10px);
+}
+.feed-toolbar { position: fixed; top: var(--anchor-top); inset-inline: 8px; max-width: 594px; margin-inline: auto; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; min-height: var(--feed-toolbar-height); padding-inline: 8px; background: var(--surface); border-radius: 22px; transition: opacity 160ms ease, transform 160ms ease; }
 .feed-toolbar h1 { margin: 0; font-size: 1.375rem; letter-spacing: -.03em; overflow-wrap: anywhere; }
 :root.top-nav-collapsed .feed-toolbar:not(:has(.feed-menu-panel)) { visibility: hidden; opacity: 0; transform: translateY(-12px); pointer-events: none; }
-.feed-menu { --anchor-top: calc(var(--safe-top) + var(--top-nav-height) + 10px); position: relative; }
+.feed-menu { position: relative; }
 .feed-menu :is(button:focus-visible, [role=switch]:focus-visible), .feed-story-ring:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .feed-menu-panel { max-height: min(30rem, calc(100dvh - var(--anchor-top) - var(--content-gap, 36px) - 56px - var(--bottom-nav-height) - var(--safe-bottom))); }
 .feed-menu-panel button:is([aria-current], [aria-pressed=true]) { color: var(--blue); }

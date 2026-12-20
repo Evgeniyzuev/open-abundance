@@ -721,10 +721,17 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   const walletTotal = (t.wallet_accounts ?? []).reduce((sum, row) => sum + num(row.balance), 0);
   const ledger7 = (t.wallet_ledger ?? []).filter((row) => within(row.created_at, 7));
   metrics.core_total = Number(coreDistribution.total.toFixed(2));
+  // Core of people who opened the app in the last 30 days; dormant accounts keep growing but do not inflate this line.
+  const opened30 = new Set((t.product_events ?? []).filter((row) => row.user_id && row.event_name === "app_open" && within(row.occurred_at, 30)).map((row) => row.user_id));
+  const activeCoreKnown = Boolean(t.product_events) && !snapshot.truncated.includes("product_events");
+  const activeParticipants = participants.filter((row) => opened30.has(row.id));
+  const activeCore = activeParticipants.reduce((sum, row) => sum + row.coreBalance, 0);
+  if (activeCoreKnown) metrics.core_active_30d = Number(activeCore.toFixed(2));
   metrics.wallet_total = Number(walletTotal.toFixed(2));
   out.push("\n## 9. Core и Wallet");
   out.push(table(["Показатель", "Значение"], [
     ["Core всего / медиана / p90", `${money(coreDistribution.total)} / ${money(coreDistribution.median)} / ${money(coreDistribution.p90)}`],
+    ["Core активных за 30 дней (открывали приложение)", activeCoreKnown ? `${money(activeCore)} (${pct(activeParticipants.length, participants.length)} людей)` : "—"],
     ["Джини по Core", coreDistribution.gini === null ? "—" : coreDistribution.gini.toFixed(2)],
     ["Новый Core: за результаты / пополнения / лидерский бонус", `${share(composition.earnedShare)} / ${share(composition.topUpShare)} / ${share(composition.leaderShare)}`],
     ["Справедливость роста", `${equity.verdict}${equity.reasons.length ? ` — ${equity.reasons.join("; ")}` : ""}`],

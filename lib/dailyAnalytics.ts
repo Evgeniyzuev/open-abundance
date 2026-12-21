@@ -96,6 +96,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "user_feedback", select: "user_id,category,message,screen,created_at", since: "created_at" },
   { table: "task_feed_feedback", select: "user_id,action,rating,created_at", since: "created_at", cap: 50_000 },
   { table: "push_subscriptions", select: "owner_key,enabled" },
+  { table: "treasury_coverage_state", select: "last_light,last_ratio,last_checked_at" },
   // Plain columns only (the Management API loader takes no embeds): the recipient's user comes from its own table.
   { table: "telegram_notification_deliveries", select: "status,created_at,recipient_id", since: "created_at" },
   { table: "notification_recipients", select: "id,user_id", since: "created_at", cap: 100_000 },
@@ -766,6 +767,31 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
     ["Выводы, закрытые через P2P", share(funnel7.p2pCoverOfOut), share(funnel30.p2pCoverOfOut)]
   ]));
   details.settlementFunnel = { days7: funnel7, days30: funnel30 };
+
+  // Founder rule 2026-12-21: judge the week by growth results, not by tasks done: new people, internal turnover,
+  // reserve liquidity, and what the payouts cost per unit of result.
+  const verifiedReferrals7 = referralsRows.filter((row) => within(row.claimed_at, 7) && (humanity.get(row.referral_user_id) ?? 0) >= 2).length;
+  const referralPayouts7 = (t.referral_rewards ?? []).filter((row) => within(row.created_at, 7)).reduce((sum, row) => sum + num(row.amount), 0);
+  const coverage = (t.treasury_coverage_state ?? [])[0];
+  const insideTurnover7 = funnel7.internal + funnel7.p2p;
+  metrics.result_new_people_7d = metrics.users_new_7d;
+  metrics.result_verified_referrals_7d = verifiedReferrals7;
+  metrics.result_inside_turnover_7d = Number(insideTurnover7.toFixed(2));
+  metrics.result_topups_7d = Number(funnel7.externalIn.toFixed(2));
+  metrics.result_referral_payouts_7d = Number(referralPayouts7.toFixed(2));
+  if (typeof coverage?.last_ratio === "number" || typeof coverage?.last_ratio === "string") metrics.result_reserve_coverage = Number(Number(coverage.last_ratio).toFixed(2));
+  const perUnit = (cost: number, units: number) => (units > 0 ? money(cost / units) : "—");
+  out.push("\nРезультаты недели для роста системы (правило: платим за результат, не за отчёт):");
+  out.push(table(["Результат", "7 дней"], [
+    ["Новые люди", metrics.users_new_7d],
+    ["Подтверждённые «Я не робот» среди приглашённых", verifiedReferrals7],
+    ["Внутренний оборот (Маркет, переводы, P2P)", money(insideTurnover7)],
+    ["Пополнения резерва криптой", money(funnel7.externalIn)],
+    ["Покрытие резерва (светофор)", coverage ? `${coverage.last_light ?? "—"}${coverage.last_ratio != null ? ` / ${Number(coverage.last_ratio).toFixed(2)}` : ""}` : "—"],
+    ["Выплаты за приглашения", money(referralPayouts7)],
+    ["Выплата на одного нового человека", perUnit(referralPayouts7, metrics.users_new_7d)],
+    ["Выплата на $1 внутреннего оборота", perUnit(referralPayouts7, insideTurnover7)]
+  ]));
 
   // 10. Marketplace and spending
   const listings = t.marketplace_listings ?? [];

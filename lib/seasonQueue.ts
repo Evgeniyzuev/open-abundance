@@ -78,9 +78,9 @@ const reservedCovers: Partial<Record<string, { coverUrl: string; coverAltRu: str
     "coverAltEn": "Mark testing a menu change in the café"
   },
   "mentor:mark_sokolov:season-d28": {
-    "coverUrl": "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/editorial/mark-season/day-28-ce48afc3cb77.webp",
-    "coverAltRu": "Лёха поправляет Марку воротник перед съёмкой",
-    "coverAltEn": "Lyokha fixing Mark’s collar before the photo"
+    "coverUrl": "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/editorial/mark-season/day-28-75160461a423.webp",
+    "coverAltRu": "Марк чинит колесо самоката в мастерской",
+    "coverAltEn": "Mark repairing a scooter wheel in the workshop"
   },
   "mentor:alina_agitova:season-d27": {
     "coverUrl": "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/editorial/alina-season/day-27-0ba15214aa58.webp",

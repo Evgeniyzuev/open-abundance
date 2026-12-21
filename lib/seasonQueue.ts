@@ -70,6 +70,30 @@ export function seasonSourceKey(post: Pick<SeasonPost, "mentor" | "day">): strin
   return `mentor:${SEASON_ACCOUNTS[post.mentor].systemAccountKey}:season-d${String(post.day).padStart(2, "0")}`;
 }
 
+// Artwork prepared before the corresponding episode is written.
+const reservedCovers: Partial<Record<string, { coverUrl: string; coverAltRu: string; coverAltEn: string }>> = {
+  "mentor:mark_sokolov:season-d27": {
+    "coverUrl": "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/editorial/mark-season/day-27-9221fb11f5d3.webp",
+    "coverAltRu": "Марк проверяет правку меню в кафе",
+    "coverAltEn": "Mark testing a menu change in the café"
+  },
+  "mentor:mark_sokolov:season-d28": {
+    "coverUrl": "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/editorial/mark-season/day-28-ce48afc3cb77.webp",
+    "coverAltRu": "Лёха поправляет Марку воротник перед съёмкой",
+    "coverAltEn": "Lyokha fixing Mark’s collar before the photo"
+  },
+  "mentor:alina_agitova:season-d27": {
+    "coverUrl": "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/editorial/alina-season/day-27-0ba15214aa58.webp",
+    "coverAltRu": "Алина на утренней съёмке в кафе",
+    "coverAltEn": "Alina on a morning shoot at the café"
+  },
+  "mentor:alina_agitova:season-d28": {
+    "coverUrl": "https://pub-9f979ee92cb84068b0e472feb3309f5e.r2.dev/editorial/alina-season/day-28-05549f830d79.webp",
+    "coverAltRu": "Алина и Марк смотрят снимки в мастерской",
+    "coverAltEn": "Alina and Mark reviewing photos in the workshop"
+  }
+};
+
 /** Body of POST /api/internal/feed/system-story that queues the post (draft, autopost); the account keeps its bio and avatar. */
 export function seasonStoryPayload(post: SeasonPost) {
   const account = SEASON_ACCOUNTS[post.mentor];
@@ -81,6 +105,7 @@ export function seasonStoryPayload(post: SeasonPost) {
       seriesOrder: post.day,
       titleRu: post.title,
       bodyRu: post.body,
+      ...reservedCovers[seasonSourceKey(post)],
       autopost: true
     }
   };
@@ -96,6 +121,11 @@ export function seasonQueueSql(posts: SeasonPost[]): string {
   return posts.map((post) => {
     const account = SEASON_ACCOUNTS[post.mentor];
     const key = seasonSourceKey(post);
+    const cover = reservedCovers[key];
+    const media = cover ? `
+  insert into public.feed_post_media (post_id, media_type, media_url, alt_text, sort_order, metadata)
+  values (pid, 'image', ${sqlText(cover.coverUrl)}, jsonb_build_object('ru', ${sqlText(cover.coverAltRu)}, 'en', ${sqlText(cover.coverAltEn)}), 0, '{"layout":"portrait","aspect_ratio":"4:5"}')
+  on conflict (post_id, sort_order) do nothing;` : "";
     return `-- ${account.displayName}, день ${post.day}: «${post.title}»
 do $oa$
 declare
@@ -117,7 +147,7 @@ begin
   end if;
   insert into public.feed_post_translations (post_id, locale, author_name, body)
   values (pid, 'ru', '${account.displayName}', ${sqlText(post.body)})
-  on conflict (post_id, locale) do update set author_name = excluded.author_name, body = excluded.body;
+  on conflict (post_id, locale) do update set author_name = excluded.author_name, body = excluded.body;${media}
   insert into public.feed_system_story_metadata (post_id, system_account_key, series_key, series_order, story_kind, evidence_status, autopost_queued)
   values (pid, '${account.systemAccountKey}', '${account.seriesKey}', ${post.day}, 'mixed', 'editorial', true)
   on conflict (post_id) do update set series_key = excluded.series_key, series_order = excluded.series_order, autopost_queued = true, updated_at = now();

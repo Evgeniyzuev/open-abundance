@@ -55,6 +55,17 @@ for (const mentor of ["mark", "alina"]) {
   days.forEach((day, index) => assert.equal(day, days[0] + index, `${mentor}: days go in order`));
 }
 
+for (const mentor of ["mark", "alina"]) {
+  for (const day of [27, 28]) {
+    const post = { ...posts[0], mentor, day };
+    const { story } = seasonStoryPayload(post);
+    assert.ok(story.coverUrl.includes(`/editorial/${mentor}-season/day-${day}-`));
+    assert.ok(story.coverAltRu && story.coverAltEn);
+    assert.ok(seasonQueueSql([post]).includes(story.coverUrl));
+  }
+}
+assert.ok(!seasonQueueSql(posts).includes("feed_post_media"));
+
 const migration = readFileSync("supabase/migrations/20261202160000_feed_autopost_series.sql", "utf8");
 assert.match(migration, /enabled boolean not null default false/, "autoposting is off until the operator turns it on");
 assert.match(migration, /cron\.schedule\(\s*'open-abundance-autopost-stories'/);

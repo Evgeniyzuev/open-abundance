@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { OPEN_AI_PROMPT_EVENT } from "@/lib/noteAiClient";
 import { InstallGuideDetails } from "@/components/InstallGuide";
@@ -191,6 +191,10 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
   const [installed, setInstalled] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [botFailed, setBotFailed] = useState(false);
+  // Founder decision 2026-12-21: one action by default (on Dec 21 only 3 of 39 finished this step); other ways on request.
+  const [showAll, setShowAll] = useState(false);
+  const [statusNonce, setStatusNonce] = useState(0);
+  const autoClaimed = useRef(false);
 
   useEffect(() => {
     const isStandalone = isStandaloneDisplay();
@@ -245,14 +249,14 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
         .catch(() => undefined);
     };
     load();
-    // Back from the bot after pressing Start: look again.
+    // Back from the bot after pressing Start (or Telegram's own permission given): look again.
     const onVisible = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [statusNonce]);
 
   function openInBrowser() {
     const url = `${window.location.origin}/?view=challenges`;
@@ -274,6 +278,26 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
     else setBotFailed(true);
   }
 
+  /** Inside the Mini App: Telegram's own one-tap permission lets the bot write; declined or missing, open the bot. */
+  function allowBot() {
+    const webApp = (window as unknown as { Telegram?: { WebApp?: { requestWriteAccess?: (callback?: (granted: boolean) => void) => void; isVersionAtLeast?: (version: string) => boolean; openTelegramLink?: (url: string) => void } } }).Telegram?.WebApp;
+    trackProductEvent("notify_quest_step", { step: "telegram_allow" });
+    if (webApp?.requestWriteAccess && (!webApp.isVersionAtLeast || webApp.isVersionAtLeast("6.9"))) {
+      try {
+        webApp.requestWriteAccess((granted) => {
+          if (granted) window.setTimeout(() => setStatusNonce((value) => value + 1), 800);
+          else if (bot?.botUrl && webApp.openTelegramLink) webApp.openTelegramLink(bot.botUrl);
+          else void openBot();
+        });
+        return;
+      } catch {
+        // Fall through to the bot chat.
+      }
+    }
+    if (bot?.linked && bot.botUrl && webApp?.openTelegramLink) webApp.openTelegramLink(bot.botUrl);
+    else void openBot();
+  }
+
   async function turnOn() {
     setPush("busy");
     try {
@@ -291,6 +315,14 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
     }
   }
 
+  // One action is enough: as soon as a not-yet-rewarded step is done, the reward is claimed and the path moves on.
+  const freshDone = rewarded ? STAY_STEPS.filter((step) => !rewarded.includes(step)).some((step) => (step === "bot" ? Boolean(bot?.canWrite) : step === "app" ? installed : subscribed || push === "on")) : false;
+  useEffect(() => {
+    if (!freshDone || showAll || claiming || autoClaimed.current) return;
+    autoClaimed.current = true;
+    onClaim();
+  }, [freshDone, showAll, claiming, onClaim]);
+
   if (!rewarded) return <p className="challenge-note">{t("app.common.loading")}</p>;
 
   // On iPhone notifications come only to the app added to the home screen; Android and computers can use the browser.
@@ -303,6 +335,44 @@ export function AppInstalledQuest({ locale, t, onClaim, claiming }: { locale: st
   const current = selected && steps.includes(selected) ? selected : steps.find(isDone) ??
     (telegram && steps.includes("bot") ? "bot" : canTurnOn && push !== "denied" && steps.includes("push") ? "push" : steps[0]);
   const done = current && isDone(current);
+  if (!showAll && current && !done) {
+    return (
+      <section className="quest-channel">
+        <p>{t("quests.stay.one.lead", { amount: money(stepReward) })}</p>
+        <p><b>{t(current === "bot" && telegram ? "quests.stay.one.botAllow" : (`quests.stay.${current}.title` as MessageKey))}</b></p>
+        {botFailed && current === "bot" ? <p role="alert">{t("quests.stay.botError")}</p> : null}
+        {current === "bot" ? (
+          telegram ? (
+            <button className="challenge-primary-action" type="button" disabled={claiming} onClick={allowBot}>{t("telegramBot.prompt.allow")}</button>
+          ) : bot ? (
+            <button className="challenge-primary-action" type="button" disabled={claiming} onClick={() => void openBot()}>
+              {t(bot.linked ? "quests.notify.openBot" : "quests.notify.linkTelegram")}
+            </button>
+          ) : <p className="challenge-note">{t("quests.notify.noTelegram")}</p>
+        ) : null}
+        {current === "push" ? (
+          <>
+            <button className="challenge-primary-action" type="button" disabled={push === "busy" || claiming} onClick={() => void turnOn()}>
+              {push === "busy" ? t("app.common.loading") : t("quests.notify.turnOn")}
+            </button>
+            {push === "denied" ? <p className="challenge-error">{t("quests.notify.denied")}</p> : null}
+            {push === "failed" ? <p className="challenge-error">{t("quests.notify.failed")}</p> : null}
+          </>
+        ) : null}
+        {current === "app" ? (
+          telegram ? (
+            <button className="challenge-primary-action" type="button" onClick={openInBrowser}>{t("quests.install.openBrowser")}</button>
+          ) : (
+            <>
+              <InstallGuideDetails open installPromptAvailable={installPromptAvailable} isDesktop={desktop} locale={locale} t={t} onInstall={() => { void promptPwaInstall(); }} />
+              <p className="challenge-note">{t("quests.stay.app.openFromIcon")}</p>
+            </>
+          )
+        ) : null}
+        <button className="text-button" type="button" onClick={() => setShowAll(true)}>{t("quests.stay.one.other")}</button>
+      </section>
+    );
+  }
   return (
     <section className="quest-channel">
       <p>{t("quests.stay.choose", { amount: money(stepReward) })}</p>

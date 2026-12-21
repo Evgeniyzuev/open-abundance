@@ -6,6 +6,7 @@ import InstallAppPrompt from "@/components/InstallAppPrompt";
 import PublicIntro from "@/components/PublicIntro";
 import PushReminderPrompt from "@/components/PushReminderPrompt";
 import TelegramBotPrompt from "@/components/TelegramBotPrompt";
+import TelegramStartNudge from "@/components/TelegramStartNudge";
 import TimezoneSync from "@/components/TimezoneSync";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import ShareTargetBootstrap from "@/components/ShareTargetBootstrap";
@@ -58,6 +59,7 @@ export default function Home() {
         <AlinaReturn />
         <PushReminderPrompt />
         <TelegramBotPrompt />
+        <TelegramStartNudge />
         <OnboardingGate>
           <AppNavigation />
         </OnboardingGate>

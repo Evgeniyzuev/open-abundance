@@ -1181,3 +1181,34 @@
 .mentor-options { display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center; }
 .mentor-options .secondary-button { flex:1 1 124px; line-height:1.24; padding:10px; }
 .mentor-options .text-button { font-size:.87rem; min-height:38px; }
+
+/* «Первые деньги с ИИ за 14 дней» on Path (components/FirstMoneyRoute.tsx). */
+.first-money { display: grid; gap: 8px; border-radius: 20px; padding: 14px; background: var(--surface); box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.35); border: 1px solid rgba(245, 197, 66, 0.45); }
+.first-money p { margin: 0; line-height: 1.42; font-size: 0.94rem; }
+.first-money small { color: var(--muted); line-height: 1.4; }
+.first-money .path-eyebrow { display: inline-flex; align-items: center; gap: 6px; color: #8a6200; }
+:root[data-theme="dark"] .first-money .path-eyebrow { color: #f5c542; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .first-money .path-eyebrow { color: #f5c542; } }
+.first-money-title { font-size: 1.15rem; line-height: 1.25; }
+.first-money-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.first-money-fold { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.first-money-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.first-money-bar b { height: 6px; border-radius: 6px; background: var(--line); }
+.first-money-bar b.done { background: #34c759; }
+.first-money-bar b.current { background: #f5c542; }
+.first-money-preview { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-size: 0.92rem; }
+.first-money-options { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.first-money-options .secondary-button { flex: 1 1 130px; line-height: 1.24; padding: 10px; }
+.first-money-options .text-button { display: inline-flex; align-items: center; gap: 6px; font-size: 0.87rem; min-height: 38px; }
+.first-money .challenge-primary-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.first-money-pitch { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; }
+.first-money-list-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; border: 0; background: transparent; padding: 4px 0; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
+.first-money-list-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.first-money-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.first-money-steps button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; width: 100%; min-height: 40px; border: 0; border-radius: 12px; padding: 6px 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.first-money-steps li.current button { background: rgba(245, 197, 66, 0.14); font-weight: 800; }
+.first-money-steps li.done button { color: var(--muted); }
+.first-money-steps li.done svg { color: #34c759; }
+.first-money-note { display: block; }
+.first-money-entry { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 46px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 16px; padding: 8px 14px; background: var(--surface); color: var(--text); font: inherit; font-weight: 800; text-align: left; cursor: pointer; }
+.first-money-entry span { display: inline-flex; align-items: center; gap: 8px; }

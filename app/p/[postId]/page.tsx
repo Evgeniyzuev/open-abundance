@@ -62,16 +62,18 @@ export async function generateMetadata({ params }: { params: { postId: string } 
   };
 }
 
-export default async function SharedPostPage({ params }: { params: { postId: string } }) {
+export default async function SharedPostPage({ params, searchParams }: { params: { postId: string }; searchParams?: Record<string, string | string[] | undefined> }) {
+  // A link shared from the feed carries the sharer's invitation (?ref=<code>); it is kept on the way into the app.
+  const ref = typeof searchParams?.ref === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(searchParams.ref) ? searchParams.ref : null;
   const post = await loadPublicPost(params.postId);
   if (!post) {
     // Mention links point here for every kind of post; anything but a shared link opens as a discussion.
-    if (await isOtherPublicPost(params.postId)) redirect(`/d/${params.postId}`);
+    if (await isOtherPublicPost(params.postId)) redirect(`/d/${params.postId}${ref ? `?ref=${ref}` : ""}`);
     notFound();
   }
   const title = post.title || post.sourceTitle || "Shared material";
   return <main className="public-shared-post">
-    <header><a href="/">Open Abundance</a><span>{post.authorName ?? "Open Abundance member"}</span></header>
+    <header><a href={ref ? `/?ref=${ref}` : "/"}>Open Abundance</a><span>{post.authorName ?? "Open Abundance member"}</span></header>
     <article>
       {post.thumbnailUrl ? <Image className="public-shared-post-cover" src={post.thumbnailUrl} alt="" width={1200} height={630} unoptimized /> : null}
       <h1>{title}</h1>

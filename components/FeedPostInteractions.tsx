@@ -3,8 +3,10 @@
 import { ChevronDown, ChevronUp, CornerDownRight, Heart, MessageCircle, Repeat2, Send, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import MentionText from "@/components/MentionText";
+import VideoShareSheet, { feedPostVideo } from "@/components/VideoShareSheet";
 import { trackClientEvent } from "@/lib/clientAnalytics";
 import { COMMENT_MAX_CHARS, discussionPath } from "@/lib/feedComments";
+import { cachedInviteCode, loadMyInviteCode, withInviteCode } from "@/lib/myInviteCode";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
 import type { FeedPost } from "@/lib/socialFeed";
 import { storyQuestion } from "@/lib/storyComments";
@@ -57,6 +59,8 @@ export default function FeedPostInteractions({
   const scrolledRef = useRef(false);
   const [mirrorUrl, setMirrorUrl] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
+  const [videoShareOpen, setVideoShareOpen] = useState(false);
+  const video = feedPostVideo(post);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,11 +119,19 @@ export default function FeedPostInteractions({
   }
 
   async function sharePost() {
-    const url = post.post_type === "external_link"
+    // A video goes out as a file with the sharer's QR at the end (TikTok, Instagram, YouTube).
+    if (video) {
+      setVideoShareOpen(true);
+      return;
+    }
+    // Every shared link carries the sharer's invitation, so a reader who signs up is counted as theirs.
+    const inviteCode = cachedInviteCode(currentUserId) ?? await loadMyInviteCode(currentUserId);
+    const plainUrl = post.post_type === "external_link"
       ? `${window.location.origin}/p/${post.id}`
       : post.author_user_id
         ? `${window.location.origin}/u/${post.author_user_id}/blog?post=${post.id}`
         : `${window.location.origin}${discussionPath(post.id)}`;
+    const url = withInviteCode(plainUrl, inviteCode);
     const shareText = post.body?.trim() || t("social.post.detail");
     const method = typeof navigator.share === "function" ? "native" : "copy";
     try {
@@ -217,7 +229,7 @@ export default function FeedPostInteractions({
           <Repeat2 size={16} />
           <span>{t("social.feed.repost")}</span>
         </button>
-        <button type="button" disabled={saving} onClick={() => { void sharePost(); }}>
+        <button type="button" disabled={saving} onPointerDown={() => { void loadMyInviteCode(currentUserId); }} onClick={() => { void sharePost(); }}>
           <Share2 size={16} />
           <span>{t("social.feed.share")}</span>
         </button>
@@ -287,6 +299,7 @@ export default function FeedPostInteractions({
         </div>
       ) : null}
       {error ? <small className="finance-error">{error}</small> : null}
+      {videoShareOpen && video ? <VideoShareSheet post={post} video={video} onClose={() => setVideoShareOpen(false)} /> : null}
     </section>
   );
 }

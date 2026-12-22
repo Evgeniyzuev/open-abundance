@@ -32,6 +32,7 @@ import {
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { FirstStepQuest } from "@/components/QuestScenes";
 import { readLocalGuest } from "@/lib/guestIdentity";
+import { readPendingPayTo, type PendingPayTo } from "@/lib/payToLink";
 import {
   clearGuestQuest,
   consumeOpenQuestsAfterAuth,
@@ -77,6 +78,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const { applyServerData, authResolved, holdLevelUps, locale, profile, t, user } = useUserContext();
   const [onboardingSeen, setOnboardingSeen] = useState<boolean | null>(null);
   const [onboardingLocale, setOnboardingLocale] = useState<OnboardingLocale | null>(null);
+  // A guest who came by a payment link (/pay/@nick) goes straight to sign-in, with the transfer named above it.
+  const [pendingPay, setPendingPay] = useState<PendingPayTo | null>(null);
   const [registrationReward, setRegistrationReward] = useState<RegistrationReward | null>(null);
   const rewardShownRef = useRef(false);
   rewardShownRef.current = Boolean(registrationReward);
@@ -152,6 +155,9 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setOnboardingLocale(detectPreferredOnboardingLocale());
+    // PayToEntry saves the link a moment earlier in the same commit; read it after that.
+    const timer = window.setTimeout(() => setPendingPay(readPendingPayTo()), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const profileCompleted = hasCompletedFirstExperience(profile);
@@ -196,9 +202,20 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
   if (onboardingLocale === null) return <StartupRecovery />;
 
+  const payBanner = pendingPay ? (
+    <div role="status" style={{ margin: "12px auto 0", maxWidth: 520, padding: "12px 16px", borderRadius: 16, background: "var(--surface)", border: "1px solid var(--line-subtle)", textAlign: "center", fontWeight: 700 }}>
+      {onboardingLocale === "ru"
+        ? `Войдите, чтобы перевести${pendingPay.amount ? ` $${pendingPay.amount}` : ""} @${pendingPay.nickname} без комиссии. Перевод сохранится.`
+        : `Sign in to send${pendingPay.amount ? ` $${pendingPay.amount}` : ""} to @${pendingPay.nickname} with no fee. The transfer is kept.`}
+    </div>
+  ) : null;
+
   return (
+    <>
+    {payBanner}
     <OnboardingApp
-      initialStep={onboardingSeen || authScreenRequested ? "auth" : "quest"}
+      key={pendingPay ? "pay" : "default"}
+      initialStep={pendingPay || onboardingSeen || authScreenRequested ? "auth" : "quest"}
       locale={onboardingLocale}
       onLocaleChange={async (nextLocale) => {
         storeOnboardingLocalePreference(nextLocale);
@@ -214,6 +231,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       onEmailOtpRequest={requestEmailOtp}
       onEmailOtpVerify={verifyEmailOtp}
     />
+    </>
   );
 }
 

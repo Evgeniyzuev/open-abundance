@@ -1,4 +1,5 @@
 import type { QuestMotive } from "@/lib/questPath";
+import { isPayFlowActive } from "@/lib/payToLink";
 
 /**
  * "First step" and "First wish" played by a guest in onboarding, before sign-in. The answers wait on this device and
@@ -65,6 +66,8 @@ export function consumeOpenQuestsAfterAuth(): boolean {
 
 export function openQuestsTab(): void {
   if (typeof window === "undefined") return;
+  // A person who came to pay by a link goes to the transfer, not to the quests.
+  if (isPayFlowActive()) return;
   const url = new URL(window.location.href);
   url.searchParams.set("view", "challenges");
   url.searchParams.delete("auth");

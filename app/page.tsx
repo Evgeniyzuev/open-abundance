@@ -3,6 +3,7 @@ import AppNavigation from "@/components/AppNavigation";
 import GrowthAnalytics from "@/components/GrowthAnalytics";
 import { OnboardingGate } from "@/components/OnboardingApp";
 import InstallAppPrompt from "@/components/InstallAppPrompt";
+import PayToEntry from "@/components/PayToEntry";
 import PublicIntro from "@/components/PublicIntro";
 import PushReminderPrompt from "@/components/PushReminderPrompt";
 import TelegramBotPrompt from "@/components/TelegramBotPrompt";
@@ -60,6 +61,7 @@ export default function Home() {
         <PushReminderPrompt />
         <TelegramBotPrompt />
         <TelegramStartNudge />
+        <PayToEntry />
         <OnboardingGate>
           <AppNavigation />
         </OnboardingGate>

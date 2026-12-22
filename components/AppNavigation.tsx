@@ -7,7 +7,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import HumanityCard from "@/components/HumanityCard";
 import PayRequestEntry from "@/components/PayRequestEntry";
-import PayToEntry from "@/components/PayToEntry";
 import ArtifactWatcher from "@/components/ArtifactWatcher";
 import ReferralRewardNotice from "@/components/ReferralRewardNotice";
 import { Backpack, BookOpen, CheckSquare, CircleUserRound, Compass, FileText, Hammer, Flame, Heart, HelpCircle, House, Map, MoreHorizontal, MessageCircle, Newspaper, Rocket, Route, ShoppingBag, Sparkles, Trophy, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
@@ -989,7 +988,6 @@ export default function AppNavigation() {
         {!showHome && !showIdeas && !showNotes && !showWishes && !showChecks && !showMap && !showResults && !showChallenges && !showWallet && !showPeople ? <PlaceholderScreen title={currentTitle} /> : null}
       </section>
       <PayRequestEntry />
-      <PayToEntry />
       <ReferralRewardNotice />
       <ArtifactWatcher />
       <BottomTabBar

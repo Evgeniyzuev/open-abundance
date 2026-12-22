@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 type Payee = { user_id: string; username: string; display_name: string | null; avatar_url: string | null; level: number };
 
 const PRESETS = ["1", "3", "5", "10", "25"];
+// Inputs keep to the card width on narrow phones (their default size is wider than a 320 px screen).
+const INPUT_STYLE = { width: "100%", minWidth: 0, boxSizing: "border-box" } as const;
 
 const LABELS = {
   ru: {
@@ -22,7 +24,7 @@ const LABELS = {
     submit: "Перевести без комиссии",
     howTitle: "Как это работает",
     steps: [
-      "Вход за минуту: Telegram, Google или почта.",
+      "Вход за минуту: Google или почта, а в Telegram-приложении OA сразу.",
       "Если на Wallet не хватает, пополните любым доступным способом: криптой (USDT, TON), через CryptoBot или у другого участника (P2P). После пополнения перевод откроется сам.",
       "Перевод внутри Open Abundance идёт без комиссии, получатель сразу видит его и ваше сообщение."
     ],
@@ -37,7 +39,7 @@ const LABELS = {
     submit: "Send with no fee",
     howTitle: "How it works",
     steps: [
-      "Sign in within a minute: Telegram, Google or email.",
+      "Sign in within a minute: Google or email; inside the OA Telegram app you are already in.",
       "If your Wallet is short, top it up any available way: crypto (USDT, TON), CryptoBot or another member (P2P). The transfer reopens after the top-up.",
       "Transfers inside Open Abundance have no fee; the recipient sees the payment and your message right away."
     ],
@@ -121,7 +123,7 @@ export default async function PayToPage({ params, searchParams }: { params: { us
           <p>@{payee.username}{payee.level ? ` · ${labels.level(payee.level)}` : ""}</p>
         </div>
 
-        <form action="/" method="get" style={{ display: "grid", gap: 14 }}>
+        <form action="/" method="get" style={{ display: "grid", gap: 14, minWidth: 0 }}>
           <input type="hidden" name="view" value="wallet.wallet" />
           <input type="hidden" name="payto" value={payee.username} />
           <input type="hidden" name="utm_source" value="payto" />
@@ -139,11 +141,11 @@ export default async function PayToPage({ params, searchParams }: { params: { us
           </div>
           <label className="topup-field">
             <span>{labels.amount}</span>
-            <input name="amount" type="text" inputMode="decimal" defaultValue={amount} placeholder="5" pattern="\d{1,6}([.,]\d{1,2})?" />
+            <input name="amount" type="text" inputMode="decimal" defaultValue={amount} placeholder="5" pattern="\d{1,6}([.,]\d{1,2})?" style={INPUT_STYLE} />
           </label>
           <label className="topup-field">
             <span>{labels.note}</span>
-            <input name="note" type="text" maxLength={PAY_TO_NOTE_MAX} defaultValue={note} placeholder={labels.notePlaceholder} />
+            <input name="note" type="text" maxLength={PAY_TO_NOTE_MAX} defaultValue={note} placeholder={labels.notePlaceholder} style={INPUT_STYLE} />
           </label>
           <button className="challenge-primary-action" type="submit">{labels.submit}</button>
         </form>

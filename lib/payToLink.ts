@@ -112,6 +112,27 @@ export function savePendingPayTo(pending: Omit<PendingPayTo, "savedAt">): void {
   }
 }
 
+/** A payment link is being followed: the app should not jump to the quests after sign-in. */
+const PAY_FLOW_KEY = "oa-payto-flow";
+const PAY_FLOW_TTL_MS = 30 * 60_000;
+
+export function markPayFlow(): void {
+  try {
+    window.localStorage.setItem(PAY_FLOW_KEY, String(Date.now()));
+  } catch {
+    // The quests may then open first; the transfer still waits in the Wallet.
+  }
+}
+
+export function isPayFlowActive(): boolean {
+  try {
+    const at = Number(window.localStorage.getItem(PAY_FLOW_KEY) ?? "0");
+    return at > 0 && Date.now() - at < PAY_FLOW_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function clearPendingPayTo(): void {
   try {
     window.localStorage.removeItem(PENDING_PAY_TO_KEY);

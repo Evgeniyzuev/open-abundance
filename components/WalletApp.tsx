@@ -22,6 +22,7 @@ import { formatAdaptiveMoney, formatMoney } from "@/lib/moneyFormat";
 import { normalizeMarketplaceRating } from "@/lib/marketplaceRating";
 import { trackClientEvent } from "@/lib/clientAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
+import { clearPendingPayTo, payToFromSearch, readPendingPayTo, savePendingPayTo, shouldOpenPendingPayTo, type PendingPayTo } from "@/lib/payToLink";
 import type { Tables } from "@/lib/database.types";
 import { useWalletFees } from "@/lib/useWalletFees";
 import { ExchangeOfferDialog } from "@/components/MarketExchange";
@@ -88,6 +89,7 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
   const [usdtWithdrawOpen, setUsdtWithdrawOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [payTo, setPayTo] = useState<WalletRecipient | null>(null);
+  const [payToIntent, setPayToIntent] = useState<{ amount: string | null; note: string | null; afterTopup: boolean } | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [marketListings, setMarketListings] = useState<MarketplaceListing[] | null>(null);
   const [exchangeTargetId, setExchangeTargetId] = useState<string | null>(null);
@@ -115,32 +117,42 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
   const questReturnRef = useRef(false);
   const questReturnBannerRef = useRef<HTMLDivElement | null>(null);
 
-  // A link /pay/@nickname arrives as ?payto=nickname (kept across sign-in): open the transfer with that person.
+  // A personal payment link (/pay/@nickname, lib/payToLink.ts) is kept across sign-in: open the transfer with
+  // that person, amount and message. If the payer went to top up, reopen it once the balance covers the amount.
+  const transferOpenRef = useRef(false);
+  transferOpenRef.current = transferOpen;
+  const walletBalance = wallet ? Number(wallet.balance) : null;
   useEffect(() => {
-    if (!active || !user || !wallet) return;
-    const key = "oa-pending-payto";
-    let nickname = "";
+    if (!active || !user || walletBalance === null || transferOpenRef.current) return;
+    let pending: PendingPayTo | null = null;
     try {
-      const url = new URL(window.location.href);
-      nickname = (url.searchParams.get("payto") ?? window.sessionStorage.getItem(key) ?? "").toLowerCase().replace(/^@+/, "");
-      if (url.searchParams.has("payto")) {
-        url.searchParams.delete("payto");
-        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
-      }
-      window.sessionStorage.removeItem(key);
+      pending = payToFromSearch(window.location.search, Date.now()) ?? readPendingPayTo();
     } catch { return; }
-    if (!/^[a-z][a-z0-9]{4,23}$/.test(nickname)) return;
+    if (!pending || !shouldOpenPendingPayTo(pending, walletBalance)) return;
+    const intent = pending;
+    clearPendingPayTo();
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetchWithSupabaseAuth(`/api/wallet/recipients/search?q=${encodeURIComponent(nickname)}`, { cache: "no-store" }, { authRequired: true });
+        const response = await fetchWithSupabaseAuth(`/api/wallet/recipients/search?q=${encodeURIComponent(intent.nickname)}`, { cache: "no-store" }, { authRequired: true });
         const payload = (await response.json()) as { people?: WalletRecipient[] };
-        const person = payload.people?.find((item) => item.username === nickname);
-        if (person && !cancelled) { setPayTo(person); setTransferOpen(true); }
+        const person = payload.people?.find((item) => item.username === intent.nickname);
+        if (person && !cancelled) {
+          setPayTo(person);
+          setPayToIntent({ amount: intent.amount, note: intent.note, afterTopup: intent.awaitingTopup });
+          setTransferOpen(true);
+        }
       } catch { /* the transfer can still be opened by hand */ }
     })();
     return () => { cancelled = true; };
-  }, [active, user, wallet]);
+  }, [active, user, walletBalance]);
+
+  // Another screen (a payment request without enough money) asks to open the top-up menu.
+  useEffect(() => {
+    const open = () => setDepositMethodOpen(true);
+    window.addEventListener("oa:open-deposit", open);
+    return () => window.removeEventListener("oa:open-deposit", open);
+  }, []);
 
   // CryptoBot top-up appears in the deposit menu only when the provider is switched on.
   useEffect(() => {
@@ -1160,7 +1172,18 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
           t={t}
           wallet={wallet}
           initialRecipient={payTo}
-          onClose={() => { setTransferOpen(false); setPayTo(null); }}
+          initialAmount={payToIntent?.amount ?? null}
+          initialNote={payToIntent?.note ?? null}
+          resumedAfterTopup={payToIntent?.afterTopup ?? false}
+          onTopUp={(recipient, amount, note) => {
+            // Remember the started transfer, go top up; the effect above reopens it when the money arrives.
+            if (recipient?.username) savePendingPayTo({ nickname: recipient.username, amount, note, awaitingTopup: true });
+            setTransferOpen(false);
+            setPayTo(null);
+            setPayToIntent(null);
+            setDepositMethodOpen(true);
+          }}
+          onClose={() => { setTransferOpen(false); setPayTo(null); setPayToIntent(null); }}
           onSuccess={handleTransferSuccess}
         />
       ) : null}

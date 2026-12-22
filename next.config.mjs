@@ -8,12 +8,10 @@ const nextConfig = {
       // The invitation link opens the person's blog first.
       { source: "/@:username/blog", destination: "/u/by-username/:username/blog" },
       // The member's public workshop: their listings for guests.
-      { source: "/@:username/shop", destination: "/s/:username" }
+      { source: "/@:username/shop", destination: "/s/:username" },
+      // A person's permanent payment page (QR for a stream page or a till); its form opens the app's transfer.
+      { source: "/pay/@:username", destination: "/payto/:username" }
     ];
-  },
-  async redirects() {
-    // A payment link to a person. A redirect, not a rewrite: the client reads the query from the address bar.
-    return [{ source: "/pay/@:username", destination: "/?view=wallet.wallet&payto=:username", permanent: false }];
   },
   async headers() {
     return [

@@ -3,7 +3,7 @@
 
 export type ScannedPayload =
   | { kind: "ton"; address: string; amountNano?: string; comment?: string }
-  | { kind: "nick"; nickname: string }
+  | { kind: "nick"; nickname: string; amount?: string; note?: string }
   | { kind: "user"; userId: string }
   | { kind: "pay"; requestId: string }
   | { kind: "unknown" };
@@ -42,7 +42,17 @@ export function parseScanned(input: string): ScannedPayload {
   }
 
   const person = path.match(/^\/(?:pay\/)?@([A-Za-z0-9]+)\/?$/);
-  if (person && NICKNAME.test(person[1].toLowerCase())) return { kind: "nick", nickname: person[1].toLowerCase() };
+  if (person && NICKNAME.test(person[1].toLowerCase())) {
+    // A permanent payment link can carry a fixed amount and a purpose: /pay/@nick?amount=5&note=Coffee
+    const amount = url.searchParams.get("amount")?.trim().replace(",", ".") ?? "";
+    const note = (url.searchParams.get("note") ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+    return {
+      kind: "nick",
+      nickname: person[1].toLowerCase(),
+      ...(/^\d{1,6}(?:\.\d{1,2})?$/.test(amount) && Number(amount) > 0 ? { amount: String(Number(amount)) } : {}),
+      ...(note ? { note } : {})
+    };
+  }
 
   const user = path.match(/^\/u\/([0-9a-fA-F-]{36})\/?$/);
   if (user && UUID.test(user[1])) return { kind: "user", userId: user[1].toLowerCase() };

@@ -50,3 +50,8 @@ assert.match(scanner, /track\.stop\(\)/, "the camera is released when the scanne
 assert.match(scanner, /type="file"/, "a picture can be used when the camera is not allowed");
 
 console.log("qr payload contract ok");
+
+// A permanent payment link carries an optional amount and purpose.
+assert.deepEqual(parseScanned("https://open-abundance.vercel.app/pay/@ivan4821?amount=5&note=%D0%9A%D0%BE%D1%84%D0%B5"), { kind: "nick", nickname: "ivan4821", amount: "5", note: "Кофе" });
+assert.deepEqual(parseScanned("https://open-abundance.vercel.app/pay/@ivan4821?amount=-3"), { kind: "nick", nickname: "ivan4821" });
+console.log("qr payload: payment link amount ok");

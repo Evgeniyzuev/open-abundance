@@ -4,11 +4,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
 import type { Database, Tables } from "@/lib/database.types";
 import { isUuid } from "@/lib/uuid";
+import { cleanPayToNote } from "@/lib/payToLink";
 
 type TransferRequest = {
   amount?: number;
   idempotencyKey?: string;
   recipientUserId?: string;
+  /** Optional message to the recipient (a donation note, an order number); shown in their notification. */
+  note?: string;
 };
 
 type WalletRow = Tables<"wallet_accounts">;
@@ -168,6 +171,28 @@ export async function POST(request: NextRequest) {
   if (ledgerError) return jsonResponse({ error: ledgerError.message }, { status: 500 });
   const canonicalSourceId = ledgerRows?.find((row) => row.id === transferRow?.sender_wallet_ledger_id)?.source_id ?? sourceId;
   const senderLedger = ledgerRows?.find((row) => row.id === transferRow?.sender_wallet_ledger_id);
+  // The recipient learns about the money at once (push, Telegram copy, inbox). The idempotency key ties the
+  // notice to the ledger entry, so a retried transfer does not notify twice. A failed notice never fails the transfer.
+  const note = cleanPayToNote(body.note);
+  try {
+    const { data: senderProfile } = await supabase.from("user_profiles").select("display_name,username").eq("user_id", user.id).maybeSingle();
+    const senderName = senderProfile?.display_name || (senderProfile?.username ? `@${senderProfile.username}` : "Участник");
+    await (supabase as any).rpc("create_notification_event", {
+      p_event_type: "wallet.transfer_received",
+      p_category: "wallet",
+      p_source_type: "wallet_transfer",
+      p_source_id: canonicalSourceId,
+      p_title: "Перевод получен",
+      p_body: `${senderName}: $${amount}${note ? ` · ${note}` : ""}`.slice(0, 500),
+      p_deep_link: "/?view=wallet.wallet",
+      p_recipient_user_ids: [recipientUserId],
+      p_idempotency_key: `wallet-transfer-received:${canonicalSourceId}`,
+      p_metadata: { amount, note, sender_user_id: user.id }
+    });
+  } catch (notifyError) {
+    console.warn("Wallet transfer notification failed", notifyError);
+  }
+
   const response: TransferResponse = {
     transfer: {
       amount,

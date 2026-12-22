@@ -10,6 +10,8 @@ import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { isUuid } from "@/lib/uuid";
 
 const PENDING_KEY = "oa-pending-payment-request";
+/** Amount the payer went to top up for; the confirmation reopens once the Wallet covers it. */
+const TOPUP_KEY = "oa-pending-payment-request-topup";
 
 type RequestView = {
   request: { id: string; amount: number; note: string | null; status: "open" | "paid" | "cancelled" | "expired"; isOwn: boolean; paidByMe: boolean };
@@ -22,12 +24,14 @@ type RequestView = {
  * on the confirmation after logging in.
  */
 export default function PayRequestEntry() {
-  const { t, locale, user, refreshUserData } = useUserContext();
+  const { t, locale, user, wallet, refreshUserData } = useUserContext();
+  const balance = wallet ? Number(wallet.balance) : null;
   const [requestId, setRequestId] = useState<string | null>(null);
   const [view, setView] = useState<RequestView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const [paid, setPaid] = useState(false);
+  const [short, setShort] = useState(false);
 
   useEffect(() => {
     try {
@@ -42,12 +46,33 @@ export default function PayRequestEntry() {
     if (!user) return;
     try {
       const pending = window.sessionStorage.getItem(PENDING_KEY);
-      if (pending && isUuid(pending)) setRequestId(pending);
+      if (!pending || !isUuid(pending)) return;
+      const waitingFor = Number(window.sessionStorage.getItem(TOPUP_KEY) ?? "0");
+      if (waitingFor > 0) {
+        if (balance === null || balance + 1e-9 < waitingFor) return;
+        window.sessionStorage.removeItem(TOPUP_KEY);
+      }
+      setRequestId(pending);
     } catch {
       const fromUrl = new URLSearchParams(window.location.search).get("pay");
       if (fromUrl && isUuid(fromUrl)) setRequestId(fromUrl);
     }
-  }, [user]);
+  }, [user, balance]);
+
+  // Not enough money: keep the request, open the Wallet top-up, come back here when the money arrives.
+  function topUp() {
+    if (!view) return;
+    try {
+      window.sessionStorage.setItem(TOPUP_KEY, String(view.request.amount));
+    } catch {
+      // Without storage the payer reopens the link after topping up.
+    }
+    setRequestId(null);
+    setView(null);
+    setError(null);
+    window.dispatchEvent(new CustomEvent("oa:open-tab", { detail: { main: "wallet", sub: "wallet" } }));
+    window.setTimeout(() => window.dispatchEvent(new Event("oa:open-deposit")), 0);
+  }
 
   useEffect(() => {
     if (!requestId) return;
@@ -55,6 +80,7 @@ export default function PayRequestEntry() {
     setView(null);
     setError(null);
     setPaid(false);
+    setShort(false);
     void (async () => {
       try {
         const response = await fetchWithSupabaseAuth(`/api/wallet/requests/${requestId}`, { cache: "no-store" }, { authRequired: true });
@@ -76,6 +102,7 @@ export default function PayRequestEntry() {
     setView(null);
     try {
       window.sessionStorage.removeItem(PENDING_KEY);
+      window.sessionStorage.removeItem(TOPUP_KEY);
       const url = new URL(window.location.href);
       if (url.searchParams.has("pay")) {
         url.searchParams.delete("pay");
@@ -95,6 +122,7 @@ export default function PayRequestEntry() {
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) {
         const message = payload.error ?? "";
+        if (message.includes("Insufficient")) setShort(true);
         setError(message.includes("Insufficient") ? t("pay.confirm.insufficient") : message.includes("already paid") ? t("pay.confirm.alreadyPaid") : t("pay.confirm.failed"));
         return;
       }
@@ -138,6 +166,9 @@ export default function PayRequestEntry() {
         {error ? <p className="topup-error">{error}</p> : null}
         <div className="topup-modal-actions">
           <button className="text-button" type="button" onClick={close}>{paid || blocked || error ? t("app.common.close") : t("app.common.cancel")}</button>
+          {view && (short || (balance !== null && balance + 1e-9 < view.request.amount)) && !paid && !blocked ? (
+            <button className="secondary-button" type="button" onClick={topUp}>{t("wallet.transfer.topUp")}</button>
+          ) : null}
           {view && !paid && !blocked ? (
             <button className="challenge-primary-action" type="button" disabled={paying} onClick={() => void pay()}>
               {paying ? t("app.common.loading") : t("pay.confirm.pay", { amount: formatAdaptiveMoney(view.request.amount, locale) })}

@@ -7,6 +7,7 @@ import { useUserContext } from "@/components/UserProvider";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
 import { formatAdaptiveMoney } from "@/lib/moneyFormat";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
+import { payToLink } from "@/lib/payToLink";
 
 type PaymentRequest = {
   id: string;
@@ -21,7 +22,11 @@ type Props = { locale: AppLocale; onClose: () => void };
 
 /** Ask someone to pay a fixed amount: creates a link and QR, lists own requests. */
 export default function PaymentRequestModal({ locale, onClose }: Props) {
-  const { t } = useUserContext();
+  const { t, profile } = useUserContext();
+  const [permanentCopied, setPermanentCopied] = useState(false);
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const permanentLink = profile?.username && origin ? payToLink(origin, profile.username) : null;
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [created, setCreated] = useState<PaymentRequest | null>(null);
@@ -102,6 +107,35 @@ export default function PaymentRequestModal({ locale, onClose }: Props) {
     <Sheet bare className="small" titleId="pay-request-title" onClose={onClose} style={{ maxHeight: "90vh", overflowY: "auto" }}>
         <h2 id="pay-request-title">{t("pay.request.title")}</h2>
 
+        {!created ? (
+          <section className="payment-request-share" aria-label={t("pay.permanent.title")} style={{ marginBottom: 16 }}>
+            <h3 style={{ margin: "0 0 4px" }}>{t("pay.permanent.title")}</h3>
+            {permanentLink ? (
+              <>
+                <p className="transfer-muted">{t("pay.permanent.hint")}</p>
+                <div style={{ display: "grid", placeItems: "center", margin: "8px 0" }}>
+                  <QRCodeSVG value={permanentLink} size={160} includeMargin />
+                </div>
+                <p className="transfer-muted" style={{ overflowWrap: "anywhere" }}>{permanentLink}</p>
+                <div className="topup-modal-actions">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => void navigator.clipboard.writeText(permanentLink).then(() => setPermanentCopied(true), () => setPermanentCopied(false))}
+                  >
+                    {permanentCopied ? t("pay.request.copied") : t("pay.request.copy")}
+                  </button>
+                  <a className="challenge-primary-action" href={permanentLink} target="_blank" rel="noreferrer" style={{ textDecoration: "none", textAlign: "center" }}>{t("pay.permanent.open")}</a>
+                </div>
+                <p className="transfer-muted">{t("pay.permanent.amountHint")}</p>
+              </>
+            ) : (
+              <p className="transfer-muted">{t("pay.permanent.noNick")}</p>
+            )}
+            <h3 style={{ margin: "16px 0 0" }}>{t("pay.permanent.exactTitle")}</h3>
+          </section>
+        ) : null}
+
         {created ? (
           <div className="payment-request-share">
             <p><strong>{formatAdaptiveMoney(Number(created.amount), locale)}</strong>{created.note ? ` · ${created.note}` : ""}</p>
@@ -120,7 +154,7 @@ export default function PaymentRequestModal({ locale, onClose }: Props) {
           <>
             <div className="topup-field">
               <span>{t("pay.request.amount")}</span>
-              <input type="text" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(null); }} placeholder="0" autoFocus />
+              <input type="text" inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(null); }} placeholder="0" />
             </div>
             <div className="topup-field">
               <span>{t("pay.request.note")}</span>

@@ -989,6 +989,10 @@ export function WalletTransferModal({
   t,
   wallet,
   initialRecipient,
+  initialAmount,
+  initialNote,
+  resumedAfterTopup,
+  onTopUp,
   onClose,
   onSuccess
 }: {
@@ -996,10 +1000,18 @@ export function WalletTransferModal({
   t: TFunction;
   wallet: WalletRow;
   initialRecipient?: WalletRecipient | null;
+  /** Filled in from a personal payment link (/pay/@nick?amount=5&note=...). */
+  initialAmount?: string | null;
+  initialNote?: string | null;
+  /** The payer came back after topping up for this transfer. */
+  resumedAfterTopup?: boolean;
+  /** Not enough money: go top up and come back to this transfer. */
+  onTopUp?: (recipient: WalletRecipient | null, amount: string | null, note: string | null) => void;
   onClose: () => void;
   onSuccess: (newWallet: Tables<"wallet_accounts">) => Promise<void>;
 }) {
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(initialAmount ?? "");
+  const [note, setNote] = useState(initialNote ?? "");
   const [contacts, setContacts] = useState<WalletTransferContact[] | null>(null);
   const [contactsError, setContactsError] = useState<string | null>(null);
   const [recipientUserId, setRecipientUserId] = useState(initialRecipient?.user_id ?? "");
@@ -1045,6 +1057,7 @@ export function WalletTransferModal({
   const selectedContact = (contacts ?? []).find((contact) => contact.contact_user_id === recipientUserId);
   const recipientResolved = Boolean(selectedContact?.profile || recipientPreview?.user_id === recipientUserId.trim());
   const isValid = validRecipient && recipientResolved && Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= wallet.balance;
+  const shortfall = Number.isFinite(parsedAmount) && parsedAmount > Number(wallet.balance) ? parsedAmount - Number(wallet.balance) : 0;
 
   async function resolveRecipient() {
     const value = recipientUserId.trim();
@@ -1074,6 +1087,8 @@ export function WalletTransferModal({
         if (!person) { setError(t("scan.noPerson")); return; }
         setRecipientUserId(person.user_id);
         setRecipientPreview(person);
+        if (scanned.amount) setAmount(scanned.amount);
+        if (scanned.note) setNote(scanned.note);
       } else if (scanned.kind === "user") {
         const person = await loadWalletRecipient(scanned.userId);
         setRecipientUserId(person.user_id);
@@ -1110,7 +1125,8 @@ export function WalletTransferModal({
         body: JSON.stringify({
           amount: parsedAmount,
           idempotencyKey: stableTransferKey,
-          recipientUserId: recipientUserId.trim()
+          recipientUserId: recipientUserId.trim(),
+          note: note.trim() || undefined
         })
       });
       const payload = (await response.json()) as { wallet?: Tables<"wallet_accounts">; transfer?: WalletTransferReceipt; error?: string };
@@ -1145,6 +1161,7 @@ export function WalletTransferModal({
               <button className="challenge-primary-action" type="button" onClick={onClose}>{t("app.common.close")}</button>
             </div>
           ) : null}
+          {resumedAfterTopup && !receipt ? <p className="transfer-summary">{t("wallet.transfer.resumed")}</p> : null}
           <div className="topup-balance-info">
             <div className="topup-balance-card">
               <span>{t("wallet.availableBalance")}</span>
@@ -1209,8 +1226,13 @@ export function WalletTransferModal({
                 setError(null);
               }}
               placeholder="0"
-              autoFocus
+              autoFocus={!initialAmount}
             />
+          </div>
+
+          <div className="topup-field">
+            <span>{t("wallet.transfer.note")}</span>
+            <input type="text" maxLength={140} value={note} onChange={(event) => setNote(event.target.value)} placeholder={t("wallet.transfer.notePlaceholder")} />
           </div>
 
           {recipientPreview ? (
@@ -1230,6 +1252,20 @@ export function WalletTransferModal({
           {!validRecipient && recipientUserId.trim() ? <p className="topup-error">{t("wallet.transfer.error.recipient")}</p> : null}
           {validRecipient && !recipientResolved && !recipientResolving ? <p className="topup-error">{t("wallet.transfer.error.resolveRecipient")}</p> : null}
           {recipientResolving ? <p className="transfer-muted">{t("app.common.loading")}</p> : null}
+          {shortfall > 0 && !receipt ? (
+            <div className="transfer-shortfall" style={{ display: "grid", gap: 8 }}>
+              <p className="topup-error">{t("wallet.transfer.shortfall", { amount: formatAdaptiveMoney(shortfall, locale) })}</p>
+              {onTopUp ? (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => onTopUp(selectedContact?.profile ?? (recipientPreview?.user_id === recipientUserId.trim() ? recipientPreview : null), amount.trim().replace(",", ".") || null, note.trim() || null)}
+                >
+                  {t("wallet.transfer.topUp")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {error ? <p className="topup-error">{error}</p> : null}
           <div className="topup-modal-actions">
             <button className="text-button" type="button" onClick={onClose}>{t("app.common.cancel")}</button>

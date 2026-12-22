@@ -32,11 +32,12 @@ export function MentorGrowth({ core, ru = true }: { core?: MentorCore; ru?: bool
   const advance = installmentLimit({ core: core.balance, completedDeals: 0, open: 0, humanityConfirmed: true });
   const remaining = coreForLevel(core.level + 1) - core.balance;
   const amount = (v: number) => v.toLocaleString(ru ? "ru-RU" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 }) + " $";
+  const plannedAmount = (v: number) => v.toLocaleString(ru ? "ru-RU" : "en-US", { maximumFractionDigits: 2 }) + " $";
   return (
     <details className="oa-growth oa-fiction">
       <summary>
         <span>
-          <small>{ru ? "Ядро · Демо-модель" : "Core · Simulation"}</small>
+          <small>{ru ? "Ядро · Демо" : "Core · Demo"}</small>
           <strong>{amount(core.balance)}</strong>
           {gain > 0 && <small>+{amount(gain)} {ru ? "за период" : "this period"}</small>}
         </span>
@@ -44,23 +45,25 @@ export function MentorGrowth({ core, ru = true }: { core?: MentorCore; ru?: bool
         <ChevronDown size={18} />
       </summary>
       <section className="oa-demo-breakdown">
-        <p>{ru ? "Цель на 30 дней — добавить 300 $ сверх процентов. Разницу с планом дополняет модель. Эти средства нельзя потратить или вывести." : "The 30-day goal is $300 before interest. Simulated funds cover the gap and cannot be spent or withdrawn."}</p>
-        <div><span>{ru ? "Core аккаунта" : "Account Core"} · ▲{core.accountLevel}</span><b>{amount(core.account)}</b></div>
-        <div><span>{ru ? "Демо-пополнения" : "Simulated additions"}</span><b>+{amount(core.paid)}</b></div>
-        <div><span>{ru ? "Проценты на них" : "Simulated interest"}</span><b>+{amount(core.interest)}</b></div>
+        <p>{ru ? "План на 30 дней — добавить 300 $ без учёта процентов. Суммы в реалити смоделированы и недоступны для вывода." : "The 30-day plan is to add $300 before interest. Story balances are simulated and cannot be withdrawn."}</p>
+        {core.days > 0 && <>
+          <div><span>{ru ? "Закрыто дней" : "Days completed"}</span><b>{core.days}</b></div>
+          <div><span>{ru ? "План за эти дни" : "Scheduled so far"}</span><b>{plannedAmount(core.target)}</b></div>
+          <div><span>{ru ? "Добавлено без процентов" : "Added before interest"}</span><b>{plannedAmount(core.actual + core.paid)}</b></div>
+        </>}
         {core.pending ? <p>{ru ? "Ждём данные начислений" : "Waiting for accrual data"}</p> :
-          <p>{core.days ? (ru ? "Дней в эксперименте" : "Days completed") + " · " + core.days : (ru ? "Старт 19 декабря 2026" : "Starts December 19, 2026")} · {ru ? "Следующая цель" : "Next target"} {amount(core.next)}</p>}
+          <div><span>{ru ? "Следующий день по плану" : "Next scheduled day"}</span><b>{core.next ? plannedAmount(core.next) : (ru ? "Пауза" : "Rest day")}</b></div>}
         {remaining > 0 && <div><span>{ru ? "До уровня" : "To level"} {core.level + 1}</span><b>{amount(remaining)}</b></div>}
         <p>{ru ? `Аванс от Core · Пример для новичка без долгов при таком ядре — до ${amount(advance)} в рассрочку. Фактический лимит проверяется в Wallet.` : `Core Advance · A debt-free newcomer with this Core could qualify for up to ${amount(advance)} in installments. Check Wallet for your actual limit.`}</p>
       </section>
       <div className="oa-ledger">
         <div><span>{ru ? "Сейчас" : "Now"}</span><b>{amount(core.balance)}</b></div>
-        {core.history.slice().reverse().map(({ date, balance, grant }) => (
+        {core.history.map(({ date, balance }, index) => (
           <div key={date}>
-            <span>{date} UTC{grant > 0 && <small>{ru ? "Демо" : "Demo"} +{amount(grant)}</small>}</span>
+            <span>{date} UTC{index > 0 && balance > core.history[index - 1].balance && <small>+{amount(balance - core.history[index - 1].balance)}</small>}</span>
             <b>{amount(balance)}</b>
           </div>
-        ))}
+        )).reverse()}
       </div>
     </details>
   );

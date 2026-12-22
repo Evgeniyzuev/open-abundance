@@ -35,6 +35,17 @@ assert.equal(run("mark",1,journal([0,1])).paid,1);
 assert.equal(run("mark",2,journal([0,20])).paid,0);
 assert.equal(run("mark",30,journal([0,20])).paid,280);
 assert.equal(run("mark",30,journal([0,350])).paid,0);
+// A pause in the calendar still includes that day's non-interest account growth.
+const mark = journal([0, 0.35, 0, 0.03]);
+const third = run("mark", 3, mark);
+assert.equal(third.target, 10);
+assert.equal(third.next, 10);
+assert.equal(Number((third.actual + third.paid).toFixed(2)), 10.03);
+for (const day of [11, 30]) {
+  const snapshot = run("mark", day, mark);
+  assert.equal(snapshot.target, day * 10);
+  assert.equal(Number((snapshot.actual + snapshot.paid).toFixed(2)), snapshot.target);
+}
 const missing = run("mark",4,rows.filter((_,i)=>i!==2));
 assert.equal(missing.pending,true);
 assert.equal(missing.days,1);

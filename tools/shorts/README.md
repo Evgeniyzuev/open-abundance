@@ -41,3 +41,16 @@ python3 make_short.py scenarios/mark_17_messages.json out/preview --preview   # 
 
 ## Правила контента
 Без обещаний дохода и сумм, без чужих картинок, музыки и мемных шаблонов-картинок (мем = формат и узнаваемая ситуация, рисуем сами). Марк и Алина помечаются как ИИ-герои.
+
+## Стили
+- Тетрадный лист (по умолчанию).
+- `"theme": "chalk"`: школьная доска, мел с зерном, маркер становится жёлтым подчёркиванием. Пример: `scenarios/money_chalk.json`.
+- 3D-фон с одной непрерывной камерой (Three.js): пример `scenarios/dream_job_3d.json` + `bg3d/dream_job.html`.
+  ```
+  python3 make_short.py scenarios/dream_job_3d.json out/dream_job_timeline.json --timeline   # тайминг сцен по голосу
+  node bg3d/render.mjs bg3d/dream_job.html out/dream_job_timeline.json out/frames_dream_job  # кадры, ~1,5 мин
+  python3 make_short.py scenarios/dream_job_3d.json out/dream_job_3d.mp4                     # текст, голос, звук поверх
+  ```
+  Для быстрой раскадровки: `--every 30 --scale 0.5`. Нужны `pnpm install` (three) и Playwright с Chromium.
+- `--preview` сохраняет по 3 кадра на сцену и `contact_sheet.png`: смотреть раскадровку до финального рендера.
+- Голос кэшируется в `out/tts_cache`, поэтому тайминг 3D совпадает с озвучкой.

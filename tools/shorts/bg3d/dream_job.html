@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>dream_job background</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:400px;height:auto}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+// «Не можешь найти работу по душе?» One continuous camera move:
+// inside an endless grey grid of identical blocks -> rise above it -> one block starts to glow ->
+// fly to it -> it opens into 8 life spheres -> one sphere is chosen, stepping stones lead to it.
+// Timed to the voice-over: phases follow the scene boundaries from make_short.py --timeline.
+import * as THREE from "three";
+
+const W = 1080, H = 1920;
+let renderer, scene, camera, grid, special, specialMat, warmLight, glowSprite, spheres = [], stones = [], dust, gridMat, ground, B;
+const GRID = 41, STEP = 1.6;
+const S = new THREE.Vector3(3 * STEP + 0.8, 0, -6 * STEP + 0.8);
+const heights = [];
+const dummy = new THREE.Object3D();
+const SPHERE_COLORS = ["#ff6b6b", "#ff9ecd", "#ffd166", "#4dabf7", "#b197fc", "#ff922b", "#38d9a9", "#a9e34b"];
+const CHOSEN = 6;
+
+function rand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function glowTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.25, "rgba(255,255,255,0.45)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+window.setupScene = (timeline, scale = 1) => {
+  B = timeline.scenes.map((s) => s[0]).concat([timeline.total]);
+  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(Math.round(W * scale), Math.round(H * scale), false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color("#1a1f27");
+  scene.fog = new THREE.FogExp2("#1a1f27", 0.045);
+  camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 200);
+
+  scene.add(new THREE.HemisphereLight("#b8c4d6", "#20242c", 0.9));
+  const sun = new THREE.DirectionalLight("#dfe6f0", 1.1); sun.position.set(-6, 14, 8); scene.add(sun);
+
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: "#23272f", roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+  const r = rand(7);
+  gridMat = new THREE.MeshStandardMaterial({ color: "#7c838e", roughness: 0.85 });
+  grid = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 1, 1.1), gridMat, GRID * GRID);
+  for (let i = 0; i < GRID * GRID; i++) heights.push(0.9 + r() * 0.5);
+  scene.add(grid);
+
+  specialMat = new THREE.MeshStandardMaterial({ color: "#7c838e", roughness: 0.6, emissive: "#ffb347", emissiveIntensity: 0 });
+  special = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1, 1.1), specialMat);
+  special.position.copy(S); special.position.y = 0.6; scene.add(special);
+  warmLight = new THREE.PointLight("#ffb347", 0, 18, 1.6); warmLight.position.copy(S).add(new THREE.Vector3(0, 2.2, 0)); scene.add(warmLight);
+  const tex = glowTexture();
+  glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: "#ffb347", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+  glowSprite.position.copy(S).add(new THREE.Vector3(0, 0.8, 0)); glowSprite.scale.setScalar(4); scene.add(glowSprite);
+
+  SPHERE_COLORS.forEach((c) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 16), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.3 }));
+    const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
+    g.scale.setScalar(2.2); m.add(g);
+    m.visible = false; scene.add(m); spheres.push(m);
+  });
+  for (let k = 0; k < 6; k++) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.33, 0.08, 32), new THREE.MeshStandardMaterial({ color: "#f4f1e8", emissive: "#38d9a9", emissiveIntensity: 0.25, roughness: 0.5 }));
+    st.visible = false; scene.add(st); stones.push(st);
+  }
+  const pts = new Float32Array(600 * 3);
+  for (let i = 0; i < 600; i++) { pts[i * 3] = S.x + (r() - 0.5) * 30; pts[i * 3 + 1] = r() * 8; pts[i * 3 + 2] = S.z + (r() - 0.3) * 30; }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(pts, 3));
+  dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: "#cfd6e0", size: 0.07, map: tex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
+  scene.add(dust);
+};
+
+// camera keys: [time, position, target]
+function keys() {
+  const s = (x, y, z) => new THREE.Vector3(S.x + x, y, S.z + z);
+  const mid3 = lerp(B[2], B[3], 0.5);
+  return [
+    [0, new THREE.Vector3(0, 1.25, 7), new THREE.Vector3(0, 1.0, -4)],
+    [B[1], new THREE.Vector3(0.2, 3.6, 9.5), new THREE.Vector3(0.5, 0.4, -5)],
+    [B[2], new THREE.Vector3(0.8, 12, 15), new THREE.Vector3(2, 0, -7)],
+    [mid3, s(-1.5, 7.5, 9), s(0, 0.5, 0)],
+    [B[3], s(0, 3.0, 6.2), s(0, 1.0, 0)],
+    [lerp(B[3], B[4], 0.5), s(4.6, 4.4, 7.4), s(0, 1.5, 0)],
+    [B[4], s(2.2, 3.8, 8.0), s(0, 1.3, -0.4)],
+    [B[5], s(0.3, 3.3, 6.6), s(0, 0.9, -0.8)],
+  ];
+}
+let posCurve, tgtCurve, keyTimes;
+function cameraAt(t) {
+  if (!posCurve) {
+    const k = keys();
+    keyTimes = k.map((x) => x[0]);
+    posCurve = new THREE.CatmullRomCurve3(k.map((x) => x[1]), false, "centripetal");
+    tgtCurve = new THREE.CatmullRomCurve3(k.map((x) => x[2]), false, "centripetal");
+  }
+  let i = 0;
+  while (i < keyTimes.length - 2 && t > keyTimes[i + 1]) i++;
+  const local = Math.min(1, Math.max(0, (t - keyTimes[i]) / (keyTimes[i + 1] - keyTimes[i])));
+  const eased = i === 0 ? local * local * 0.5 + local * 0.5 : local; // gentle start, then constant speed
+  const u = (i + eased) / (keyTimes.length - 1);
+  camera.position.copy(posCurve.getPoint(u));
+  camera.lookAt(tgtCurve.getPoint(u));
+}
+
+window.renderAt = (t) => {
+  cameraAt(t);
+  // "надо" beats: the whole grid thumps three times
+  const beats = [B[1] + 0.55, B[1] + 0.85, B[1] + 1.15];
+  const thump = beats.reduce((a, b) => a + Math.max(0, 1 - Math.abs(t - b) / 0.12), 0);
+  const warm = smooth((t - B[2]) / 1.4);
+  const open = smooth((t - B[3]) / 0.7);
+  const choose = smooth((t - B[4]) / 0.9);
+
+  let i = 0;
+  for (let gx = 0; gx < GRID; gx++) for (let gz = 0; gz < GRID; gz++, i++) {
+    const x = (gx - 20) * STEP + 0.8, z = (gz - 30) * STEP + 0.8;
+    const isS = Math.abs(x - S.x) < 0.01 && Math.abs(z - S.z) < 0.01;
+    // blocks around the glowing one sink into the ground: a clearing opens for the spheres
+    const dist = Math.hypot(x - S.x, z - S.z);
+    const sink = dist < 7.5 ? smooth((t - B[2] - 1.0 - dist * 0.1) / 0.9) : 0;
+    const h = isS ? 0.0001 : Math.max(0.0001, heights[i] * (1 + 0.28 * thump) * (1 - sink));
+    dummy.position.set(x, h / 2, z); dummy.scale.set(1, h, 1); dummy.updateMatrix();
+    grid.setMatrixAt(i, dummy.matrix);
+  }
+  grid.instanceMatrix.needsUpdate = true;
+  gridMat.color.set("#7c838e").lerp(new THREE.Color("#3a3f48"), warm);
+  scene.fog.color.set("#1a1f27").lerp(new THREE.Color("#231c18"), warm);
+  scene.background.copy(scene.fog.color);
+
+  specialMat.emissiveIntensity = warm * 2.2;
+  specialMat.color.set("#7c838e").lerp(new THREE.Color("#ffcf7a"), warm);
+  const sc = 1 - open;
+  special.scale.set(sc + 0.0001, (1 + 0.6 * warm) * sc + 0.0001, sc + 0.0001);
+  special.position.y = special.scale.y / 2;
+  special.rotation.y = warm * 0.6 + open * 2;
+  warmLight.intensity = warm * 30 * (1 - 0.5 * choose);
+  glowSprite.material.opacity = warm * 0.9 * (1 - open * 0.6);
+  glowSprite.scale.setScalar(3 + warm * 2 + Math.sin(t * 6) * 0.2 * warm);
+
+  spheres.forEach((m, k) => {
+    m.visible = open > 0.001;
+    const ang = (k / 8) * Math.PI * 2 + (t - B[3]) * 0.55;
+    const rad = 2.3 * open;
+    let p = new THREE.Vector3(S.x + Math.cos(ang) * rad, 0.6 + 1.3 * open + Math.sin(t * 2 + k) * 0.08, S.z + Math.sin(ang) * rad);
+    let s = open;
+    if (k === CHOSEN) {
+      const front = new THREE.Vector3(S.x, 1.7, S.z - 0.6);
+      p.lerp(front, choose); s = open * (1 + 0.7 * choose);
+      m.material.emissiveIntensity = 0.9 + choose * 1.2;
+    } else {
+      s = open * (1 - 0.65 * choose);
+      m.material.emissiveIntensity = 0.9 * (1 - 0.6 * choose);
+    }
+    m.position.copy(p); m.scale.setScalar(Math.max(0.0001, s));
+  });
+
+  stones.forEach((st, k) => {
+    const appear = smooth((t - B[4] - 0.35 - k * 0.22) / 0.25);
+    st.visible = appear > 0.001;
+    st.position.set(S.x + Math.sin(k * 1.3) * 0.22, 0.05 + (1 - appear) * -0.3, S.z + 3.6 - k * 0.8);
+    st.scale.setScalar(Math.max(0.0001, appear));
+  });
+
+  dust.material.color.set("#cfd6e0").lerp(new THREE.Color("#ffd59a"), warm);
+  dust.rotation.y = t * 0.02;
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL("image/jpeg", 0.92);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,313 @@
+{
+  "title": "Вечно не хватает денег? (мел)",
+  "theme": "chalk",
+  "engine": "vosk",
+  "voice": "vosk-model-tts-ru-0.9-multi",
+  "speaker": 4,
+  "speech_rate": 1.15,
+  "pitch": 1.03,
+  "bpm": 112,
+  "music_volume": 0.7,
+  "seed": 21,
+  "scenes": [
+    {
+      "say": "Вечно не хватает денег?",
+      "min_dur": 2.3,
+      "tail": 0.25,
+      "elements": [
+        {
+          "type": "text",
+          "text": "Вечно не хватает денег?",
+          "style": "big",
+          "size": 136,
+          "x": 0.5,
+          "y": 0.2,
+          "at": 0.0,
+          "max_w": 0.9,
+          "marker": true
+        },
+        {
+          "type": "doodle",
+          "shape": "wallet",
+          "id": "w1",
+          "x": 0.47,
+          "y": 0.5,
+          "size": 0.7,
+          "at": 0.1,
+          "draw": 0.9,
+          "width": 12
+        },
+        {
+          "type": "doodle",
+          "shape": "moth",
+          "id": "m1",
+          "x": 0.47,
+          "y": 0.5,
+          "size": 0.24,
+          "at": 1.0,
+          "draw": 0.25,
+          "width": 8,
+          "pencil": false,
+          "to": [
+            0.84,
+            0.4
+          ],
+          "move_at": 1.1,
+          "move_dur": 1.0,
+          "sfx": [
+            "boing"
+          ]
+        }
+      ],
+      "subs": false
+    },
+    {
+      "say": "Зарплата заканчивается раньше месяца.",
+      "min_dur": 2.6,
+      "tail": 0.2,
+      "elements": [
+        {
+          "type": "doodle",
+          "shape": "wallet",
+          "id": "w2",
+          "x": 0.5,
+          "y": 0.37,
+          "size": 0.42,
+          "at": 0.0,
+          "draw": 0.35,
+          "pencil": false,
+          "width": 10
+        },
+        {
+          "type": "doodle",
+          "shape": "arrow",
+          "id": "a1",
+          "x": 0.24,
+          "y": 0.22,
+          "size": 0.2,
+          "rot": 205,
+          "at": 0.3,
+          "draw": 0.25,
+          "pencil": false
+        },
+        {
+          "type": "text",
+          "text": "аренда",
+          "style": "hand",
+          "size": 100,
+          "x": 0.2,
+          "y": 0.14,
+          "at": 0.4
+        },
+        {
+          "type": "doodle",
+          "shape": "arrow",
+          "id": "a2",
+          "x": 0.76,
+          "y": 0.22,
+          "size": 0.2,
+          "rot": -25,
+          "at": 0.6,
+          "draw": 0.25,
+          "pencil": false
+        },
+        {
+          "type": "text",
+          "text": "еда",
+          "style": "hand",
+          "size": 100,
+          "x": 0.82,
+          "y": 0.14,
+          "at": 0.7
+        },
+        {
+          "type": "doodle",
+          "shape": "arrow",
+          "id": "a3",
+          "x": 0.5,
+          "y": 0.52,
+          "size": 0.13,
+          "rot": 90,
+          "at": 0.9,
+          "draw": 0.25,
+          "pencil": false
+        },
+        {
+          "type": "text",
+          "text": "кредит",
+          "style": "hand",
+          "size": 100,
+          "x": 0.5,
+          "y": 0.575,
+          "at": 1.0
+        },
+        {
+          "type": "text",
+          "text": "осталось",
+          "style": "hand",
+          "size": 84,
+          "x": 0.27,
+          "y": 0.655,
+          "at": 1.1
+        },
+        {
+          "type": "counter",
+          "from": 100,
+          "to": 0,
+          "suffix": "%",
+          "x": 0.68,
+          "y": 0.655,
+          "size": 170,
+          "at": 1.1,
+          "dur": 1.1,
+          "color": "red"
+        }
+      ]
+    },
+    {
+      "say": "Научись первому шагу уже сегодня.",
+      "min_dur": 2.4,
+      "tail": 0.2,
+      "elements": [
+        {
+          "type": "doodle",
+          "shape": "bulb",
+          "id": "b1",
+          "x": 0.5,
+          "y": 0.27,
+          "size": 0.42,
+          "at": 0.0,
+          "draw": 0.6,
+          "width": 11
+        },
+        {
+          "type": "text",
+          "text": "Научись первому шагу сегодня",
+          "style": "big",
+          "size": 112,
+          "x": 0.5,
+          "y": 0.5,
+          "at": 0.3,
+          "max_w": 0.9,
+          "marker": true
+        },
+        {
+          "type": "text",
+          "text": "что ты умеешь, что нужно другим?",
+          "style": "hand",
+          "size": 86,
+          "x": 0.5,
+          "y": 0.66,
+          "at": 0.9,
+          "color": "blue",
+          "max_w": 0.9
+        }
+      ],
+      "subs": false
+    },
+    {
+      "say": "Нейросеть поможет написать первое предложение.",
+      "min_dur": 2.6,
+      "tail": 0.2,
+      "elements": [
+        {
+          "type": "text",
+          "text": "ИИ-помощник",
+          "style": "hand",
+          "size": 96,
+          "x": 0.5,
+          "y": 0.15,
+          "at": 0.0,
+          "color": "green"
+        },
+        {
+          "type": "chat",
+          "x": 0.5,
+          "y": 0.66,
+          "w": 0.9,
+          "size": 58,
+          "top": 0.2,
+          "messages": [
+            {
+              "text": "Я неплохо пеку торты",
+              "at": 0.1,
+              "side": "right"
+            },
+            {
+              "text": "Давай напишем, кому и как это предложить",
+              "at": 0.8,
+              "side": "left"
+            },
+            {
+              "text": "Готово! Отправлю соседям в чат",
+              "at": 1.6,
+              "side": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "say": "Маршрут «Первые деньги с ИИ» в Open Abundance.",
+      "say_tts": "Маршрут: первые деньги с нейросетью. В Оупэн Эбандэнс.",
+      "min_dur": 2.6,
+      "tail": 0.6,
+      "elements": [
+        {
+          "type": "text",
+          "text": "Маршрут",
+          "style": "hand",
+          "size": 104,
+          "x": 0.5,
+          "y": 0.15,
+          "at": 0.0
+        },
+        {
+          "type": "text",
+          "text": "«Первые деньги с ИИ»",
+          "style": "big",
+          "size": 124,
+          "x": 0.5,
+          "y": 0.27,
+          "at": 0.15,
+          "max_w": 0.92,
+          "marker": true
+        },
+        {
+          "type": "doodle",
+          "shape": "stairs",
+          "id": "st",
+          "x": 0.5,
+          "y": 0.5,
+          "size": 0.4,
+          "at": 0.5,
+          "draw": 0.6,
+          "pencil": false,
+          "width": 11
+        },
+        {
+          "type": "text",
+          "text": "14 дней маленьких шагов",
+          "style": "hand",
+          "size": 92,
+          "x": 0.5,
+          "y": 0.62,
+          "at": 0.9,
+          "color": "green",
+          "max_w": 0.9
+        },
+        {
+          "type": "label",
+          "text": "Open Abundance",
+          "x": 0.5,
+          "y": 0.71,
+          "size": 56,
+          "at": 1.2,
+          "bg": "marker",
+          "color": "paper"
+        }
+      ],
+      "subs": false
+    }
+  ]
+}

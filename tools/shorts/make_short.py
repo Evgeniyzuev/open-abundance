@@ -25,7 +25,20 @@ COLORS = {
     "red": (222, 64, 70), "green": (36, 150, 100), "blue": (47, 91, 211),
     "marker": (255, 226, 80), "white": (255, 255, 255), "grey": (150, 150, 158),
     "mint": (190, 236, 212), "pink": (255, 205, 210),
+    "bubble": (255, 255, 255), "bubble2": (190, 236, 212), "bubble_text": (38, 38, 42),
 }
+THEME = {"name": "paper"}
+
+THEMES = {
+    # school chalkboard: chalk colours on a dark green board, grain applied to everything drawn
+    "chalk": {"paper": (40, 58, 50), "ink": (240, 241, 234), "pencil": (220, 222, 215), "grey": (165, 182, 172),
+              "red": (255, 146, 138), "green": (160, 235, 180), "blue": (150, 205, 255), "marker": (250, 226, 112),
+              "mint": (150, 235, 200), "bubble": (40, 58, 50), "bubble2": (52, 74, 63), "bubble_text": (240, 241, 234)},
+}
+
+def apply_theme(name):
+    THEME["name"] = name or "paper"
+    COLORS.update(THEMES.get(name, {}))
 
 def col(c):
     if isinstance(c, (list, tuple)):
@@ -113,6 +126,32 @@ def shape_strokes(name):
         return [([(-0.5, 0), (0.5, 0)], "grey")]
     if name == "sweat":
         return [([(0, -0.5), (0.25, 0.1), (0, 0.5), (-0.25, 0.1), (0, -0.5)], "blue")]
+    if name == "stairs":
+        pts = [(-0.5, 0.4)]
+        for k in range(5):
+            x, y = pts[-1]
+            pts += [(x, y - 0.17), (x + 0.2, y - 0.17)]
+        return [(pts, None)]
+    if name == "wallet":
+        return [(rrect(-0.5, -0.32, 0.5, 0.36, 0.08), None),
+                ([(-0.5, -0.12), (0.18, -0.12)], "grey"),
+                (rrect(0.18, -0.06, 0.58, 0.2, 0.05), None),
+                (arc(0.33, 0.07, 0.05, 0.05, 0, 2 * math.pi, 14), None)]
+    if name == "moth":
+        return [(arc(0, 0.05, 0.06, 0.28, 0, 2 * math.pi, 20), None),
+                (arc(-0.25, -0.05, 0.25, 0.2, -0.3, 2 * math.pi - 0.3, 26), "grey"),
+                (arc(0.25, -0.05, 0.25, 0.2, math.pi + 0.3, 3 * math.pi + 0.3, 26), "grey"),
+                ([(-0.03, -0.2), (-0.15, -0.45)], None), ([(0.03, -0.2), (0.15, -0.45)], None)]
+    if name == "bulb":
+        s = [(arc(0, -0.12, 0.3, 0.3, 0.75 * math.pi, 2.25 * math.pi, 36), None),
+             ([(-0.15, 0.25), (-0.12, 0.38), (0.12, 0.38), (0.15, 0.25)], None),
+             ([(-0.12, 0.45), (0.12, 0.45)], None)]
+        for a in range(5):
+            ang = math.pi + a * math.pi / 4
+            s.append(([(0.42 * math.cos(ang), -0.12 + 0.42 * math.sin(ang)), (0.55 * math.cos(ang), -0.12 + 0.55 * math.sin(ang))], "marker"))
+        return s
+    if name == "coin":
+        return [(arc(0, 0, 0.5, 0.5, 0, 2 * math.pi, 36), "marker"), (arc(0, 0, 0.36, 0.36, 0, 2 * math.pi, 30), "marker")]
     raise ValueError("unknown shape " + name)
 
 class Noise:
@@ -214,6 +253,42 @@ def make_paper(seed=3):
     d.line([(110, 0), (110, H)], fill=(240, 170, 170, 255), width=3)  # margin
     return im
 
+def make_board(seed=5):
+    rng = np.random.default_rng(seed)
+    base = np.array(COLORS["paper"], dtype=np.float32)[None, None, :] * np.ones((H, W, 1), np.float32)
+    def blur_noise(scale, amp):
+        n = rng.normal(0, 1, (max(2, H // scale), max(2, W // scale))).astype(np.float32)
+        return np.array(Image.fromarray(n).resize((W, H), Image.BICUBIC)) * amp
+    smudge = blur_noise(160, 7) + blur_noise(40, 3) + blur_noise(3, 2.5)
+    base += smudge[..., None]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    vign = 1 - 0.28 * (((xx - W / 2) / (W * 0.75)) ** 2 + ((yy - H / 2) / (H * 0.75)) ** 2)
+    base *= vign[..., None]
+    im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).convert("RGBA")
+    # faint eraser swirls left from earlier lessons
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    r = random.Random(seed)
+    for _ in range(7):
+        cx, cy, rx = r.uniform(100, W - 100), r.uniform(200, H - 300), r.uniform(120, 300)
+        pts = [(cx + rx * math.cos(a / 10) * (1 + 0.15 * math.sin(a / 3)), cy + rx * 0.4 * math.sin(a / 10)) for a in range(0, 130)]
+        d.line(pts, fill=(255, 255, 255, 14), width=int(r.uniform(30, 70)), joint="curve")
+    im.alpha_composite(layer.filter(ImageFilter.GaussianBlur(18)))
+    return im
+
+_grain = {}
+
+def chalk_grain():
+    """Static alpha mask: chalk leaves tiny gaps where the board shows through."""
+    if "g" not in _grain:
+        rng = np.random.default_rng(11)
+        g = rng.random((H, W)).astype(np.float32)
+        coarse = np.array(Image.fromarray(rng.random((H // 3, W // 3)).astype(np.float32)).resize((W, H), Image.BILINEAR))
+        mask = np.clip(0.55 + 0.45 * coarse + 0.25 * (g - 0.5), 0, 1)
+        mask[g < 0.12] *= 0.35
+        _grain["g"] = mask
+    return _grain["g"]
+
 # ---------------------------------------------------------------- scene elements
 class Ctx:
     def __init__(self, fps):
@@ -230,6 +305,10 @@ def render_doodle(canvas, el, t, frame):
         return
     prog = clamp((t - at) / dur)
     cx, cy = el["x"] * W, el["y"] * H
+    if "to" in el:  # fly somewhere, wobbling like a moth: {"to": [x, y], "move_at": s, "move_dur": s}
+        mt = ease_in_out((t - float(el.get("move_at", at + dur))) / float(el.get("move_dur", 1.0)))
+        cx += (el["to"][0] * W - cx) * mt + math.sin(t * 13) * 26 * mt
+        cy += (el["to"][1] * H - cy) * mt + math.cos(t * 9) * 18 * mt
     size = el.get("size", 0.3) * W
     sx = size * el.get("sx", 1.0)
     sy = size * el.get("sy", 1.0)
@@ -252,12 +331,17 @@ def render_doodle(canvas, el, t, frame):
             continue
         n = Noise(seed + si * 31 + boil * 7)
         jit = el.get("jitter", 3.5)
-        P = [(cx + x * sx + jit * n(i * 2), cy + y * sy + jit * n(i * 2 + 1)) for i, (x, y) in enumerate(part)]
+        rot = math.radians(el.get("rot", 0))
+        cr, sr_ = math.cos(rot), math.sin(rot)
+        P = [(cx + (x * sx * cr - y * sy * sr_) + jit * n(i * 2), cy + (x * sx * sr_ + y * sy * cr) + jit * n(i * 2 + 1)) for i, (x, y) in enumerate(part)]
         color = col(c or el.get("color", "ink"))
         light = tuple(int(v + (255 - v) * 0.45) for v in color)
         d.line([(x + 2.5, y + 1.5) for x, y in P], fill=light + (255,), width=max(2, width - 4), joint="curve")
         d.line(P, fill=color + (255,), width=width, joint="curve")
-        if frac < 1 and el.get("pencil", True):  # pencil tip
+        if frac < 1 and el.get("pencil", True) and THEME["name"] == "chalk":  # chalk stick
+            x, y = P[-1]
+            d.polygon([(x - 6, y + 4), (x + 6, y - 6), (x + 40, y - 60), (x + 26, y - 70)], fill=(250, 250, 245, 255))
+        elif frac < 1 and el.get("pencil", True):  # pencil tip
             x, y = P[-1]
             d.polygon([(x, y), (x + 28, y - 70), (x + 52, y - 58)], fill=(240, 200, 120, 255), outline=col("ink") + (255,))
             d.polygon([(x, y), (x + 9, y - 22), (x + 17, y - 19)], fill=col("ink") + (255,))
@@ -287,7 +371,12 @@ def render_text(canvas, el, t, frame):
             n = Noise(frame // 3 + 11)
             poly = [(x0 + 6 * n(1), y0 + 5 * n(2)), (x0 + w + 6 * n(3), y0 - 4 + 5 * n(4)),
                     (x0 + w + 6 * n(5), y0 + h + 5 * n(6)), (x0 + 6 * n(7), y0 + h + 4 + 5 * n(8))]
-            d.polygon(poly, fill=col(el.get("marker_color", "marker")) + (255,))
+            if THEME["name"] == "chalk":
+                yb = cy + im.height * 0.36
+                pts = [(x0 + w * k / 30, yb + 7 * math.sin(k * 1.7) + 3 * n(k)) for k in range(31)]
+                d.line(pts, fill=col(el.get("marker_color", "marker")) + (255,), width=14, joint="curve")
+            else:
+                d.polygon(poly, fill=col(el.get("marker_color", "marker")) + (255,))
     paste_center(canvas, im, cx, cy, scale, alpha, rot)
 
 def render_chat(canvas, el, t, frame):
@@ -314,11 +403,12 @@ def render_chat(canvas, el, t, frame):
             break
         left = m.get("side", "left") == "left"
         bx0 = x0 - width / 2 if left else x0 + width / 2 - tw
-        fill = col(m.get("color", "white" if left else "mint"))
-        d.rounded_rectangle([bx0 + 5, yy + 6, bx0 + tw + 5, yy + bh + 6], 28, fill=(0, 0, 0, 40))
+        fill = col(m.get("color", "bubble" if left else "bubble2"))
+        if THEME["name"] != "chalk":
+            d.rounded_rectangle([bx0 + 5, yy + 6, bx0 + tw + 5, yy + bh + 6], 28, fill=(0, 0, 0, 40))
         d.rounded_rectangle([bx0, yy, bx0 + tw, yy + bh], 28, fill=fill + (255,), outline=col("ink") + (255,), width=4)
         for i, l in enumerate(lines):
-            d.text((bx0 + 28, yy + 14 + i * lh), l, font=f, fill=col("ink") + (255,))
+            d.text((bx0 + 28, yy + 14 + i * lh), l, font=f, fill=col("bubble_text") + (255,))
         y = yy - gap
 
 def render_counter(canvas, el, t, frame):
@@ -355,6 +445,20 @@ RENDERERS = {"doodle": render_doodle, "text": render_text, "chat": render_chat,
 _vosk = {}
 
 def tts(text, out_wav, scn):
+    """Cached by text + voice settings: Vosk is not deterministic, and a 3D background is timed to the voice."""
+    import hashlib
+    cache = os.path.join(HERE, "out", "tts_cache")
+    os.makedirs(cache, exist_ok=True)
+    keys = {k: scn.get(k) for k in ("engine", "voice", "speaker", "speech_rate", "length_scale", "noise_scale", "noise_w", "pitch", "voice_gain")}
+    h = hashlib.sha1(json.dumps([text, keys], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    path = os.path.join(cache, h + ".npy")
+    if os.path.exists(path):
+        return np.load(path)
+    data = _tts(text, out_wav, scn)
+    np.save(path, data)
+    return data
+
+def _tts(text, out_wav, scn):
     """Voice-over for one scene. scn keys: engine (piper|vosk), voice, speaker, length_scale,
     noise_scale, noise_w, pitch (1.0 = as is; 1.04 = a bit brighter, same tempo), voice_gain."""
     engine = scn.get("engine", "piper")
@@ -363,6 +467,7 @@ def tts(text, out_wav, scn):
         key = scn.get("voice", "vosk-model-tts-ru-0.9-multi")
         if key not in _vosk:
             _vosk[key] = Synth(Model(model_path=os.path.join(HERE, "voices", key)))
+        text = text.replace("«", "").replace("»", "").replace("—", ",").replace("–", ",").replace("\"", "")
         _vosk[key].synth(text, out_wav, speaker_id=int(scn.get("speaker", 4)),
                          speech_rate=float(scn.get("speech_rate", 1.1)))
     else:
@@ -515,8 +620,9 @@ def render_subtitle(canvas, subs, t):
             return
 
 # ---------------------------------------------------------------- main
-def build(scn_path, out_path, preview=False):
+def build(scn_path, out_path, preview=False, timeline_out=None):
     scn = json.load(open(scn_path, encoding="utf-8"))
+    apply_theme(scn.get("theme"))
     fps = int(scn.get("fps", 30))
     voice = scn.get("voice", "ru_RU-denis-medium")
     rng = np.random.default_rng(scn.get("seed", 7))
@@ -536,11 +642,15 @@ def build(scn_path, out_path, preview=False):
         timeline.append((t, dur, s))
         if vo is not None:
             voice_clips.append((t + lead, vo))
-        if s.get("say"):
+        if s.get("say") and s.get("subs", True):
             subs += subtitle_chunks(s.get("sub", s["say"]), t + lead, vdur if vdur else dur - lead)
         t += dur
     total = t
     print(f"duration {total:.1f}s, {len(timeline)} scenes")
+    if timeline_out:
+        json.dump({"fps": fps, "total": total, "scenes": [[st, dur] for st, dur, _ in timeline]}, open(timeline_out, "w"))
+        print("timeline", timeline_out)
+        return
 
     # 2) audio: music + voice (with ducking) + sfx
     music = synth_music(total + 1, scn.get("bpm", 104), rng)[: int(total * SR)]
@@ -580,7 +690,10 @@ def build(scn_path, out_path, preview=False):
         w.writeframes((np.clip(master, -1, 1) * 32767).astype(np.int16).tobytes())
 
     # 3) video frames -> ffmpeg
-    paper = make_paper()
+    paper = make_board() if THEME["name"] == "chalk" else make_paper()
+    bg_frames = scn.get("bg_frames")
+    if bg_frames and not os.path.isabs(bg_frames):
+        bg_frames = os.path.join(os.path.dirname(os.path.abspath(scn_path)), bg_frames)
     nframes = int(total * fps)
     if preview:
         out_dir = out_path
@@ -596,7 +709,8 @@ def build(scn_path, out_path, preview=False):
     preview_times = set()
     if preview:
         for (st, dur, s) in timeline:
-            preview_times.add(int((st + dur * 0.8) * fps))
+            for k in (0.3, 0.65, 0.95):
+                preview_times.add(int((st + dur * k) * fps))
     for fr in range(nframes):
         if preview and fr not in preview_times:
             continue
@@ -606,11 +720,22 @@ def build(scn_path, out_path, preview=False):
         lt = tsec - st
         if fr < 2 and not preview:  # poster frame: the finished first scene, so feeds show a real thumbnail
             lt = dur * 0.85
-        canvas = paper.copy()
-        for el in s.get("elements", []):
-            RENDERERS[el["type"]](canvas, el, lt, fr)
-        # gentle push-in camera per scene
-        z = 1 + 0.035 * ease_in_out(lt / dur)
+        if bg_frames:
+            canvas = Image.open(os.path.join(bg_frames, f"f{fr:05d}.jpg")).convert("RGBA").resize((W, H))
+        else:
+            canvas = paper.copy()
+        if THEME["name"] == "chalk":
+            layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            for el in s.get("elements", []):
+                RENDERERS[el["type"]](layer, el, lt, fr)
+            a = np.asarray(layer).copy()
+            a[..., 3] = (a[..., 3].astype(np.float32) * chalk_grain()).astype(np.uint8)
+            canvas.alpha_composite(Image.fromarray(a))
+        else:
+            for el in s.get("elements", []):
+                RENDERERS[el["type"]](canvas, el, lt, fr)
+        # gentle push-in camera per scene (off for rendered 3D backgrounds: they have their own camera)
+        z = 1 + 0.035 * ease_in_out(lt / dur) if scn.get("camera", not bg_frames) else 1
         if z > 1.001:
             cw, ch = W / z, H / z
             canvas = canvas.crop((int((W - cw) / 2), int((H - ch) / 2), int((W + cw) / 2), int((H + ch) / 2))).resize((W, H), Image.BILINEAR)
@@ -618,12 +743,13 @@ def build(scn_path, out_path, preview=False):
             RENDERERS[el["type"]](canvas, el, tsec, fr)
         render_subtitle(canvas, subs, tsec)
         # quick flash-wipe at scene start
-        if lt < 0.12 and idx > 0:
+        if lt < 0.12 and idx > 0 and scn.get("transition", "none" if bg_frames else "flash") == "flash":
             a = 1 - lt / 0.12
-            canvas = Image.blend(canvas, Image.new("RGBA", (W, H), (255, 255, 255, 255)), a * 0.55)
+            flash = (255, 255, 255, 255) if THEME["name"] != "chalk" else COLORS["paper"] + (255,)
+            canvas = Image.blend(canvas, Image.new("RGBA", (W, H), flash), a * 0.55)
         rgb = canvas.convert("RGB")
         if preview:
-            rgb.save(os.path.join(out_dir, f"scene{idx + 1:02d}.png"))
+            rgb.save(os.path.join(out_dir, f"t{tsec:05.2f}_s{idx + 1:02d}.png"))
         else:
             ff.stdin.write(rgb.tobytes())
         if fr % 60 == 0:
@@ -632,9 +758,20 @@ def build(scn_path, out_path, preview=False):
         ff.stdin.close()
         ff.wait()
         print("wrote", out_path)
+    else:
+        files = sorted(f for f in os.listdir(out_dir) if f.startswith("t") and f.endswith(".png"))
+        thumbs = [Image.open(os.path.join(out_dir, f)).resize((270, 480)) for f in files]
+        cols = 6
+        sheet = Image.new("RGB", (cols * 280, ((len(thumbs) + cols - 1) // cols) * 490), "black")
+        for i, t in enumerate(thumbs):
+            sheet.paste(t, ((i % cols) * 280, (i // cols) * 490))
+        sheet.save(os.path.join(out_dir, "contact_sheet.png"))
+        print("contact sheet", os.path.join(out_dir, "contact_sheet.png"))
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         print(__doc__)
         sys.exit(1)
-    build(sys.argv[1], sys.argv[2], preview="--preview" in sys.argv)
+    # --timeline: only write scene start/duration json to out_path (to time a 3D background, see bg3d/)
+    tl = "--timeline" in sys.argv
+    build(sys.argv[1], sys.argv[2], preview="--preview" in sys.argv, timeline_out=sys.argv[2] if tl else None)

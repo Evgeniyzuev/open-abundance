@@ -13,6 +13,12 @@ const KEY = /^[a-z0-9_]{1,64}$/;
 const SOURCE_KEY = /^[a-z0-9_:-]{3,120}$/;
 const LOCAL_URL = /^\/[a-z0-9/_.-]{1,200}$/i;
 
+/** An mp4 short in our R2 bucket under editorial/ (made with tools/shorts, docs/VIDEO_SHORTS.md). */
+function isOwnVideoUrl(url: string): boolean {
+  const base = readR2Config(process.env)?.publicBaseUrl;
+  return Boolean(base && url.startsWith(`${base}/editorial/`) && /^[a-z0-9:/_.-]+\.mp4$/i.test(url));
+}
+
 /** A file from /public, or a picture uploaded to our R2 bucket (POST /api/internal/media/upload), so no redeploy is needed. */
 function isOwnImageUrl(url: string): boolean {
   if (LOCAL_URL.test(url)) return true;
@@ -32,6 +38,8 @@ type Payload = {
     coverUrl?: unknown;
     coverAltRu?: unknown;
     coverAltEn?: unknown;
+    /** Vertical mp4 short in R2 editorial/; shown first, the cover (if any) follows it. */
+    videoUrl?: unknown;
     publish?: unknown;
     /** true: keep as a draft in the autopost queue of its series (docs/mentors/AUTOPOST.md); never unpublishes a post. */
     autopost?: unknown;
@@ -69,6 +77,8 @@ export async function POST(request: NextRequest) {
     return json({ error: "story.sourceKey, story.seriesKey, story.seriesOrder >= 1 and story.bodyRu are required." }, 400);
   }
   if (coverUrl && !isOwnImageUrl(coverUrl)) return json({ error: "story.coverUrl must be a /public path or an uploaded picture url." }, 400);
+  const videoUrl = text(story?.videoUrl, 200);
+  if (videoUrl && !isOwnVideoUrl(videoUrl)) return json({ error: "story.videoUrl must be an mp4 in the R2 editorial folder." }, 400);
   const autopostRequested = story?.autopost === true;
   const now = new Date().toISOString();
   const db = createServiceSupabaseClient() as any;
@@ -123,13 +133,25 @@ export async function POST(request: NextRequest) {
   const { error: translationError } = await db.from("feed_post_translations").upsert(translations, { onConflict: "post_id,locale" });
   if (translationError) return json({ error: translationError.message }, 500);
 
+  if (videoUrl) {
+    const { error: videoError } = await db.from("feed_post_media").upsert({
+      post_id: postId,
+      media_type: "video",
+      media_url: videoUrl,
+      alt_text: { ru: text(story?.coverAltRu, 300), en: text(story?.coverAltEn, 300) },
+      sort_order: 0,
+      metadata: { layout: "portrait", aspect_ratio: "9:16", contentType: "video/mp4" }
+    }, { onConflict: "post_id,sort_order" });
+    if (videoError) return json({ error: videoError.message }, 500);
+  }
+
   if (coverUrl) {
     const { error: mediaError } = await db.from("feed_post_media").upsert({
       post_id: postId,
       media_type: "image",
       media_url: coverUrl,
       alt_text: { ru: text(story?.coverAltRu, 300), en: text(story?.coverAltEn, 300) },
-      sort_order: 0,
+      sort_order: videoUrl ? 1 : 0,
       metadata: { layout: "portrait", aspect_ratio: "4:5" }
     }, { onConflict: "post_id,sort_order" });
     if (mediaError) return json({ error: mediaError.message }, 500);

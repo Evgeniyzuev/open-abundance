@@ -12,6 +12,7 @@
 | Какие правила нельзя нарушать? | [Мастер-план](OPEN_ABUNDANCE_MASTER_PLAN.md) §2–8 (Core, Wallet, казна, anti-abuse) и [конституция ИИ](AI_CONSTITUTION.md) |
 | Как человек идёт от первого «вау» до вклада? | [Путь участника](USER_JOURNEY.md), главный вход новичка [«Первые деньги с ИИ за 14 дней»](FIRST_MONEY_ROUTE.md), затем механики: [простая ключевая механика и мини-путь](SIMPLE_CORE_LOOP_PLAN.md), [путь заданий](QUEST_PATH_PLAN.md), [Путь и острова](PATH_EXPERIENCE.md), [лента дел](TASK_FEED_PLAN.md) |
 | Как связаны история, желание и действие? | [Путь желания](WISH_JOURNEY_CORE_LOOP_PLAN.md), [план желаний](WISHES_IMPLEMENTATION_PLAN.md) |
+| Как делать короткие видео? | [Короткие видео OA](VIDEO_SHORTS.md): формат, голос, шаблон `tools/shorts`, порядок от сценария до публикации; промпты для ИИ-генераторов в [SHORTS_SCRIPTS.md](SHORTS_SCRIPTS.md) |
 | Чьё это реалити? | [Сезон ИИ и наставничество](mentors/README.md), [личный день участника](GROWTH_REALITY_PLAN.md), [системная серия Abundance](REALITY_FEED_SYSTEM_STORIES_PLAN.md) |
 | Как задание меняет Тропу роста и острова? | [Сцены погружения](IMMERSIVE_SCENES_PLAN.md#поляна-у-ручья), [общий 3D-движок](WORLD_ENGINE_PLAN.md), [аватары](CHARACTERS_AND_AVATARS.md) |
 | Что может помнить Нова? | [Память и контекст](AI_CONTEXT_MEMORY_ARCHITECTURE.md), [принципы ИИ](AI_CONSTITUTION.md) |

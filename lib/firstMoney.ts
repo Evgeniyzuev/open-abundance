@@ -1,10 +1,12 @@
 // «Первые деньги с ИИ за 14 дней» (founder 2026-12-22, docs/FIRST_MONEY_ROUTE.md): the main entry for newcomers.
+// Founder 2026-12-22 (later): OA is to be used for settlements inside, not only to earn and withdraw, so the route
+// is a circle: earn from members through Wallet, then the first purchase from a member and one regular expense moved in.
 // One clear route on Path so a new person does not get lost, without closing anything: the route can be skipped,
 // swapped for another goal and taken back at any time. No rewards here: the route only points to screens that exist
 // and counts progress from real data (help profile, Market, feed, project tasks, deals). Pure, so
 // scripts/verify-first-money-contract.mjs checks it.
 
-export type FirstMoneyStepId = "skill" | "offer" | "sample" | "work" | "pitch" | "paid";
+export type FirstMoneyStepId = "skill" | "offer" | "sample" | "work" | "pitch" | "paid" | "buy" | "spend";
 export type FirstMoneyChoice = "route" | "other" | "skip";
 type Text = { ru: string; en: string };
 
@@ -20,6 +22,10 @@ export type FirstMoneyFacts = {
   work: boolean;
   /** A completed paid deal as the seller. */
   paid: boolean;
+  /** A completed paid deal as the buyer, or a Shop purchase. */
+  buy: boolean;
+  /** At least one regular spending category the person wants to move into OA. */
+  spend: boolean;
 };
 
 /** What only the person knows: kept on the device. */
@@ -81,7 +87,7 @@ export const FIRST_MONEY_STEPS: FirstMoneyStep[] = [
   },
   {
     id: "offer",
-    days: [2, 3],
+    days: [2, 2],
     title: { ru: "Карточка услуги", en: "Service card" },
     body: {
       ru: "Опиши услугу своими словами, ИИ соберёт карточку. Цену ставишь ты. Для начала лучше маленький заказ на 1–2 часа.",
@@ -92,7 +98,7 @@ export const FIRST_MONEY_STEPS: FirstMoneyStep[] = [
   },
   {
     id: "sample",
-    days: [4, 5],
+    days: [3, 4],
     title: { ru: "Пример работы", en: "A work sample" },
     body: {
       ru: "Сделай с ИИ один образец: текст, макет, перевод, короткое видео. Покажи его в Ленте, чтобы заказчик видел, что получит.",
@@ -104,35 +110,35 @@ export const FIRST_MONEY_STEPS: FirstMoneyStep[] = [
   },
   {
     id: "work",
-    days: [6, 8],
-    title: { ru: "Первая работа для человека", en: "First job for a person" },
+    days: [5, 7],
+    title: { ru: "Первый заказ от участника OA", en: "First order from an OA member" },
     body: {
-      ru: "Возьми задачу проекта в «Создавать» или выполни заказ из Маркета. Отзыв и опыт пригодятся для заказчиков снаружи.",
-      en: "Take a project task in «Create» or do an order from the Market. The review and experience help with outside clients."
+      ru: "Отметь «Могу» на доске «Нужно / Могу» и откликайся на просьбы участников. Оплата идёт через Маркет в Wallet, а отзыв поднимает тебя в поиске. Подойдёт и задача проекта в «Создавать».",
+      en: "Mark «I can» on the «Need / Can» board and answer members' requests. Payment goes through the Market to Wallet, and the review lifts you in search. A project task in «Create» counts too."
     },
-    button: { ru: "Задачи проекта", en: "Project tasks" },
+    button: { ru: "Нужно / Могу", en: "Need / Can" },
     action: { type: "screen", screen: "people.create" }
   },
   {
     id: "pitch",
-    days: [9, 12],
-    title: { ru: "5 предложений заказчикам снаружи", en: "5 offers to outside clients" },
+    days: [8, 10],
+    title: { ru: "5 предложений: участникам и знакомым", en: "5 offers: members and friends" },
     body: {
-      ru: "Знакомым, в чаты по теме, на биржи. Нова напишет короткие тексты под каждого, отправляешь ты сам(а).",
-      en: "To friends, topic chats, job boards. Nova writes a short text for each, you send them yourself."
+      ru: "Участникам OA, знакомым, в чаты по теме. Заказчика снаружи зови по своей ссылке и принимай оплату через Маркет: так он тоже попадёт в OA. Тексты пишет Нова, отправляешь ты.",
+      en: "To OA members, friends, topic chats. Invite an outside client with your link and take payment through the Market, so they join OA too. Nova writes the texts, you send them."
     },
     button: { ru: "Написать тексты с Новой", en: "Write texts with Nova" },
     action: {
       type: "nova",
       prompt: {
-        ru: "Напиши 5 коротких предложений моей услуги для разных людей: знакомому, в чат по теме, на биржу фриланса. Моя услуга: ",
-        en: "Write 5 short offers of my service for different people: a friend, a topic chat, a freelance board. My service: "
+        ru: "Напиши 5 коротких предложений моей услуги для разных людей: участнику OA, знакомому, в чат по теме. Предложи оплату через Open Abundance по моей ссылке. Моя услуга: ",
+        en: "Write 5 short offers of my service for different people: an OA member, a friend, a topic chat. Offer payment through Open Abundance via my link. My service: "
       }
     }
   },
   {
     id: "paid",
-    days: [13, 14],
+    days: [11, 12],
     title: { ru: "Первый оплаченный заказ", en: "First paid order" },
     body: {
       ru: "Заказ в Маркете засчитается сам. Если заплатили снаружи, отметь это: цифры никто не проверяет и не публикует без тебя.",
@@ -141,6 +147,28 @@ export const FIRST_MONEY_STEPS: FirstMoneyStep[] = [
     button: { ru: "Мои заказы", en: "My orders" },
     action: { type: "screen", screen: "wallet.market" },
     selfMark: { ru: "Мне заплатили снаружи", en: "I was paid outside" }
+  },
+  {
+    id: "buy",
+    days: [13, 13],
+    title: { ru: "Первая покупка у участника", en: "First purchase from a member" },
+    body: {
+      ru: "Потрать часть заработанного внутри: услуга или вещь у участника, или Магазин OA. Так деньги работают на тех, кто рядом, и круг замыкается.",
+      en: "Spend part of what you earned inside: a service or item from a member, or the OA Shop. The money then works for people nearby and the circle closes."
+    },
+    button: { ru: "Выбрать в Маркете", en: "Choose on the Market" },
+    action: { type: "screen", screen: "wallet.market" }
+  },
+  {
+    id: "spend",
+    days: [14, 14],
+    title: { ru: "Перенеси один расход в OA", en: "Move one expense into OA" },
+    body: {
+      ru: "Отметь, что из обычных трат ты хотел(а) бы покупать внутри: еда, уроки, ремонт, связь. Сумм не нужно. Участники увидят спрос, а тебе придут выгодные предложения, если разрешишь.",
+      en: "Mark which regular spending you'd like to buy inside: food, lessons, repairs, phone. No amounts. Members see the demand, and you get good offers if you allow it."
+    },
+    button: { ru: "Отметить расходы", en: "Mark spending" },
+    action: { type: "screen", screen: "wallet.market" }
   }
 ];
 
@@ -230,7 +258,7 @@ export const FIRST_MONEY_UI = {
   ru: {
     eyebrow: "Маршрут на 14 дней",
     title: "Первые деньги с ИИ",
-    lead: "Один понятный путь: умение → карточка → пример → первый заказ. Нова ведёт по шагам, остальное приложение всегда открыто.",
+    lead: "Один понятный путь: умение → карточка → первый заказ → первая покупка внутри. Заработал(а) у участников, потратил(а) у участников. Нова ведёт по шагам, остальное приложение всегда открыто.",
     honest: "Это эксперимент, а не обещание дохода. Навыки, клиенты и портфолио остаются твоими.",
     start: "Начать маршрут",
     other: "У меня другая цель",
@@ -247,18 +275,18 @@ export const FIRST_MONEY_UI = {
     helpPrompt: "Я на маршруте «Первые деньги с ИИ за 14 дней», шаг «{step}». Застрял(а), помоги сделать его проще: ",
     hide: "Свернуть маршрут",
     finaleTitle: "Маршрут пройден",
-    finaleLead: "Первый оплаченный заказ есть. Дальше два пути: расскажи, как это было, и проведи следующего.",
+    finaleLead: "Круг замкнулся: ты заработал(а) и потратил(а) внутри OA. Дальше расскажи, как это было, и проведи следующего.",
     story: "Рассказать историю",
     invite: "Позвать того, кому это нужно",
     close: "Закрыть",
-    entry: "Маршрут: первые деньги с ИИ за 14 дней",
+    entry: "Маршрут: первые деньги с ИИ и первая покупка внутри",
     entryProgress: "Маршрут к первым деньгам · {done} из {total}",
     done: "Готово"
   },
   en: {
     eyebrow: "14-day route",
     title: "First money with AI",
-    lead: "One clear path: skill → service card → sample → first order. Nova guides you step by step, the rest of the app stays open.",
+    lead: "One clear path: skill → service card → first order → first purchase inside. Earn from members, spend with members. Nova guides you step by step, the rest of the app stays open.",
     honest: "This is an experiment, not a promise of income. Your skills, clients and portfolio stay yours.",
     start: "Start the route",
     other: "I have another goal",
@@ -275,11 +303,11 @@ export const FIRST_MONEY_UI = {
     helpPrompt: "I'm on the route «First money with AI in 14 days», step «{step}». I'm stuck, help me make it simpler: ",
     hide: "Fold the route",
     finaleTitle: "Route complete",
-    finaleLead: "Your first paid order is done. Two ways on: tell how it went, and guide the next person.",
+    finaleLead: "The circle is closed: you earned and spent inside OA. Next, tell how it went and guide the next person.",
     story: "Tell your story",
     invite: "Invite someone who needs this",
     close: "Close",
-    entry: "Route: first money with AI in 14 days",
+    entry: "Route: first money with AI and a first purchase inside",
     entryProgress: "Route to first money · {done} of {total}",
     done: "Done"
   }

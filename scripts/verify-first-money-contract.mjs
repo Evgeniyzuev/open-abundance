@@ -3,7 +3,7 @@ const f = await import("../lib/firstMoney.ts");
 
 const DAY = 86_400_000;
 const now = Date.parse("2026-12-22T10:00:00Z");
-const none = { skill: false, offer: false, sample: false, work: false, paid: false };
+const none = { skill: false, offer: false, sample: false, work: false, paid: false, buy: false, spend: false };
 
 // A newcomer who has not chosen sees the intro; an older account only the small entry button.
 let local = f.emptyLocal();
@@ -42,14 +42,20 @@ for (let i = 0; i < 7; i += 1) p = f.addPitch(p);
 assert.equal(p.pitches, f.PITCH_TARGET);
 assert.equal(f.stepDone("pitch", none, p), true);
 
-// A paid Market order closes the selling steps; then the finale, then the entry after closing.
-view = f.firstMoneyView({ local, facts: { ...none, offer: true, paid: true }, registeredAt: now, now: now + 20 * DAY });
+// A paid order alone does not finish: the circle closes with a purchase inside and one moved expense.
+view = f.firstMoneyView({ local, facts: { ...none, offer: true, paid: true }, registeredAt: now, now });
+assert.equal(view.mode, "route");
+assert.equal(view.current.id, "buy");
+assert.equal(f.mark(local, "buy"), local, "a purchase inside can't be self-marked");
+assert.equal(f.mark(local, "spend"), local, "spending intents can't be self-marked");
+const circle = { ...none, offer: true, paid: true, buy: true, spend: true };
+view = f.firstMoneyView({ local, facts: circle, registeredAt: now, now: now + 20 * DAY });
 assert.equal(view.mode, "finale");
 assert.equal(view.day, f.ROUTE_DAYS);
-assert.equal(f.firstMoneyView({ local: { ...local, closed: true }, facts: { ...none, offer: true, paid: true }, registeredAt: now, now }).mode, "entry");
+assert.equal(f.firstMoneyView({ local: { ...local, closed: true }, facts: circle, registeredAt: now, now }).mode, "entry");
 // Outside payment marked by the person counts too.
 const outside = f.addPitch(f.addPitch(f.addPitch(f.addPitch(f.addPitch(f.mark(local, "paid"))))));
-view = f.firstMoneyView({ local: outside, facts: { ...none, offer: true, work: true }, registeredAt: now, now });
+view = f.firstMoneyView({ local: outside, facts: { ...none, offer: true, work: true, buy: true, spend: true }, registeredAt: now, now });
 assert.equal(view.mode, "finale");
 
 // Storage: broken or foreign data reads as empty, unknown steps are dropped, counts are clamped.
@@ -60,6 +66,10 @@ assert.equal(read.choice, null);
 assert.deepEqual(read.marked, ["skill"]);
 assert.equal(read.pitches, f.PITCH_TARGET);
 assert.equal(read.startedAt, null);
+
+// The route ends inside OA: the last two steps are spending, and both open the Market.
+assert.deepEqual(f.FIRST_MONEY_STEPS.slice(-2).map((step) => step.id), ["buy", "spend"]);
+assert.ok(f.FIRST_MONEY_STEPS.slice(-2).every((step) => step.action.screen === "wallet.market"));
 
 // Every step points to an existing screen or Nova; both languages have every text; no money promises.
 const screens = new Set(["people.create", "wallet.market", "people.blog", "people.teams"]);

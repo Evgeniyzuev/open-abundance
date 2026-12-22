@@ -27,6 +27,8 @@ async function loadDiscussionPost(postId: string): Promise<DiscussionPost | null
   ]);
   // Only an editorial image stored in the app (a /path) is shown here; uploads go through their own access checks.
   const cover = media?.[0]?.media_type === "image" && typeof media[0].media_url === "string" && media[0].media_url.startsWith("/") ? media[0].media_url : null;
+  // An editorial short (mp4 in R2 editorial/, docs/VIDEO_SHORTS.md) plays right on the page.
+  const video = media?.[0]?.media_type === "video" && typeof media[0].media_url === "string" && isEditorialShort(media[0].media_url) ? media[0].media_url : null;
   return {
     id: post.id,
     source: post.post_type === "abundance_story" ? post.source_key : null,
@@ -37,10 +39,16 @@ async function loadDiscussionPost(postId: string): Promise<DiscussionPost | null
     title: post.title,
     body: post.body,
     cover,
+    video,
     createdAt: post.created_at,
     updatedAt: post.updated_at,
     publishedAt: post.published_at
   };
+}
+
+function isEditorialShort(url: string): boolean {
+  const base = process.env.R2_PUBLIC_BASE_URL?.replace(/\/$/, "");
+  return Boolean(base && url.startsWith(`${base}/editorial/`) && /^[a-z0-9:/_.-]+\.mp4$/i.test(url));
 }
 
 export async function generateMetadata({ params }: { params: { postId: string } }): Promise<Metadata> {
@@ -51,7 +59,7 @@ export async function generateMetadata({ params }: { params: { postId: string } 
     title: text.slice(0, 80),
     description: (post.body || text).slice(0, 300),
     alternates: { canonical: `/d/${post.id}` },
-    openGraph: { type: "article", title: text.slice(0, 80), description: (post.body || text).slice(0, 300), url: `/d/${post.id}`, images: post.cover ? [post.cover] : [] }
+    openGraph: { type: "article", title: text.slice(0, 80), description: (post.body || text).slice(0, 300), url: `/d/${post.id}`, images: post.cover ? [post.cover] : [], ...(post.video ? { videos: [{ url: post.video, type: "video/mp4", width: 1080, height: 1920 }] } : {}) }
   };
 }
 

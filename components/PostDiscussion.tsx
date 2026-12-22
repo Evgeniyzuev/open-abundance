@@ -16,6 +16,7 @@ export type DiscussionPost = {
   body: string | null;
   source?: string | null;
   cover: string | null;
+  video?: string | null;
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;
@@ -32,7 +33,7 @@ export default function PostDiscussion({ post, community = null }: { post: Discu
           <span>{t("social.feed.discussionTitle")}</span>
         </header>
         <article className="discussion-post">
-          {post.cover ? <img className="discussion-cover" src={post.cover} alt="" /> : null}
+          {post.video ? <video className="discussion-cover discussion-video" src={post.video} controls playsInline preload="metadata" /> : post.cover ? <img className="discussion-cover" src={post.cover} alt="" /> : null}
           {post.title ? <h1>{post.title}</h1> : null}
           {post.body ? <p className="discussion-post-body"><MentionText text={post.body} /></p> : null}
           {post.source && <StoryEnding source={post.source} />}

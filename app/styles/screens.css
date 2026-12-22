@@ -1529,6 +1529,7 @@
 .discussion-page h1 { margin: 0; font-size: 1.15rem; }
 .discussion-page .discussion-post-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
 .discussion-page .discussion-cover { width: 100%; height: auto; border-radius: 12px; }
+.discussion-page .discussion-video { display: block; max-height: 78vh; aspect-ratio: 9 / 16; width: auto; max-width: 100%; margin: 0 auto; background: #111; }
 .discussion-page .discussion-author { color: var(--muted); font-size: 0.78rem; }
 .feed-share-package { display: grid; gap: 7px; border-radius: 10px; padding: 9px; background: var(--accent-soft); }
 .feed-share-package strong { color: var(--blue); font-size: 0.8rem; }

@@ -49,8 +49,8 @@
           "width": 8,
           "pencil": false,
           "to": [
-            0.84,
-            0.4
+            0.86,
+            0.33
           ],
           "move_at": 1.1,
           "move_dur": 1.0,
@@ -309,5 +309,9 @@
       ],
       "subs": false
     }
-  ]
+  ],
+  "poster": {
+    "scene": 0,
+    "at": 0.97
+  }
 }

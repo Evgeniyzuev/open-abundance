@@ -1,49 +1,179 @@
 {
   "title": "Не можешь найти работу по душе? (3D, одна камера)",
-  "engine": "vosk", "voice": "vosk-model-tts-ru-0.9-multi", "speaker": 4, "speech_rate": 1.15, "pitch": 1.03,
-  "bpm": 96, "music_volume": 0.7, "seed": 33,
+  "engine": "vosk",
+  "voice": "vosk-model-tts-ru-0.9-multi",
+  "speaker": 4,
+  "speech_rate": 1.15,
+  "pitch": 1.03,
+  "bpm": 96,
+  "music_volume": 0.7,
+  "seed": 33,
   "bg3d": "bg3d/dream_job.html",
   "bg_frames": "../out/frames_dream_job",
   "scenes": [
     {
       "say": "Не можешь найти работу по душе?",
-      "min_dur": 2.6, "tail": 0.3, "subs": false,
+      "min_dur": 2.6,
+      "tail": 0.3,
+      "subs": false,
       "elements": [
-        {"type": "text", "text": "Не можешь найти работу по душе?", "style": "big", "size": 118, "x": 0.5, "y": 0.2, "at": 0.0, "max_w": 0.88, "color": "white", "stroke": 9, "stroke_color": "ink"}
+        {
+          "type": "text",
+          "text": "Не можешь найти работу по душе?",
+          "style": "big",
+          "size": 118,
+          "x": 0.5,
+          "y": 0.2,
+          "at": 0.0,
+          "max_w": 0.88,
+          "color": "white",
+          "stroke": 9,
+          "stroke_color": "ink"
+        }
       ]
     },
     {
       "say": "Всё серое. Надо, надо, надо.",
-      "min_dur": 2.6, "tail": 0.2, "subs": false,
+      "min_dur": 2.6,
+      "tail": 0.2,
+      "subs": false,
       "elements": [
-        {"type": "text", "text": "надо", "style": "big", "size": 110, "x": 0.27, "y": 0.2, "at": 0.55, "color": "grey", "stroke": 8, "stroke_color": "ink", "rot": 6},
-        {"type": "text", "text": "надо", "style": "big", "size": 130, "x": 0.68, "y": 0.29, "at": 0.85, "color": "grey", "stroke": 8, "stroke_color": "ink", "rot": -5},
-        {"type": "text", "text": "НАДО", "style": "big", "size": 170, "x": 0.45, "y": 0.42, "at": 1.15, "color": "white", "stroke": 10, "stroke_color": "ink", "rot": 3}
+        {
+          "type": "text",
+          "text": "надо",
+          "style": "big",
+          "size": 110,
+          "x": 0.27,
+          "y": 0.2,
+          "at": 0.55,
+          "color": "grey",
+          "stroke": 8,
+          "stroke_color": "ink",
+          "rot": 6
+        },
+        {
+          "type": "text",
+          "text": "надо",
+          "style": "big",
+          "size": 130,
+          "x": 0.68,
+          "y": 0.29,
+          "at": 0.85,
+          "color": "grey",
+          "stroke": 8,
+          "stroke_color": "ink",
+          "rot": -5
+        },
+        {
+          "type": "text",
+          "text": "НАДО",
+          "style": "big",
+          "size": 170,
+          "x": 0.45,
+          "y": 0.42,
+          "at": 1.15,
+          "color": "white",
+          "stroke": 10,
+          "stroke_color": "ink",
+          "rot": 3
+        }
       ]
     },
     {
       "say": "А теперь честно: чего хочешь ты?",
-      "min_dur": 2.6, "tail": 0.2, "subs": false,
+      "min_dur": 2.6,
+      "tail": 0.2,
+      "subs": false,
       "elements": [
-        {"type": "text", "text": "А чего хочешь ты?", "style": "big", "size": 124, "x": 0.5, "y": 0.18, "at": 0.4, "max_w": 0.88, "color": "marker", "stroke": 9, "stroke_color": "ink"}
+        {
+          "type": "text",
+          "text": "А чего хочешь ты?",
+          "style": "big",
+          "size": 124,
+          "x": 0.5,
+          "y": 0.18,
+          "at": 0.4,
+          "max_w": 0.88,
+          "color": "marker",
+          "stroke": 9,
+          "stroke_color": "ink"
+        }
       ]
     },
     {
       "say": "Выбери сферу. Нова даст шаг на пять минут.",
-      "min_dur": 2.8, "tail": 0.2, "subs": false,
+      "min_dur": 2.8,
+      "tail": 0.2,
+      "subs": false,
       "elements": [
-        {"type": "text", "text": "8 сфер жизни", "style": "big", "size": 116, "x": 0.5, "y": 0.15, "at": 0.0, "color": "white", "stroke": 9, "stroke_color": "ink"},
-        {"type": "text", "text": "Нова даст шаг на 5 минут", "style": "hand", "size": 92, "x": 0.5, "y": 0.68, "at": 1.0, "color": "white", "stroke": 7, "stroke_color": "ink", "max_w": 0.9}
+        {
+          "type": "text",
+          "text": "8 сфер жизни",
+          "style": "big",
+          "size": 116,
+          "x": 0.5,
+          "y": 0.15,
+          "at": 0.0,
+          "color": "white",
+          "stroke": 9,
+          "stroke_color": "ink"
+        },
+        {
+          "type": "text",
+          "text": "Нова даст шаг на 5 минут",
+          "style": "hand",
+          "size": 92,
+          "x": 0.5,
+          "y": 0.68,
+          "at": 1.0,
+          "color": "white",
+          "stroke": 7,
+          "stroke_color": "ink",
+          "max_w": 0.9
+        }
       ]
     },
     {
       "say": "Мини-путь в Open Abundance.",
       "say_tts": "Мини-путь. В Оупэн Эбандэнс.",
-      "min_dur": 2.6, "tail": 0.7, "subs": false,
+      "min_dur": 2.6,
+      "tail": 0.7,
+      "subs": false,
       "elements": [
-        {"type": "text", "text": "Первый шаг — сегодня", "style": "big", "size": 116, "x": 0.5, "y": 0.17, "at": 0.0, "max_w": 0.88, "color": "white", "stroke": 9, "stroke_color": "ink"},
-        {"type": "label", "text": "Мини-путь в Open Abundance", "x": 0.5, "y": 0.7, "size": 50, "at": 0.6, "bg": "marker", "color": "ink"}
+        {
+          "type": "text",
+          "text": "Первый шаг — сегодня",
+          "style": "big",
+          "size": 116,
+          "x": 0.5,
+          "y": 0.17,
+          "at": 0.0,
+          "max_w": 0.88,
+          "color": "white",
+          "stroke": 9,
+          "stroke_color": "ink"
+        },
+        {
+          "type": "label",
+          "text": "Мини-путь в Open Abundance",
+          "x": 0.5,
+          "y": 0.7,
+          "size": 50,
+          "at": 0.6,
+          "bg": "marker",
+          "color": "ink"
+        }
       ]
     }
-  ]
+  ],
+  "poster": {
+    "scene": 3,
+    "at": 0.55,
+    "text": "Не можешь найти работу по душе?",
+    "style": {
+      "color": "white",
+      "stroke": 10,
+      "stroke_color": "ink"
+    }
+  }
 }

@@ -428,5 +428,18 @@
   "engine": "vosk",
   "speaker": 4,
   "speech_rate": 1.15,
-  "pitch": 1.03
+  "pitch": 1.03,
+  "poster": {
+    "scene": 2,
+    "at": 0.95,
+    "hide": [
+      "text"
+    ],
+    "text": "17 сообщений за одно утро",
+    "y": 0.725,
+    "size": 96,
+    "style": {
+      "marker": true
+    }
+  }
 }

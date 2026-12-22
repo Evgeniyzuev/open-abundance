@@ -1169,7 +1169,7 @@ export function PostMedia({ media, locale, onOpen, portrait = false, showSource 
     <div className={`feed-post-media${playableMedia.length > 1 ? " multiple" : ""}${portrait ? " portrait" : ""}`}>
       {playableMedia.map((item) => {
         const visual = item.media_type === "video"
-          ? <video controls preload="metadata" src={item.media_url ?? undefined} />
+          ? <video controls playsInline preload="metadata" poster={item.thumbnail_url ?? undefined} src={item.media_url ?? undefined} />
           : <img alt={localizedMediaAlt(item.alt_text, locale)} loading="lazy" src={item.media_url ?? undefined} />;
         return onOpen ? (
           <button type="button" key={item.id} onClick={onOpen}>{visual}</button>

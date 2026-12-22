@@ -775,6 +775,7 @@ def build(scn_path, out_path, preview=False, timeline_out=None):
         ff.stdin.close()
         ff.wait()
         print("wrote", out_path)
+        write_poster(scn, timeline, paper, bg_frames, fps, os.path.splitext(out_path)[0] + ".jpg")
     else:
         files = sorted(f for f in os.listdir(out_dir) if f.startswith("t") and f.endswith(".png"))
         thumbs = [Image.open(os.path.join(out_dir, f)).resize((270, 480)) for f in files]
@@ -784,6 +785,38 @@ def build(scn_path, out_path, preview=False, timeline_out=None):
             sheet.paste(t, ((i % cols) * 280, (i // cols) * 490))
         sheet.save(os.path.join(out_dir, "contact_sheet.png"))
         print("contact sheet", os.path.join(out_dir, "contact_sheet.png"))
+
+def write_poster(scn, timeline, paper, bg_frames, fps, path):
+    """Cover image for feeds and players: one finished scene frame (scenario "poster": {"scene", "at"}),
+    optionally without its own texts and with one big hook line ("text") so it reads in a small tile."""
+    cfg = scn.get("poster", {})
+    idx = int(cfg.get("scene", 0))
+    st, dur, s = timeline[idx]
+    lt = dur * float(cfg.get("at", 0.95))
+    fr = int((st + lt) * fps)
+    hook = cfg.get("text")
+    hide = cfg.get("hide", ["text", "label", "chat", "counter"] if hook else [])
+    elements = [e for e in s.get("elements", []) if e["type"] not in hide]
+    if bg_frames:
+        canvas = Image.open(os.path.join(bg_frames, f"f{fr:05d}.jpg")).convert("RGBA").resize((W, H))
+    else:
+        canvas = paper.copy()
+    target = Image.new("RGBA", (W, H), (0, 0, 0, 0)) if THEME["name"] == "chalk" else canvas
+    for el in elements:
+        RENDERERS[el["type"]](target, el, lt, fr)
+    if hook:
+        style = {"type": "text", "text": hook, "style": "big", "size": int(cfg.get("size", 128)), "x": 0.5,
+                 "y": float(cfg.get("y", 0.2)), "at": -10, "max_w": 0.9, "pop": False}
+        style.update(cfg.get("style", {}))
+        RENDERERS["text"](target, style, 0, fr)
+    if THEME["name"] == "chalk":
+        a = np.asarray(target).copy()
+        a[..., 3] = (a[..., 3].astype(np.float32) * chalk_grain()).astype(np.uint8)
+        canvas.alpha_composite(Image.fromarray(a))
+    for el in scn.get("overlay", []):
+        RENDERERS[el["type"]](canvas, el, 99, fr)
+    canvas.convert("RGB").save(path, quality=88)
+    print("poster", path)
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:

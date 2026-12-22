@@ -40,6 +40,8 @@ type Payload = {
     coverAltEn?: unknown;
     /** Vertical mp4 short in R2 editorial/; shown first, the cover (if any) follows it. */
     videoUrl?: unknown;
+    /** Poster for the video (a picture uploaded to R2 editorial/ or /public): shown in the feed and player before play. */
+    posterUrl?: unknown;
     publish?: unknown;
     /** true: keep as a draft in the autopost queue of its series (docs/mentors/AUTOPOST.md); never unpublishes a post. */
     autopost?: unknown;
@@ -79,6 +81,8 @@ export async function POST(request: NextRequest) {
   if (coverUrl && !isOwnImageUrl(coverUrl)) return json({ error: "story.coverUrl must be a /public path or an uploaded picture url." }, 400);
   const videoUrl = text(story?.videoUrl, 200);
   if (videoUrl && !isOwnVideoUrl(videoUrl)) return json({ error: "story.videoUrl must be an mp4 in the R2 editorial folder." }, 400);
+  const posterUrl = text(story?.posterUrl, 200);
+  if (posterUrl && !isOwnImageUrl(posterUrl)) return json({ error: "story.posterUrl must be a /public path or an uploaded picture url." }, 400);
   const autopostRequested = story?.autopost === true;
   const now = new Date().toISOString();
   const db = createServiceSupabaseClient() as any;
@@ -138,6 +142,7 @@ export async function POST(request: NextRequest) {
       post_id: postId,
       media_type: "video",
       media_url: videoUrl,
+      thumbnail_url: posterUrl || null,
       alt_text: { ru: text(story?.coverAltRu, 300), en: text(story?.coverAltEn, 300) },
       sort_order: 0,
       metadata: { layout: "portrait", aspect_ratio: "9:16", contentType: "video/mp4" }

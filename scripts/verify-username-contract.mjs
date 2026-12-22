@@ -156,6 +156,6 @@ assert.match(read("app/api/social/feed/posts/[postId]/interactions/route.ts"), /
 assert.match(read("app/api/social/feed/posts/[postId]/route.ts"), /notifyMentions/);
 
 // --- Payment link to a person ---
-assert.match(config, /source: "\/pay\/@:username".*permanent: false/, "the payment link is a temporary redirect so the query reaches the client");
+assert.match(config, /source: "\/pay\/@:username", destination: "\/payto\/:username"/, "the payment link opens the public payment page (rewrite, the nickname stays in the address)");
 
 console.log("username contract ok");

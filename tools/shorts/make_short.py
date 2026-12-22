@@ -719,7 +719,7 @@ def build(scn_path, out_path, preview=False, timeline_out=None):
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                                "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-i", audio_path,
-                               "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+                               "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-maxrate", "2500k", "-bufsize", "5000k", "-pix_fmt", "yuv420p",
                                "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-shortest", out_path],
                               stdin=subprocess.PIPE)
     persistent = scn.get("overlay", [])
@@ -815,7 +815,8 @@ def write_poster(scn, timeline, paper, bg_frames, fps, path):
         canvas.alpha_composite(Image.fromarray(a))
     for el in scn.get("overlay", []):
         RENDERERS[el["type"]](canvas, el, 99, fr)
-    canvas.convert("RGB").save(path, quality=88)
+    # light enough for a feed tile (~60-120 KB): 720x1280 progressive JPEG
+    canvas.convert("RGB").resize((720, 1280), Image.LANCZOS).save(path, quality=80, optimize=True, progressive=True)
     print("poster", path)
 
 if __name__ == "__main__":

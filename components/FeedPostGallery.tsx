@@ -70,6 +70,7 @@ function FeedPostTile({ adding, currentUserId, evidenceLabels, fallbackTitle, fu
   // A link post always has its platform's tile underneath, so a missing or expired frame never leaves it blank.
   const source = post.post_type === "external_link" ? post.externalLinks[0] ?? null : null;
   const imageCount = post.media.filter((item) => item.media_type === "image").length;
+  const hasVideo = post.media.some((item) => item.media_type === "video");
   // "Verified by Abundance" is shown only on the open post, not on the card.
   const evidence = post.post_type === "reality_demo" ? evidenceLabels?.demo : null;
 
@@ -110,6 +111,7 @@ function FeedPostTile({ adding, currentUserId, evidenceLabels, fallbackTitle, fu
         {source ? <SourceTile provider={source.provider} handle={source.author_name ?? source.author_handle} /> : null}
         {cover ? <FeedCover fallback={source ? null : <span className="feed-post-tile-fallback">{getPostFallbackMark(post)}</span>} fullWidth={fullWidth} priority={priority} src={cover} /> : source ? null : <span className="feed-post-tile-fallback">{getPostFallbackMark(post)}</span>}
         {imageCount > 1 ? <span className="feed-post-tile-count">{imageCount}</span> : null}
+        {hasVideo ? <span className="feed-post-tile-count feed-post-tile-play" aria-hidden="true">▶</span> : null}
         {evidence ? <span className="feed-post-tile-evidence" title={evidence}>{evidence}</span> : null}
         <span className="feed-post-tile-copy">
           <strong>{title}</strong>
@@ -144,6 +146,9 @@ function FeedCover({ fallback, fullWidth, priority, src }: { fallback: ReactNode
 export function getFeedPostCover(post: FeedPost): string | null {
   const media = [...post.media, ...(post.repostOf?.media ?? [])].find((item) => item.media_type === "image" && (item.thumbnail_url || item.media_url));
   if (media?.thumbnail_url || media?.media_url) return media.thumbnail_url ?? media.media_url;
+  // A video short shows its poster frame (feed_post_media.thumbnail_url), never the video file itself.
+  const videoPoster = [...post.media, ...(post.repostOf?.media ?? [])].find((item) => item.media_type === "video" && item.thumbnail_url)?.thumbnail_url;
+  if (videoPoster) return videoPoster;
   if (post.wish?.image_url) return post.wish.image_url;
   // TikTok frames expire and are refreshed by the thumbnail route, so a TikTok link post always asks it.
   if (post.post_type === "external_link" && post.externalLinks[0]?.provider === "tiktok") return `/api/social/content/${post.id}/thumbnail`;

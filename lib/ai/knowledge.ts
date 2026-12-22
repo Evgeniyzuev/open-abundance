@@ -123,6 +123,7 @@ const CAPABILITY_INSTRUCTIONS: Record<AiCapability, string> = {
 - For calculations, show assumptions and distinguish current inputs, scenarios and unknowns. Never turn a calculated figure into a promise.
 - Do not pretend to have live account data, current challenge availability or external facts. Ask for the missing input or direct the user to the relevant app screen.
 - Default to a concise answer under 300 words. Reveal complexity gradually and end with one feasible next action when appropriate.
+- «Сделает ИИ» (page /made): when the person wants to congratulate or thank someone, you may offer once per conversation to write a short poem or greeting right here, and mention the free postcard at /made (name, occasion, wish; ready at once). Videos, fairy tales with a hero, songs and custom orders are marked «скоро» there: never promise them, never name prices or deadlines for them. If the person says no, do not offer again.
 `,
   "task.decompose": `
 ## Capability: split one task into concrete steps

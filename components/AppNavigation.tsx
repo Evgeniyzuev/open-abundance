@@ -320,6 +320,17 @@ export default function AppNavigation() {
     return () => window.removeEventListener(OPEN_AI_PROMPT_EVENT, onAiPrompt);
   }, []);
 
+  useEffect(() => {
+    // Pages outside the app (e.g. «Сделает ИИ» /made) link to /?ask=<text>: Nova opens with the text ready, nothing is sent.
+    if (!user || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const ask = url.searchParams.get("ask")?.trim().slice(0, 500);
+    if (!ask) return;
+    url.searchParams.delete("ask");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent(OPEN_AI_PROMPT_EVENT, { detail: { text: ask } })), 300);
+  }, [user]);
+
   const dailyUnread = user
     ? readDailyUnreadState(user.id)
     : { dateKey: "guest", challengesViewed: true, todayViewed: true };

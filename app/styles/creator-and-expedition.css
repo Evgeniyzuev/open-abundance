@@ -1212,3 +1212,15 @@
 .first-money-note { display: block; }
 .first-money-entry { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 46px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 16px; padding: 8px 14px; background: var(--surface); color: var(--text); font: inherit; font-weight: 800; text-align: left; cursor: pointer; }
 .first-money-entry span { display: inline-flex; align-items: center; gap: 8px; }
+
+/* «Дело от координатора» on Path (docs/GROWTH_LOOP.md) */
+.coordinator-ask { display: grid; gap: 8px; }
+.coordinator-ask h3 { margin: 0; font-size: 1.05rem; }
+.coordinator-ask p { margin: 0; }
+.coordinator-ask-why { opacity: 0.85; font-size: 0.92rem; }
+.coordinator-ask-how { font-weight: 600; }
+.coordinator-ask-outcomes { display: flex; flex-wrap: wrap; gap: 6px; }
+.coordinator-ask-outcomes button { flex: 1 1 auto; min-width: 0; }
+.coordinator-ask-form { display: grid; gap: 8px; }
+.coordinator-ask-form label { display: grid; gap: 4px; font-size: 0.9rem; }
+.coordinator-ask-form textarea { width: 100%; box-sizing: border-box; border-radius: 12px; padding: 8px 10px; font: inherit; }

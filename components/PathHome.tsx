@@ -12,6 +12,7 @@ import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
 import FocusToday from "@/components/FocusToday";
 import FirstMoneyRoute from "@/components/FirstMoneyRoute";
+import CoordinatorAskCard from "@/components/CoordinatorAskCard";
 import TaskFeed from "@/components/TaskFeed";
 import { OPEN_TASK_FEED_EVENT } from "@/lib/taskFeed";
 import { LifeCharacter } from "@/components/LifeChoices";
@@ -363,6 +364,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
 
   return (
     <section className="path-home" aria-label={ui("myWish")}>
+      <CoordinatorAskCard active={active} />
       <FirstMoneyRoute active={active} refreshNonce={refreshNonce} onOpenScreen={onOpenScreen} onOpenWishes={onOpenWishes} />
       <div className="path-pills">
         <FocusToday

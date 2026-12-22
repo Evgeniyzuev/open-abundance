@@ -104,14 +104,18 @@ export default async function PayToPage({ params, searchParams }: { params: { us
   return (
     <main className="legal-page pay-page" style={{ display: "grid", placeItems: "center" }}>
       <article className="legal-document" lang={locale} style={{ maxWidth: 420, gap: 18, justifyItems: "center", textAlign: "center" }}>
-        {payee.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={payee.avatar_url} alt="" width={72} height={72} style={{ borderRadius: "50%", objectFit: "cover" }} />
-        ) : (
-          <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 72, height: 72, borderRadius: "50%", background: "var(--accent, #0a6cff)", color: "#fff", fontSize: 32, fontWeight: 800 }}>
-            {name.slice(0, 1).toUpperCase()}
-          </span>
-        )}
+        {/* The initial shows under the photo, so a slow or missing picture never leaves an empty circle. */}
+        <span
+          aria-hidden="true"
+          style={{
+            display: "grid", placeItems: "center", width: 72, height: 72, borderRadius: "50%",
+            background: "var(--accent, #0a6cff)", color: "#fff", fontSize: 32, fontWeight: 800,
+            backgroundImage: payee.avatar_url ? `url("${payee.avatar_url.replace(/["\\]/g, "")}")` : undefined,
+            backgroundSize: "cover", backgroundPosition: "center"
+          }}
+        >
+          {payee.avatar_url ? "" : name.slice(0, 1).toUpperCase()}
+        </span>
         <div style={{ display: "grid", gap: 2 }}>
           <h1 style={{ margin: 0, fontSize: "1.6rem", lineHeight: 1.15 }}>{name}</h1>
           <span style={{ color: "var(--muted)" }}>@{payee.username}</span>
@@ -131,7 +135,7 @@ export default async function PayToPage({ params, searchParams }: { params: { us
               defaultValue={amount}
               placeholder="0"
               pattern="\d{1,6}([.,]\d{1,2})?"
-              style={{ width: "4.2ch", minWidth: 0, border: 0, outline: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left" }}
+              style={{ width: `${Math.max(2, amount.length) + 1}ch`, maxWidth: "7ch", border: 0, outline: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left" }}
             />
           </label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>

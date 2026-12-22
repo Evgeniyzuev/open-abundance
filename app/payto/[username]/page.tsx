@@ -15,35 +15,29 @@ const PRESETS = ["1", "3", "5", "10", "25"];
 const INPUT_STYLE = { width: "100%", minWidth: 0, boxSizing: "border-box" } as const;
 
 const LABELS = {
-  ru: {
-    kicker: "Перевод через Open Abundance",
-    level: (level: number) => `Уровень ${level}`,
-    amount: "Сумма, $",
-    note: "Сообщение (необязательно)",
-    notePlaceholder: "Спасибо за стрим!",
-    submit: "Перевести без комиссии",
-    howTitle: "Как это работает",
-    steps: [
-      "Вход за минуту: Google или почта, а в Telegram-приложении OA сразу.",
-      "Если на Wallet не хватает, пополните любым доступным способом: криптой (USDT, TON), через CryptoBot или у другого участника (P2P). После пополнения перевод откроется сам.",
-      "Перевод внутри Open Abundance идёт без комиссии, получатель сразу видит его и ваше сообщение."
-    ],
-    about: "Что такое Open Abundance"
-  },
   en: {
-    kicker: "Transfer via Open Abundance",
-    level: (level: number) => `Level ${level}`,
-    amount: "Amount, $",
-    note: "Message (optional)",
-    notePlaceholder: "Thanks for the stream!",
-    submit: "Send with no fee",
+    amount: "Amount",
+    notePlaceholder: "Add a message",
+    submit: "Send",
+    noFee: "No fee inside Open Abundance",
     howTitle: "How it works",
     steps: [
-      "Sign in within a minute: Google or email; inside the OA Telegram app you are already in.",
-      "If your Wallet is short, top it up any available way: crypto (USDT, TON), CryptoBot or another member (P2P). The transfer reopens after the top-up.",
-      "Transfers inside Open Abundance have no fee; the recipient sees the payment and your message right away."
-    ],
-    about: "What is Open Abundance"
+      "Sign in with Google or email. In the Telegram app you are already in.",
+      "Short on Wallet? Top up with crypto, CryptoBot or another member. Then the transfer opens again.",
+      "The recipient sees the money and your message right away."
+    ]
+  },
+  ru: {
+    amount: "Сумма",
+    notePlaceholder: "Добавить сообщение",
+    submit: "Перевести",
+    noFee: "Без комиссии внутри Open Abundance",
+    howTitle: "Как это работает",
+    steps: [
+      "Войдите через Google или почту. В Telegram-приложении вход уже выполнен.",
+      "Не хватает на Wallet? Пополните криптой, через CryptoBot или у участника. Потом перевод откроется снова.",
+      "Получатель сразу увидит деньги и ваше сообщение."
+    ]
   }
 } as const;
 
@@ -71,6 +65,7 @@ async function loadPayee(raw: string): Promise<Payee | null> {
 
 function pageLocale(): keyof typeof LABELS {
   const accept = headers().get("accept-language") ?? "";
+  // English is the base language; Russian for Russian-speaking browsers (the first users are likely here).
   return /^(ru|uk|be|kk)\b/i.test(accept.trim()) ? "ru" : "en";
 }
 
@@ -107,59 +102,73 @@ export default async function PayToPage({ params, searchParams }: { params: { us
   };
 
   return (
-    <main className="legal-page">
-      <article className="legal-document" lang={locale} style={{ maxWidth: 520 }}>
-        <header className="legal-document-header">
-          <Link className="legal-home-link" href="/?utm_source=payto&utm_medium=pay_page">Open Abundance</Link>
-        </header>
-
-        <div className="legal-document-title" style={{ justifyItems: "center", textAlign: "center" }}>
-          <small>{labels.kicker}</small>
-          {payee.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={payee.avatar_url} alt="" width={88} height={88} style={{ borderRadius: "50%", objectFit: "cover" }} />
-          ) : null}
-          <h1 style={{ fontSize: "clamp(1.8rem, 6vw, 2.4rem)" }}>{name}</h1>
-          <p>@{payee.username}{payee.level ? ` · ${labels.level(payee.level)}` : ""}</p>
+    <main className="legal-page pay-page" style={{ display: "grid", placeItems: "center" }}>
+      <article className="legal-document" lang={locale} style={{ maxWidth: 420, gap: 18, justifyItems: "center", textAlign: "center" }}>
+        {payee.avatar_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={payee.avatar_url} alt="" width={72} height={72} style={{ borderRadius: "50%", objectFit: "cover" }} />
+        ) : (
+          <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: 72, height: 72, borderRadius: "50%", background: "var(--accent, #0a6cff)", color: "#fff", fontSize: 32, fontWeight: 800 }}>
+            {name.slice(0, 1).toUpperCase()}
+          </span>
+        )}
+        <div style={{ display: "grid", gap: 2 }}>
+          <h1 style={{ margin: 0, fontSize: "1.6rem", lineHeight: 1.15 }}>{name}</h1>
+          <span style={{ color: "var(--muted)" }}>@{payee.username}</span>
         </div>
 
-        <form action="/" method="get" style={{ display: "grid", gap: 14, minWidth: 0 }}>
+        <form action="/" method="get" style={{ display: "grid", gap: 14, width: "100%", minWidth: 0 }}>
           <input type="hidden" name="view" value="wallet.wallet" />
           <input type="hidden" name="payto" value={payee.username} />
           <input type="hidden" name="utm_source" value="payto" />
+          <label style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 4, fontSize: 48, fontWeight: 800 }}>
+            <span aria-hidden="true">$</span>
+            <input
+              name="amount"
+              aria-label={labels.amount}
+              type="text"
+              inputMode="decimal"
+              defaultValue={amount}
+              placeholder="0"
+              pattern="\d{1,6}([.,]\d{1,2})?"
+              style={{ width: "4.2ch", minWidth: 0, border: 0, outline: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left" }}
+            />
+          </label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
             {PRESETS.map((value) => (
               <Link
                 key={value}
                 href={presetHref(value)}
                 className={value === amount ? "challenge-primary-action" : "secondary-button"}
-                style={{ minWidth: 56, textAlign: "center", textDecoration: "none" }}
+                style={{ minWidth: 52, padding: "8px 12px", textAlign: "center", textDecoration: "none" }}
               >
                 ${value}
               </Link>
             ))}
           </div>
-          <label className="topup-field">
-            <span>{labels.amount}</span>
-            <input name="amount" type="text" inputMode="decimal" defaultValue={amount} placeholder="5" pattern="\d{1,6}([.,]\d{1,2})?" style={INPUT_STYLE} />
-          </label>
-          <label className="topup-field">
-            <span>{labels.note}</span>
-            <input name="note" type="text" maxLength={PAY_TO_NOTE_MAX} defaultValue={note} placeholder={labels.notePlaceholder} style={INPUT_STYLE} />
-          </label>
-          <button className="challenge-primary-action" type="submit">{labels.submit}</button>
+          <div className="topup-field">
+            <input
+              name="note"
+              aria-label={labels.notePlaceholder}
+              type="text"
+              maxLength={PAY_TO_NOTE_MAX}
+              defaultValue={note}
+              placeholder={labels.notePlaceholder}
+              style={{ ...INPUT_STYLE, fontSize: 17, fontWeight: 600 }}
+            />
+          </div>
+          <button className="challenge-primary-action" type="submit" style={{ minHeight: 52, fontSize: 18 }}>{labels.submit}</button>
+          <small style={{ color: "var(--muted)" }}>{labels.noFee}</small>
         </form>
 
-        <section>
-          <h2 style={{ fontSize: "1.05rem", margin: "0 0 8px" }}>{labels.howTitle}</h2>
-          <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 6, color: "var(--muted)" }}>
+        <details style={{ width: "100%", textAlign: "left", color: "var(--muted)" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 700 }}>{labels.howTitle}</summary>
+          <ol style={{ margin: "8px 0 0", paddingLeft: 20, display: "grid", gap: 6 }}>
             {labels.steps.map((step) => <li key={step}>{step}</li>)}
           </ol>
-        </section>
+        </details>
 
-        <footer style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "var(--muted)", fontSize: "0.85rem" }}>
-          <Link href="/why" style={{ color: "inherit" }}>{labels.about}</Link>
-        </footer>
+        <Link href="/why" style={{ color: "var(--muted)", fontSize: "0.8rem", fontWeight: 800, textDecoration: "none" }}>Open Abundance</Link>
       </article>
     </main>
   );

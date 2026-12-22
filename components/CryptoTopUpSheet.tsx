@@ -48,8 +48,10 @@ const FAQ: Array<{ q: MessageKey; a: MessageKey }> = [
  * The first screen of a crypto top-up: how much, then where the person pays from. Each source leads to its own short
  * screen. The (?) button opens a step-by-step guide and answers to common questions.
  */
-export default function CryptoTopUpSheet({ cryptoPayEnabled, fees, t, onClose, onSelect, onToncoin }: {
+export default function CryptoTopUpSheet({ cryptoPayEnabled, fees, initialAmount, t, onClose, onSelect, onToncoin }: {
   cryptoPayEnabled: boolean;
+  /** Prefilled amount, e.g. exactly what a started transfer is short of. */
+  initialAmount?: string | null;
   fees: WalletFees | null;
   t: TFunction;
   onClose: () => void;
@@ -57,7 +59,7 @@ export default function CryptoTopUpSheet({ cryptoPayEnabled, fees, t, onClose, o
   /** Paying in Toncoin instead of USDT. */
   onToncoin: () => void;
 }) {
-  const [amount, setAmount] = useState("10");
+  const [amount, setAmount] = useState(initialAmount && parseTopUpAmount(initialAmount) ? initialAmount : "10");
   const [help, setHelp] = useState(false);
   const valid = parseTopUpAmount(amount);
 

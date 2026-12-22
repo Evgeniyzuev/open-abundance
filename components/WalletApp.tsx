@@ -89,6 +89,7 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
   const [usdtWithdrawOpen, setUsdtWithdrawOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [payTo, setPayTo] = useState<WalletRecipient | null>(null);
+  const [topUpAmountHint, setTopUpAmountHint] = useState<string | null>(null);
   const [payToIntent, setPayToIntent] = useState<{ amount: string | null; note: string | null; afterTopup: boolean } | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [marketListings, setMarketListings] = useState<MarketplaceListing[] | null>(null);
@@ -149,7 +150,11 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
 
   // Another screen (a payment request without enough money) asks to open the top-up menu.
   useEffect(() => {
-    const open = () => setDepositMethodOpen(true);
+    const open = (event: Event) => {
+      const amount = (event as CustomEvent<{ amount?: unknown }>).detail?.amount;
+      setTopUpAmountHint(typeof amount === "string" ? amount : null);
+      setDepositMethodOpen(true);
+    };
     window.addEventListener("oa:open-deposit", open);
     return () => window.removeEventListener("oa:open-deposit", open);
   }, []);
@@ -1109,11 +1114,13 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
         <CryptoTopUpSheet
           cryptoPayEnabled={cryptoPayEnabled}
           fees={walletFees}
+          initialAmount={topUpAmountHint}
           t={t}
-          onClose={() => setDepositMethodOpen(false)}
+          onClose={() => { setDepositMethodOpen(false); setTopUpAmountHint(null); }}
           onToncoin={() => { setDepositMethodOpen(false); setDepositOpen(true); }}
           onSelect={(source: CryptoTopUpSource, amount: string) => {
             setDepositMethodOpen(false);
+            setTopUpAmountHint(null);
             if (source === "cryptoBot") setCryptoPayAmount(amount);
             else setUsdtDeposit({ view: source, amount });
           }}
@@ -1178,6 +1185,9 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
           onTopUp={(recipient, amount, note) => {
             // Remember the started transfer, go top up; the effect above reopens it when the money arrives.
             if (recipient?.username) savePendingPayTo({ nickname: recipient.username, amount, note, awaitingTopup: true });
+            // The top-up opens with exactly what is missing (whole cents, rounded up).
+            const missing = Number(amount ?? "0") - Number(wallet?.balance ?? 0);
+            setTopUpAmountHint(missing > 0 ? (Math.ceil(missing * 100 - 1e-6) / 100).toFixed(2).replace(/\.00$/, "") : null);
             setTransferOpen(false);
             setPayTo(null);
             setPayToIntent(null);

@@ -71,7 +71,9 @@ export default function PayRequestEntry() {
     setView(null);
     setError(null);
     window.dispatchEvent(new CustomEvent("oa:open-tab", { detail: { main: "wallet", sub: "wallet" } }));
-    window.setTimeout(() => window.dispatchEvent(new Event("oa:open-deposit")), 0);
+    const missing = view.request.amount - (balance ?? 0);
+    const amount = missing > 0 ? (Math.ceil(missing * 100 - 1e-6) / 100).toFixed(2).replace(/\.00$/, "") : undefined;
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent("oa:open-deposit", { detail: { amount } })), 0);
   }
 
   useEffect(() => {

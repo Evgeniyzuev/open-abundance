@@ -23,6 +23,7 @@ import {
 } from "@/lib/aiMade";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { drawPostcard, loadPostcardFont } from "./drawPostcard";
+import Orders from "./Orders";
 import s from "./made.module.css";
 
 const LANG_KEY = "openAbundanceLocale";
@@ -63,6 +64,7 @@ export default function Made() {
       </header>
 
       <PostcardMaker lang={lang} />
+      <Orders lang={lang} />
 
       <section className={s.catalog} aria-label={t("title")}>
         {MADE_ITEMS.filter((item) => item.key !== "postcard").map((item) => (

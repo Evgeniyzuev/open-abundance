@@ -11,6 +11,8 @@
     "essay:review": "node --experimental-strip-types scripts/ai-essay-review.mjs",
     "notes:review": "node --experimental-strip-types scripts/notes-review.mjs",
     "abundance:review": "node --experimental-strip-types scripts/abundance-review.mjs",
+    "test:content-orders": "node --experimental-strip-types scripts/verify-content-orders.mjs",
+    "content:orders": "node scripts/content-orders.mjs",
     "test:ai-made": "node --experimental-strip-types scripts/verify-ai-made.mjs",
     "test:note-ai": "node --experimental-strip-types scripts/verify-note-ai-contract.mjs",
     "test:ai-preferences": "node --experimental-strip-types scripts/verify-ai-preferences-contract.mjs",

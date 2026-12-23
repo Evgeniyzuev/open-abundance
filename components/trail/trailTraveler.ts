@@ -93,7 +93,7 @@ export function buildTravelerHero(source: { scene: THREE.Group; animations: THRE
         held = object;
       }
       carrying = next.hand !== null;
-      if (parts) { setCapHidden(parts, Boolean(next.hat)); setJacket(parts, next.top?.color ?? null); }
+      if (parts) { setCapHidden(parts, Boolean(next.hat), Boolean(next.hat?.coversHair)); setJacket(parts, next.top?.color ?? null); }
       drop(hat);
       hat = null;
       if (next.hat) {
@@ -150,7 +150,13 @@ function findParts(mesh: THREE.SkinnedMesh): Parts | null {
     const bone = names[skinIndex.getX(i)];
     const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)];
     if (bone === "Head") {
-      if ((position.getY(i) > 1.55 && r >= 0.8 && g > 0.15 && g < 0.7 && b <= 0.15)) cap.push(i);
+      const y = position.getY(i);
+      // The knitted cap: its orange, the yellow knit trim and the dark-blue lamp band on the forehead (a hat from the backpack
+      // must not show any of them, or the two hats merge into one).
+      const orange = y > 1.55 && r >= 0.8 && g > 0.15 && g < 0.7 && b <= 0.15;
+      const trim = y > 1.6 && r > 0.95 && g > 0.85 && b > 0.4 && b < 0.6;
+      const band = y > 1.6 && r < 0.05 && g < 0.05 && b > 0.07 && b < 0.15;
+      if (orange || trim || band) cap.push(i);
       else { centre.add(new THREE.Vector3(position.getX(i), position.getY(i), position.getZ(i))); heads += 1; }
     } else if (/^(Coat|ArmL|ArmR|SleeveL|SleeveR)$/.test(bone) && r < 0.05 && g > 0.1 && g < 0.3 && b > g && b - g < 0.06) { jacket.push(i); shade.push(g > 0.2 ? 1 : 0.55); }
   }
@@ -162,14 +168,21 @@ function findParts(mesh: THREE.SkinnedMesh): Parts | null {
 
 const HAIR = new THREE.Color(0.045, 0.02, 0.03);
 
-/** Under a hat the knitted cap turns into hair of the same shape, so there is no bald head and nothing floats. */
-function setCapHidden(parts: Parts, hidden: boolean) {
+/** Under a hat the knitted cap turns into hair of the same shape, so there is no bald head and nothing floats. A hat that covers the hair
+ * (cap, beanie, straw hat, wizard hat) also presses the dome down to the skull, so the dome does not poke out above or through it. */
+function setCapHidden(parts: Parts, hidden: boolean, flat = false) {
   const color = parts.mesh.geometry.attributes.color;
+  const position = parts.mesh.geometry.attributes.position;
+  let base = Infinity;
+  for (const i of parts.cap) base = Math.min(base, parts.home[i * 3 + 1]);
   for (const i of parts.cap) {
     if (hidden) color.setXYZ(i, HAIR.r, HAIR.g, HAIR.b);
     else color.setXYZ(i, parts.paint[i * 3], parts.paint[i * 3 + 1], parts.paint[i * 3 + 2]);
+    const y = parts.home[i * 3 + 1];
+    position.setY(i, hidden && flat ? base + (y - base) * 0.45 : y);
   }
   color.needsUpdate = true;
+  position.needsUpdate = true;
 }
 
 function setJacket(parts: Parts, hex: string | null) {

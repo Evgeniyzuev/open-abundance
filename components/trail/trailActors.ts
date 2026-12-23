@@ -207,7 +207,8 @@ export function buildHero(look: Look, blob: THREE.Texture | null): HeroRig {
         add(next.hat.object, hatAnchor);
         hatObject = next.hat.object;
       }
-      for (const part of hairParts) part.visible = !(next.hat?.coversHair);
+      // The «other» hero's own knitted cap is a hat too: any hat from the backpack replaces it (else the two merge).
+      for (const part of hairParts) part.visible = !(next.hat && (next.hat.coversHair || look === "other"));
       drop(detailsObject);
       detailsObject = null;
       shirtMaterial.color.set(next.top?.color ?? shirt);

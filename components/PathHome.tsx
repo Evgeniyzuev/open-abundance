@@ -13,6 +13,8 @@ import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChes
 import FocusToday from "@/components/FocusToday";
 import FirstMoneyRoute from "@/components/FirstMoneyRoute";
 import CoordinatorAskCard from "@/components/CoordinatorAskCard";
+import FirstStepQuickCard from "@/components/FirstStepQuickCard";
+import { firstStepToFinish } from "@/lib/firstStepQuick";
 import TaskFeed from "@/components/TaskFeed";
 import { OPEN_TASK_FEED_EVENT } from "@/lib/taskFeed";
 import { LifeCharacter } from "@/components/LifeChoices";
@@ -361,10 +363,13 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const walletHint = goal ? t(payable ? "mentor.payNow" : "mentor.payLater", {
     task: displayName(goal), amount: money.format(Number(goal.wallet_reward_amount))
   }) : undefined;
+  // GL-001: answer «Первый шаг» right here instead of finding it in the tasks tab.
+  const firstStep = firstStepToFinish(rows);
 
   return (
     <section className="path-home" aria-label={ui("myWish")}>
       <CoordinatorAskCard active={active} />
+      {firstStep ? <FirstStepQuickCard challengeId={firstStep.id} onDone={() => void reloadRows()} /> : null}
       <FirstMoneyRoute active={active} refreshNonce={refreshNonce} onOpenScreen={onOpenScreen} onOpenWishes={onOpenWishes} />
       <div className="path-pills">
         <FocusToday

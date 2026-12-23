@@ -130,6 +130,7 @@
     "test:growth-loop": "node scripts/verify-growth-loop.mjs",
     "growth:loop": "node scripts/growth-loop.mjs",
     "test:coordinator-asks": "node --experimental-strip-types scripts/verify-coordinator-asks.mjs",
+    "test:first-step-quick": "node --experimental-strip-types scripts/verify-first-step-quick.mjs",
     "coordinator:asks": "node scripts/coordinator-asks.mjs",
     "test:acquisition": "node scripts/verify-acquisition-challenges-contract.mjs",
     "test:expedition": "node scripts/verify-expedition-contract.mjs",

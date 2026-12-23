@@ -1,6 +1,7 @@
 "use client";
 
 import FreeMentorOffers from "@/components/FreeMentorOffers";
+import MadeHub from "@/components/made/MadeHub";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Calculator, Check, ChevronDown, ChevronUp, RotateCcw, TrendingUp } from "lucide-react";
@@ -608,6 +609,7 @@ export function MarketplacePanel({
           {t("market.sell")}
         </button>
       </div>
+      <MadeHub locale={locale} />
       <MutualBalanceCard refreshKey={exchangeRefreshKey + deals.length} />
       <SacredShop onPurchased={() => onExchangeChanged?.()} />
       <SpendIntentCard />

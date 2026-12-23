@@ -4,6 +4,10 @@
 // because first-wave prices are not approved yet.
 
 export type MadeLang = "ru" | "en";
+
+/** The task «Открытка близкому»: counted when someone registers through the QR on your postcard (utm_source below). */
+export const POSTCARD_REFERRAL_LOGIC = "postcard_referral";
+export const POSTCARD_UTM_SOURCE = "postcard";
 type L = { ru: string; en: string };
 
 export const MADE_LANGS: MadeLang[] = ["ru", "en"];
@@ -246,5 +250,6 @@ export const MADE_TEXT = {
   footer: { ru: "сделано ИИ · Open Abundance", en: "made by AI · Open Abundance" },
   fromPrefix: { ru: "—", en: "—" },
   openApp: { ru: "Открыть Open Abundance", en: "Open Open Abundance" },
+  qrCaption: { ru: "Сделай свою", en: "Make yours" },
   note: { ru: "Открытка рисуется прямо на твоём телефоне: имя и текст никуда не отправляются.", en: "The postcard is drawn right on your phone: the name and text are not sent anywhere." }
 } satisfies Record<string, L>;

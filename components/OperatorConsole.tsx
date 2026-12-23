@@ -309,6 +309,8 @@ export default function OperatorConsole({ onClose }: { onClose: () => void }) {
           )}
         </section>
 
+        <ContentOrdersQueueLink />
+
         <section aria-label={t("operator.nudges.title")}>
           <h3 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             {t("operator.nudges.title")}
@@ -325,5 +327,25 @@ export default function OperatorConsole({ onClose }: { onClose: () => void }) {
           )}
         </section>
     </Sheet>
+  );
+}
+
+/** «Сделает ИИ» orders waiting for the operator (docs/CONTENT_ON_DEMAND_PLAN.md §8б); the queue screen is /made/queue. */
+function ContentOrdersQueueLink() {
+  const [waiting, setWaiting] = useState<number | null>(null);
+  useEffect(() => {
+    void fetchWithSupabaseAuth("/api/internal/content-orders", {}, { authRequired: true })
+      .then(async (response) => (response.ok ? ((await response.json()) as { orders?: unknown[] }).orders?.length ?? 0 : null))
+      .then(setWaiting)
+      .catch(() => setWaiting(null));
+  }, []);
+  return (
+    <section aria-label="Заказы «Сделает ИИ»">
+      <h3 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        Заказы «Сделает ИИ»{waiting !== null ? ` · ${waiting}` : ""}
+        <a className="secondary-button" href="/made/queue">Открыть очередь</a>
+      </h3>
+      <p className="transfer-muted">Возьми заказ, скопируй задание в ChatGPT, загрузи готовую картинку.</p>
+    </section>
   );
 }

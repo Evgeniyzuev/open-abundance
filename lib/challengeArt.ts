@@ -35,6 +35,7 @@ export const CHALLENGE_GLYPHS: Record<string, string> = {
   "referrals_confirmed_50": "Medal",
   "referrals_confirmed_100": "Crown",
   "has_referral": "Gift",
+  "postcard_referral": "Mail",
   "referrals_active_5": "Sailboat",
   "referrals_active_10": "Ship",
   "team_contact_active": "Users",

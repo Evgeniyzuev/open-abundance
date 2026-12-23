@@ -11,6 +11,9 @@ export type PostcardInput = {
   lang: MadeLang;
   fromPrefix: string;
   footer: string;
+  /** QR of the sender's invite link (/i/<code>?utm_source=postcard), drawn in the bottom-left corner. */
+  qr?: HTMLImageElement | null;
+  qrCaption?: string;
 };
 
 type Palette = { bg: [string, string]; ink: string; accent: string; soft: string; deco: string[] };
@@ -54,7 +57,7 @@ export function drawPostcard(canvas: HTMLCanvasElement, input: PostcardInput): v
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   if (input.style === "chalk") chalkDust(ctx, rand);
 
-  decorations(ctx, input.occasion, p, rand, input.style === "chalk");
+  decorations(ctx, input.occasion, p, rand, input.style === "chalk", !input.qr);
 
   // Frame
   ctx.save();
@@ -114,6 +117,34 @@ export function drawPostcard(canvas: HTMLCanvasElement, input: PostcardInput): v
   ctx.fillStyle = p.soft;
   ctx.font = `500 30px system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.fillText(input.footer, CARD_WIDTH / 2, CARD_HEIGHT - 82);
+
+  if (input.qr) {
+    const x = 100;
+    const y = CARD_HEIGHT - 345;
+    ctx.fillStyle = "#ffffff";
+    roundRect(ctx, x, y, 200, 236, 22);
+    ctx.fill();
+    ctx.drawImage(input.qr, x + 20, y + 18, 160, 160);
+    ctx.fillStyle = "#1b2b2e";
+    ctx.textAlign = "center";
+    ctx.font = `600 24px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.fillText(input.qrCaption ?? "", x + 100, y + 214);
+  }
+}
+
+/** The invite link as a QR picture for the postcard (same way as the video end card, lib/videoInviteRender.ts). */
+export async function postcardQr(link: string): Promise<HTMLImageElement | null> {
+  try {
+    const [{ createElement }, { renderToStaticMarkup }, { QRCodeSVG }] = await Promise.all([import("react"), import("react-dom/server"), import("qrcode.react")]);
+    const markup = renderToStaticMarkup(createElement(QRCodeSVG, { value: link, size: 320, level: "M", marginSize: 0, bgColor: "#ffffff", fgColor: "#111111" }));
+    const svg = markup.includes("xmlns=") ? markup : markup.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await image.decode();
+    return image;
+  } catch {
+    return null;
+  }
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -139,10 +170,15 @@ function chalkDust(ctx: CanvasRenderingContext2D, rand: () => number) {
  * Places decorations in the top band (left and right of the centre motif) and in the bottom-left corner, so the title,
  * the wish and the signature (bottom right) stay clear.
  */
-function spots(rand: () => number, count: number): { x: number; y: number; s: number }[] {
+function spots(rand: () => number, count: number, bottom = true): { x: number; y: number; s: number }[] {
   const out: { x: number; y: number; s: number }[] = [];
   for (let i = 0; i < count; i++) {
     const top = i % 4 !== 3;
+    if (!top && !bottom) {
+      rand();
+      rand();
+      continue;
+    }
     const x = top ? 110 + rand() * (CARD_WIDTH - 220) : 110 + rand() * 260;
     const y = top ? 105 + rand() * 230 : CARD_HEIGHT - 290 + rand() * 120;
     if (top && Math.abs(x - CARD_WIDTH / 2) < 190) continue;
@@ -151,23 +187,23 @@ function spots(rand: () => number, count: number): { x: number; y: number; s: nu
   return out;
 }
 
-function decorations(ctx: CanvasRenderingContext2D, occasion: OccasionKey, p: Palette, rand: () => number, sketchy: boolean) {
+function decorations(ctx: CanvasRenderingContext2D, occasion: OccasionKey, p: Palette, rand: () => number, sketchy: boolean, bottom: boolean) {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const color = (i: number) => p.deco[i % p.deco.length];
   if (occasion === "newyear") {
     tree(ctx, CARD_WIDTH / 2, 150, 1, p, sketchy);
-    spots(rand, 22).forEach((spot, i) => snowflake(ctx, spot.x, spot.y, 22 * spot.s, i % 4 === 1 ? p.accent : p.deco[0]));
+    spots(rand, 22, bottom).forEach((spot, i) => snowflake(ctx, spot.x, spot.y, 22 * spot.s, i % 4 === 1 ? p.accent : p.deco[0]));
   } else if (occasion === "birthday") {
-    confetti(ctx, rand, p, 60);
+    confetti(ctx, rand, p, 60, bottom);
     [[300, 205, 0], [CARD_WIDTH / 2, 170, 1], [CARD_WIDTH - 300, 205, 2]].forEach(([x, y, c]) => balloon(ctx, x, y, color(c + 1)));
   } else if (occasion === "thanks") {
     heart(ctx, CARD_WIDTH / 2, 230, 90, p.accent, sketchy);
-    spots(rand, 14).forEach((spot, i) => heart(ctx, spot.x, spot.y, 26 * spot.s, color(i + 1), sketchy));
+    spots(rand, 14, bottom).forEach((spot, i) => heart(ctx, spot.x, spot.y, 26 * spot.s, color(i + 1), sketchy));
   } else {
     sun(ctx, CARD_WIDTH / 2, 230, 80, p.accent, sketchy);
-    spots(rand, 18).forEach((spot, i) => star(ctx, spot.x, spot.y, 18 * spot.s, color(i)));
+    spots(rand, 18, bottom).forEach((spot, i) => star(ctx, spot.x, spot.y, 18 * spot.s, color(i)));
   }
   ctx.restore();
 }
@@ -246,8 +282,8 @@ function balloon(ctx: CanvasRenderingContext2D, x: number, y: number, fill: stri
   ctx.stroke();
 }
 
-function confetti(ctx: CanvasRenderingContext2D, rand: () => number, p: Palette, count: number) {
-  spots(rand, count).forEach((spot, i) => {
+function confetti(ctx: CanvasRenderingContext2D, rand: () => number, p: Palette, count: number, bottom = true) {
+  spots(rand, count, bottom).forEach((spot, i) => {
     ctx.save();
     ctx.translate(spot.x, spot.y);
     ctx.rotate(rand() * Math.PI);

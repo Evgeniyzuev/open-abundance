@@ -26,13 +26,6 @@ export default function FreeMentorOffers() {
             </Link>
           );
         })}
-        <Link className="free-mentor-tile" href="/made#postcard" onClick={() => trackProductEvent("made_tile_opened", {})}>
-          <span className="free-mentor-emoji" aria-hidden="true">✨</span>
-          <span>
-            <strong>Открытка от ИИ</strong>
-            <small>Сделает ИИ · бесплатно · стихи, видео, сказки</small>
-          </span>
-        </Link>
       </div>
     </div>
   );

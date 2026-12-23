@@ -390,3 +390,68 @@
   border-radius: 12px;
   padding: 10px 12px;
 }
+.hub {
+  display: grid;
+  gap: 12px;
+  color: #152e35;
+  background: #fffaf0;
+  border: 1px solid #eadfcb;
+  border-radius: 20px;
+  padding: 14px;
+}
+.hub .maker {
+  width: auto;
+  margin: 0;
+  padding: 12px;
+  box-shadow: none;
+}
+.hubHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hubHead div {
+  display: grid;
+  gap: 2px;
+}
+.hubHead small {
+  color: #6b7b7e;
+}
+.hubTiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.hubTiles button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 6px;
+  border: 1px solid #eadfcb;
+  border-radius: 16px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hubTiles button[aria-pressed="true"] {
+  border-color: #153e41;
+  box-shadow: inset 0 0 0 1px #153e41;
+}
+.hubTiles span {
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-align: center;
+}
+.hubTiles small {
+  color: #6b7b7e;
+  font-size: 0.78rem;
+}
+.hubPanel {
+  display: grid;
+  gap: 8px;
+}
+.hubPanel p {
+  margin: 0;
+  color: #3c5257;
+}

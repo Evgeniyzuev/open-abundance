@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Upload } from "lucide-react";
-import { apiJson, uploadWithPresign } from "../orderClient";
-import s from "../made.module.css";
+import { apiJson, uploadWithPresign } from "@/components/made/orderClient";
+import s from "@/components/made/made.module.css";
 
 type WorkerOrder = {
   id: string;

@@ -1,30 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, RefreshCw, Send, Sparkles, Wind } from "lucide-react";
-import {
-  CARD_STYLES,
-  FROM_MAX,
-  MADE_ITEMS,
-  MADE_TEXT,
-  MADE_VIDEOS,
-  MEDIA_BASE,
-  NAME_MAX,
-  OCCASIONS,
-  WISH_MAX,
-  cleanCardText,
-  findOccasion,
-  madeLang,
-  postcardFileName,
-  type CardStyleKey,
-  type MadeLang,
-  type OccasionKey
-} from "@/lib/aiMade";
+import { useEffect, useState } from "react";
+import { Sparkles, Wind } from "lucide-react";
+import { MADE_ITEMS, MADE_TEXT, madeLang, type MadeLang } from "@/lib/aiMade";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { drawPostcard, loadPostcardFont } from "./drawPostcard";
-import Orders from "./Orders";
-import s from "./made.module.css";
+import Orders from "@/components/made/Orders";
+import PostcardMaker from "@/components/made/PostcardMaker";
+import VideoExamples from "@/components/made/VideoExamples";
+import s from "@/components/made/made.module.css";
 
 const LANG_KEY = "openAbundanceLocale";
 
@@ -98,165 +82,5 @@ export default function Made() {
         <Link href="/?utm_source=made&utm_medium=made_footer">{t("openApp")}</Link>
       </footer>
     </main>
-  );
-}
-
-function VideoExamples({ lang }: { lang: MadeLang }) {
-  return (
-    <div className={s.videos}>
-      {MADE_VIDEOS.map((video) => (
-        <figure key={video.key}>
-          <video src={`${MEDIA_BASE}/${video.video}`} poster={`${MEDIA_BASE}/${video.poster}`} controls playsInline preload="none" />
-          <figcaption>{video.title[lang]}</figcaption>
-        </figure>
-      ))}
-    </div>
-  );
-}
-
-function PostcardMaker({ lang }: { lang: MadeLang }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [occasion, setOccasion] = useState<OccasionKey>("newyear");
-  const [style, setStyle] = useState<CardStyleKey>("chalk");
-  const [name, setName] = useState("");
-  const [from, setFrom] = useState("");
-  const [wishIndex, setWishIndex] = useState(0);
-  const [ownWish, setOwnWish] = useState<string | null>(null);
-  const [fontReady, setFontReady] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const t = (key: keyof typeof MADE_TEXT) => MADE_TEXT[key][lang];
-
-  const templates = findOccasion(occasion).wishes;
-  const wish = ownWish ?? templates[wishIndex % templates.length][lang];
-
-  useEffect(() => {
-    void loadPostcardFont().then(() => setFontReady(true));
-  }, []);
-
-  const input = useMemo(
-    () => ({
-      occasion,
-      style,
-      name: cleanCardText(name, NAME_MAX),
-      wish: cleanCardText(wish, WISH_MAX),
-      from: cleanCardText(from, FROM_MAX),
-      lang,
-      fromPrefix: MADE_TEXT.fromPrefix[lang],
-      footer: MADE_TEXT.footer[lang]
-    }),
-    [occasion, style, name, wish, from, lang]
-  );
-
-  useEffect(() => {
-    if (canvasRef.current) drawPostcard(canvasRef.current, input);
-  }, [input, fontReady]);
-
-  function toBlob(): Promise<Blob | null> {
-    return new Promise((resolve) => (canvasRef.current ? canvasRef.current.toBlob(resolve, "image/png") : resolve(null)));
-  }
-
-  async function save() {
-    const blob = await toBlob();
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = postcardFileName(occasion, name);
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    setStatus(t("saved"));
-    trackProductEvent("made_postcard_saved", { occasion, style, lang });
-  }
-
-  async function share() {
-    const blob = await toBlob();
-    if (!blob) return;
-    const file = new File([blob], postcardFileName(occasion, name), { type: "image/png" });
-    const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
-    if (nav.share && nav.canShare?.({ files: [file] })) {
-      try {
-        await nav.share({ files: [file], title: input.name || MADE_TEXT.makeCard[lang] });
-        trackProductEvent("made_postcard_shared", { occasion, style, lang });
-      } catch {
-        /* the person closed the share sheet */
-      }
-      return;
-    }
-    await save();
-  }
-
-  return (
-    <section className={s.maker} id="postcard">
-      <div className={s.itemHead}>
-        <h2>{t("makeCard")}</h2>
-        <span className={s.badgeFree}>{t("free")}</span>
-      </div>
-      <div className={s.makerGrid}>
-        <canvas ref={canvasRef} className={s.canvas} width={1080} height={1350} role="img" aria-label={input.name ? `${input.name}: ${input.wish}` : input.wish} />
-        <div className={s.form}>
-          <label>
-            {t("forWhom")}
-            <input value={name} maxLength={NAME_MAX} placeholder={t("forWhomPlaceholder")} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <fieldset>
-            <legend>{t("occasion")}</legend>
-            <div className={s.chips}>
-              {OCCASIONS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={occasion === item.key}
-                  onClick={() => {
-                    setOccasion(item.key);
-                    setWishIndex(0);
-                    setOwnWish(null);
-                  }}
-                >
-                  {item.label[lang]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <label>
-            {t("wish")}
-            <textarea value={wish} maxLength={WISH_MAX} rows={4} onChange={(e) => setOwnWish(e.target.value)} />
-          </label>
-          <button
-            type="button"
-            className={s.link}
-            onClick={() => {
-              setOwnWish(null);
-              setWishIndex((i) => i + 1);
-            }}
-          >
-            <RefreshCw size={16} /> {t("anotherWish")}
-          </button>
-          <label>
-            {t("from")}
-            <input value={from} maxLength={FROM_MAX} onChange={(e) => setFrom(e.target.value)} />
-          </label>
-          <fieldset>
-            <legend>{t("style")}</legend>
-            <div className={s.chips}>
-              {CARD_STYLES.map((item) => (
-                <button key={item.key} type="button" aria-pressed={style === item.key} onClick={() => setStyle(item.key)}>
-                  {item.label[lang]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <div className={s.actions}>
-            <button type="button" className={s.primary} onClick={() => void share()}>
-              <Send size={18} /> {t("share")}
-            </button>
-            <button type="button" className={s.secondary} onClick={() => void save()}>
-              <Download size={18} /> {t("save")}
-            </button>
-          </div>
-          {status ? <p className={s.status} role="status">{status}</p> : null}
-          <small className={s.note}>{t("note")}</small>
-        </div>
-      </div>
-    </section>
   );
 }

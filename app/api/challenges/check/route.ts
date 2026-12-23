@@ -8,6 +8,7 @@ import type { Database } from "@/lib/database.types";
 import { recordProductEvent } from "@/lib/serverAnalytics";
 import { classifyChallengeCheckReason, type ChallengeCheckReasonCode } from "@/lib/challengeCheckReasons";
 import { FOCUS_DAYS_LOGIC, FOCUS_DAYS_TARGET, HELP_NEWCOMER_LOGIC, questDays } from "@/lib/simpleQuests";
+import { POSTCARD_REFERRAL_LOGIC, POSTCARD_UTM_SOURCE } from "@/lib/aiMade";
 import { loadNewcomerProgress } from "@/lib/newcomersServer";
 import { syncTodayForUser } from "@/lib/serverToday";
 import { getChallengeAccessReasons, hasFirstResult, type ChallengeProgressWithCategory } from "@/lib/challengeEligibility";
@@ -1142,6 +1143,24 @@ async function verifyChallenge(
     }
 
     return { ok: false, reason: "Invite one person who completes registration first." };
+  }
+
+  if (challenge.verification_logic === POSTCARD_REFERRAL_LOGIC) {
+    // «Открытка близкому» (docs/CONTENT_ON_DEMAND_PLAN.md): after taking the task, a new person registered through the
+    // QR on your postcard (invite link with utm_source=postcard), so the card itself brought someone in.
+    const db = supabase as any;
+    const { data: taken, error: takenError } = await db.from("user_challenges").select("created_at").eq("user_id", userId).eq("challenge_id", challenge.id).maybeSingle();
+    if (takenError) return { ok: false, reason: "Could not check the postcard. Try again." };
+    const since = taken?.created_at ?? new Date(0).toISOString();
+    const { data: edges, error: edgesError } = await db.from("referral_edges").select("referral_user_id").eq("referrer_user_id", userId).gte("claimed_at", since).limit(50);
+    if (edgesError) return { ok: false, reason: "Could not check the postcard. Try again." };
+    const invited = ((edges ?? []) as { referral_user_id: string }[]).map((row) => row.referral_user_id);
+    if (invited.length) {
+      const { data: events, error: eventsError } = await db.from("product_events").select("user_id").eq("event_name", "registration_completed").in("user_id", invited).eq("properties->>acquisition_source", POSTCARD_UTM_SOURCE).limit(1);
+      if (eventsError) return { ok: false, reason: "Could not check the postcard. Try again." };
+      if ((events ?? []).length > 0) return { ok: true };
+    }
+    return { ok: false, reason: "Make a postcard in Market → «Made by AI» and send it: someone has to join through its QR code." };
   }
 
   if (challenge.verification_logic === HELP_NEWCOMER_LOGIC) {

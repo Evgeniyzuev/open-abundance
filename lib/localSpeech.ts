@@ -32,14 +32,65 @@ export function localVoice(language: string, uri = preferredVoice(language)) {
   return voices?.find(v => v.voiceURI === uri) ?? voices?.find(v => v.default) ?? voices?.[0];
 }
 
+type KeepAliveNavigator = Navigator & { maxTouchPoints?: number; platform?: string; userAgent?: string };
+
+function appleTouchDevice() {
+  const nav = navigator as KeepAliveNavigator;
+  const agent = nav.userAgent ?? "";
+  return /iP(hone|ad|od)/.test(agent) || (nav.platform === "MacIntel" && (nav.maxTouchPoints ?? 0) > 1);
+}
+
+// 0.5 s of 8 kHz 8-bit mono silence as a WAV data URI, built once in code (no file to load).
+function silentWav() {
+  const samples = 4000, bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, value: string) => [...value].forEach((c, i) => bytes[at + i] = c.charCodeAt(0));
+  text(0, "RIFF"); view.setUint32(4, 36 + samples, true); text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, 8000, true); view.setUint32(28, 8000, true); view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true); text(36, "data"); view.setUint32(40, samples, true);
+  bytes.fill(128, 44);
+  let binary = "";
+  bytes.forEach(b => binary += String.fromCharCode(b));
+  return "data:audio/wav;base64," + window.btoa(binary);
+}
+
+let keepAlive: HTMLAudioElement | null = null;
+
+/**
+ * iOS routes Web Speech through a channel that obeys the Silent Mode switch even when
+ * navigator.audioSession is "playback". A silent looping media element started in the same tap
+ * moves the page into media playback, so the voice is heard like a video would be.
+ */
+function startKeepAlive() {
+  if (!appleTouchDevice()) return;
+  try {
+    const AudioElement = (window as typeof window & { Audio?: typeof Audio }).Audio;
+    if (!AudioElement) return;
+    keepAlive ??= Object.assign(new AudioElement(silentWav()), { loop: true, preload: "auto" });
+    keepAlive.setAttribute("playsinline", "");
+    void keepAlive.play()?.catch(() => undefined);
+  } catch {
+    // Speech still tries to play; it then follows the silent switch.
+  }
+}
+
+function stopKeepAlive() {
+  try { keepAlive?.pause(); } catch { /* already stopped */ }
+}
+
 /** No await before speak. The tap must still count as user activation in WebKit. */
 export function playLocalSpeech(text: string, language: string, uri: string,
   started: () => void, finished: (failed: boolean) => void) {
   // Keep the tap exclusive to speech. No competing Web Audio buffer on iOS.
   enablePlaybackAudioSession();
+  startKeepAlive();
   const synth = window.speechSynthesis;
   const voice = localVoice(language, uri);
-  if (!synth || !voice) throw new Error("local_voice_unavailable");
+  if (!synth || !voice) {
+    stopKeepAlive();
+    throw new Error("local_voice_unavailable");
+  }
   if (synth.paused) synth.resume();
   const line = new SpeechSynthesisUtterance(text);
   line.voice = voice;
@@ -54,6 +105,7 @@ export function playLocalSpeech(text: string, language: string, uri: string,
   }, 4500);
   function release() {
     active = false;
+    stopKeepAlive();
     window.clearTimeout(timeout);
     line.onstart = line.onend = line.onerror = null;
   }

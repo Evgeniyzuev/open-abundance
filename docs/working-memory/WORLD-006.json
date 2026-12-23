@@ -1,0 +1,10 @@
+{
+  "id": "WORLD-006",
+  "revision": 1,
+  "updated": "2026-12-23T16:16:48.395Z",
+  "owner": "Codex",
+  "state": "handoff",
+  "finding": "Shared full-screen conversation, 2D and VRM switch, on-demand local speech and opt-in dictation. VRM offline pose check and mock speech test passed. Browser canvas timed out.",
+  "next": "Check WebGL load, close during playback, dictation and keyboard on Telegram iOS and Android. Compare likeness before any paid pilot.",
+  "evidence": "scripts/verify-nova-voice.mjs"
+}

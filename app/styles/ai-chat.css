@@ -417,3 +417,27 @@ dialog.nova-scene {
 }
 .nova3d-toggle[aria-pressed=true] { background: #ffebc5; color: #522b16; }
 @media (prefers-reduced-motion: reduce) { .nova3d-canvas { animation: none; opacity: 1; } }
+
+.nova-scene > .nova3d-stage, .nova-scene > .nova-still {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; object-fit: cover; border-radius: 0;
+}
+.nova-scene > .nova3d-stage {
+  background:
+    radial-gradient(ellipse at 12% 27%, #ffefc5 0, transparent 44%),
+    radial-gradient(ellipse at 92% 18%, #807253 0, transparent 38%),
+    linear-gradient(155deg, #d59b72, #f8d3a9 48%, #663c31);
+}
+.nova3d-stage .nova-still { width: 100%; height: 100%; object-fit: cover; }
+.nova-scene header { gap: 8px; }
+.nova-scene header strong { margin-inline-end: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nova-scene header button, .nova-audio { flex: 0 0 44px; cursor: pointer; }
+.nova-scene .ai-chat-textarea { min-width: 0; }
+.nova-audio {
+  display: grid; place-items: center; color: white; border-radius: 50%; height: 44px;
+  background: #291f1dcc; border: 1px solid #ffffff66;
+}
+.nova-audio[aria-pressed=true] { background: #a93539; }
+.nova-audio:disabled { opacity: .5; }
+.nova-scene-panel [role=status] { font-size: .82rem; padding: 6px 12px; border-radius: 12px; background: #261b17d9; }
+.nova-scene header button { font: inherit; font-weight: 700; }
+.nova-scene header button:focus-visible, .nova-audio:focus-visible { outline: 3px solid white; }

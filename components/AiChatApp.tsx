@@ -4,9 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import ProtectedImage from "@/components/ProtectedImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, ChevronRight, CircleHelp, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { AudioLines, ChevronRight, CircleHelp, Mic, Square, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
 import AlinaPortrait from "@/components/AlinaPortrait";
+import { useNovaVoice } from "@/components/useNovaVoice";
 import Nova3D from "@/components/Nova3D";
 import NovaPortrait from "@/components/NovaPortrait";
 import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, emotionForReply, lookLabel, parseCharacterChoice, portraitFor, type PortraitEmotion, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
@@ -184,7 +185,10 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     try { window.localStorage.setItem(NOVA_3D_KEY, next ? "1" : "0"); } catch { /* ignore */ }
   }, []);
   const hasFace = Boolean(portrait) || nova3d;
-  const portraitTalking = hasFace && isLoading && lastAssistant.length > 0;
+  const voice = useNovaVoice(active && expanded && !isLoading && !isRestoring, locale, setInput);
+  const speaking = voice.mode === "speaking";
+  const playing = speaking || voice.mode === "waiting";
+  const listening = voice.mode === "listening";
   // The face follows the tone of the finished answer; laughter and surprise settle into a smile after a few seconds.
   useEffect(() => {
     if (!hasFace) return;
@@ -900,7 +904,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   useEffect(() => {
     if (!expanded) return;
     const scene = sceneRef.current;
-    if (!scene || !active || !portrait || pendingAction) {
+    if (!scene || !active || pendingAction) {
       setExpanded(false);
       return;
     }
@@ -920,7 +924,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       viewport?.removeEventListener("scroll", fit);
       scene.close();
     };
-  }, [active, expanded, portrait, pendingAction]);
+  }, [active, expanded, pendingAction]);
 
   const expand = () => {
     openView("chat");
@@ -934,6 +938,20 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     } else void requestChatTransition({ type: "new" });
   };
 
+  const renderFace = (size: "hero" | "strip" | "call") => {
+    const small = size !== "hero" ? "strip" : "hero";
+    const onExpand = size === "call" ? undefined : expand;
+    const still = portrait
+      ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={false} size={small} />
+      : <Image src={persona.hero} alt="" width={640} height={760} className="nova-still" />;
+    if (nova3d) return <Nova3D size={size} emotion={isLoading ? "think" : portraitEmotion}
+      talking={speaking} listening={listening} onFail={() => toggleNova3d(false)}
+      onExpand={onExpand} expandLabel={t("ai.chat.voice.expand")} fallback={still}
+      labels={{ hello: personaUi.hello, tease: personaUi.tease }} />;
+    return portrait ? <AlinaPortrait active={active} onExpand={onExpand} locale={locale} set={portrait}
+      emotion={speaking ? "calm" : isLoading ? "think" : portraitEmotion} talking={speaking} size={small} /> : still;
+  };
+
   const composer = (<>
       <div className="ai-chat-input-bar">
         {!expanded && <button
@@ -945,21 +963,35 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         >
           <CircleHelp size={19} />
         </button>}
+        {expanded && lastAssistant && !isLoading && !messages.at(-1)?.failed && (
+          <button type="button" className="nova-audio" disabled={!voice.canSpeak}
+            aria-label={t(!voice.canSpeak ? "ai.chat.voice.missing" : playing ? "ai.chat.voice.stop" : "ai.chat.voice.play")}
+            onClick={() => voice.speak(plainChatText(lastAssistant))}>
+            {playing ? <Square size={17} /> : <Volume2 size={20} />}
+          </button>
+        )}
         <textarea
           ref={inputRef}
           className="ai-chat-textarea"
           placeholder={t("ai.chat.placeholder")}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          onKeyDown={handleKeyDown}
+          onKeyDown={listening ? undefined : handleKeyDown}
           rows={1}
           disabled={isLoading || isRestoring || quotaBlocked}
         />
+        {expanded && voice.canDictate && !isLoading && !quotaBlocked && (
+          <button type="button" className="nova-audio" aria-pressed={listening}
+            aria-label={t(listening ? "ai.chat.voice.stop" : "ai.chat.voice.mic")}
+            onClick={() => voice.dictate(t("ai.chat.voice.notice"))}>
+            {listening ? <Square size={17} /> : <Mic size={20} />}
+          </button>
+        )}
         <button
           className="ai-send-btn"
           type="button"
           onClick={() => void sendMessage(input)}
-          disabled={!input.trim() || isLoading || isRestoring || quotaBlocked}
+          disabled={listening || !input.trim() || isLoading || isRestoring || quotaBlocked}
           aria-label={t("ai.chat.send")}
         >
           <Send size={20} />
@@ -988,7 +1020,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             aria-label={settingsOpen ? t("ai.openrouter.settings.close") : t("ai.openrouter.settings.open")}
             aria-expanded={settingsOpen}><Settings2 size={18} /></button>
         </nav>
-        {!portrait && view === "chat" && messages.length > 0 ? (
+        {!hasFace && view === "chat" && messages.length > 0 ? (
           <header className="ai-chat-header">
             <div className="ai-chat-identity">
               <Image className="ai-chat-avatar" src={persona.avatar} alt="" width={44} height={44} priority />
@@ -999,10 +1031,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             </div>
           </header>
         ) : null}
-        {!settingsOpen && view === "chat" && messages.length > 0 ? (nova3d
-          ? <Nova3D size="strip" emotion={portraitEmotion} talking={portraitTalking} onFail={() => setNova3d(false)}
-              fallback={portrait ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={false} size="strip" /> : null} />
-          : portrait ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null) : null}
+        {active && !expanded && !settingsOpen && view === "chat" && messages.length > 0 && renderFace("strip")}
       </div>
 
       {selectedContentId ? <aside className="ai-chat-shared-content" aria-live="polite">
@@ -1202,10 +1231,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       ) : view !== "chat" || !messages.length ? (
         <>
         {view !== "list" && <div className="ai-chat-empty nova-home">
-          {nova3d ? (
-            <Nova3D size="hero" emotion={portraitEmotion} talking={false} onFail={() => setNova3d(false)} labels={{ hello: personaUi.hello, tease: personaUi.tease }}
-              fallback={portrait ? <NovaPortrait set={portrait} emotion="calm" talking={false} size="hero" /> : <div className="nova3d-loading">{t("app.common.loading")}</div>} />
-          ) : portrait ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
+          {hasFace ? (!expanded && active && renderFace("hero")) : (
             <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
               <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
               {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}
@@ -1340,12 +1366,13 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
 
       {!expanded && composer}
       </>}
-      {expanded && portrait && (
+      {expanded && active && (
         <dialog ref={sceneRef} className="nova-scene" aria-label={shownName}
           onCancel={event => { event.preventDefault(); setExpanded(false); }}>
-          <AlinaPortrait active={active} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" />
+          {renderFace("call")}
           <header>
             <strong>{shownName} · {personaUi.kicker}</strong>
+            <button type="button" aria-pressed={nova3d} onClick={() => toggleNova3d(!nova3d)}>{nova3d ? "2D" : "3D"}</button>
             <button type="button" aria-label={t("app.common.close")} onClick={() => setExpanded(false)}><X size={22} /></button>
           </header>
           <div className="nova-scene-panel">
@@ -1356,6 +1383,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
                 </div>
               ))}
             </div>
+            {voice.mode === "error" && <div role="status">{t("ai.chat.voice.error")}</div>}
             {composer}
           </div>
         </dialog>

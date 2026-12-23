@@ -7,11 +7,11 @@ import type { PortraitEmotion } from "./novaCharacters";
  * Trial 3D Nova (docs/CHARACTERS_AND_AVATARS.md, «3D-Нова»). One renderer and one loaded model for the whole page:
  * the hero on the empty chat and the strip above the dialog borrow the same canvas, so switching views never reloads
  * the 5 MB model or opens a second WebGL context. Everything here is procedural: breathing, blinking, gaze,
- * mouth shapes while text streams, and emotions mapped onto the model's VRM expressions.
+ * mouth shapes while the local voice plays, and emotions mapped onto the model's VRM expressions.
  */
 
 export const NOVA_MODEL_URL = "/models/nova.vrm";
-export type Nova3DSize = "hero" | "strip" | "studio";
+export type Nova3DSize = "hero" | "strip" | "call" | "studio";
 /** Studio drive (Nova Studio page): beat clock, mouth shape from the music, routine and a short reaction. */
 export type Nova3DPerformance = {
   beat: number;
@@ -26,7 +26,7 @@ export type Nova3DGesture = "wave" | "wink" | null;
 type ExpressionName = "happy" | "sad" | "surprised" | "relaxed" | "angry";
 const MOOD: Record<PortraitEmotion, Partial<Record<ExpressionName, number>>> = {
   calm: { relaxed: 0.12 },
-  smile: { happy: 0.55 },
+  smile: { happy: 0.33 },
   laugh: { happy: 1 },
   wow: { surprised: 0.75 },
   sad: { sad: 0.65 },
@@ -35,11 +35,11 @@ const MOOD: Record<PortraitEmotion, Partial<Record<ExpressionName, number>>> = {
 const VOWELS = ["aa", "ih", "ou", "ee", "oh"] as const;
 const EXPRESSIONS: ExpressionName[] = ["happy", "sad", "surprised", "relaxed", "angry"];
 
-type State = { emotion: PortraitEmotion; talking: boolean; gesture: Nova3DGesture; gestureAt: number };
+type State = { emotion: PortraitEmotion; talking: boolean; listening?: boolean; gesture: Nova3DGesture; gestureAt: number };
 
 export type Nova3DScene = {
   attach(host: HTMLElement, size: Nova3DSize): () => void;
-  set(state: { emotion: PortraitEmotion; talking: boolean }): void;
+  set(state: { emotion: PortraitEmotion; talking: boolean; listening?: boolean }): void;
   gesture(kind: Exclude<Nova3DGesture, null>): void;
   perform(drive: Nova3DPerformance | null): void;
 };
@@ -57,6 +57,55 @@ const LOOK = { head: 0.92, neck: 0, earrings: true };
 function matureLook(vrm: VRM) {
   const look = { ...LOOK, ...((globalThis as { __novaLook?: Partial<typeof LOOK> }).__novaLook ?? {}) };
   const raw = (name: VRMHumanBoneName) => vrm.humanoid.getRawBoneNode(name);
+  // Style this VRM in bind space. Keep the eye sockets,
+  // animated mouth and all morph-target deltas in their original coordinates.
+  const seen = new Set<THREE.BufferAttribute>();
+  vrm.scene.traverse((obj: THREE.Object3D) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const materials: THREE.Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const part = materials.find(m => /^(Face_00_SKIN|FaceBrow_00_FACE|Hair_00_HAIR)/.test(m.name))?.name;
+    if (!part) return;
+    const pos = obj.geometry.getAttribute("position");
+    if (seen.has(pos)) return;
+    seen.add(pos);
+    // Tint the existing face vertices so the colour follows every expression.
+    const tint = part.startsWith("Face_")
+      ? new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3) : null;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i);
+      if (part.startsWith("Hair_")) {
+        // Shape the ends in loose waves without pulling at the fringe or scalp.
+        const length = 1.43 - y;
+        const weight = THREE.MathUtils.smoothstep(length, 0, .13);
+        const wave = Math.sin(length * 39 + x * 10 + pos.getZ(i) * 7);
+        pos.setX(i, x + weight * (.116 * x + .016 * wave));
+        continue;
+      }
+      if (part.startsWith("FaceBrow")) {
+        const arch = Math.exp(-Math.pow((Math.abs(x) - .047) / .017, 2));
+        pos.setY(i, 1.476 + (y - 1.48) * 1.55 + .005 * arch);
+        continue;
+      }
+      if (tint && pos.getZ(i) > .035) {
+        const blush = Math.exp(-(((Math.abs(x) - .049) / .025) ** 2 + ((y - 1.419) / .015) ** 2));
+        const rose = Math.exp(-((x / .018) ** 2 + ((y - 1.384) / .0048) ** 2));
+        tint.setXYZ(i, 1 - .12 * rose, 1 - .22 * blush - .59 * rose, 1 - .10 * blush - .33 * rose);
+      }
+      if (y > 1.409 || y < 1.35 || pos.getZ(i) < 0.015) continue;
+      const chin = 1 - THREE.MathUtils.smoothstep(y, 1.353, 1.38);
+      const jaw = 1 - THREE.MathUtils.smoothstep(y, 1.37, 1.409);
+      pos.setXY(i, x * (1 + 0.09 * jaw), y + 0.004 * chin);
+    }
+    if (tint) {
+      obj.geometry.setAttribute("color", tint);
+      for (const mat of materials) {
+        mat.vertexColors = true;
+        if ("ignoreVertexColor" in mat) mat.ignoreVertexColor = false;
+        mat.needsUpdate = true;
+      }
+    }
+    pos.needsUpdate = true;
+  });
   const headBone = raw("head");
   if (headBone) {
     headBone.scale.setScalar(look.head);
@@ -65,6 +114,37 @@ function matureLook(vrm: VRM) {
   const head = raw("head");
   if (!look.earrings || !head) return;
   const gold = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.85, roughness: 0.3 });
+  // The café portrait's green clover and fine chain follow the torso during gestures.
+  const chest = raw("upperChest") ?? raw("chest");
+  if (chest) {
+    vrm.scene.updateMatrixWorld(true);
+    const jewel = new THREE.Group();
+    const points = [
+      [0, 1.235, .098], [.037, 1.267, .078], [.055, 1.302, .033], [.042, 1.33, -.012],
+    ];
+    const path = new THREE.CatmullRomCurve3([...points.slice(1).reverse().map(([x,y,z]) => [-x,y,z]), ...points]
+      .map(([x,y,z]) => new THREE.Vector3(x,y,z)));
+    jewel.add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, .0008, 6), gold));
+    const jade = new THREE.MeshStandardMaterial({ color: 0x11684f, roughness: .27 });
+    const bail = new THREE.Mesh(new THREE.TorusGeometry(.003, .001, 6, 12), gold);
+    bail.position.set(0, 1.235, .103);
+    bail.rotation.x = .8;
+    jewel.add(bail);
+    const leaf = new THREE.SphereGeometry(.006, 12, 8);
+    for (let i = 0; i < 4; i++) {
+      const gem = new THREE.Mesh(leaf, jade);
+      gem.position.set(.006 * Math.cos(i * Math.PI / 2), 1.224 + .006 * Math.sin(i * Math.PI / 2), .109);
+      gem.scale.z = .54;
+      jewel.add(gem);
+      const rim = new THREE.Mesh(leaf, gold);
+      rim.position.copy(gem.position);
+      rim.position.z -= .001;
+      rim.scale.set(1.14, 1.14, .45);
+      jewel.add(rim);
+    }
+    vrm.scene.add(jewel);
+    chest.attach(jewel);
+  }
   const ring = new THREE.TorusGeometry(0.014, 0.0022, 8, 24);
   // Placed in world space at the earlobes, then re-parented to the head so they follow it.
   vrm.scene.updateMatrixWorld(true);
@@ -72,7 +152,7 @@ function matureLook(vrm: VRM) {
   for (const side of [-1, 1]) {
     const hoop = new THREE.Mesh(ring, gold);
     hoop.position.set(anchor.x + side * 0.066, anchor.y + 0.035, anchor.z - 0.005);
-    hoop.rotation.y = Math.PI / 2;
+    hoop.rotation.y = side * 0.94;
     vrm.scene.add(hoop);
     head.attach(hoop);
   }
@@ -127,7 +207,7 @@ async function createScene(): Promise<Nova3DScene> {
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
   matureLook(vrm);
-  vrm.scene.traverse((object) => { object.frustumCulled = false; });
+  vrm.scene.traverse((object: THREE.Object3D) => { object.frustumCulled = false; });
   scene.add(vrm.scene);
 
   const bone = (name: VRMHumanBoneName) => vrm.humanoid.getNormalizedBoneNode(name);
@@ -142,7 +222,9 @@ async function createScene(): Promise<Nova3DScene> {
   scene.add(gaze);
   if (vrm.lookAt) vrm.lookAt.target = gaze;
   const pointer = { x: 0, y: 0 };
+  let pointerUntil = 0;
   const onPointer = (event: PointerEvent) => {
+    pointerUntil = performance.now() + 1350;
     pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
     pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
   };
@@ -195,6 +277,11 @@ async function createScene(): Promise<Nova3DScene> {
       camera.fov = 26;
       camera.position.set(0, far.y + (near.y - far.y) * f, far.dist + (near.dist - far.dist) * f);
       camera.lookAt(0, far.look + (near.look - far.look) * f, 0);
+    } else if (size === "call") {
+      camera.fov = 24;
+      const dist = Math.max(1.46, .74 / camera.aspect);
+      camera.position.set(0, headY + .04, dist);
+      camera.lookAt(0, headY - .075, 0);
     } else if (size === "hero") {
       camera.fov = 24;
       camera.position.set(0, headY, 1.5);
@@ -256,8 +343,15 @@ async function createScene(): Promise<Nova3DScene> {
     set("upperChest", 0.015 * breath, 0, 0);
     const laugh = state.emotion === "laugh" && !still ? Math.abs(Math.sin(t * 9)) * 0.04 : 0;
     const tilt = state.emotion === "think" ? 0.14 : state.emotion === "sad" ? 0.05 : state.emotion === "smile" ? -0.05 : 0;
-    const nod = state.emotion === "sad" ? 0.16 : state.emotion === "wow" ? -0.08 : 0;
+    const attentive = !still && state.listening && !drive;
+    const beat = attentive ? .065 * Math.pow(Math.max(0, Math.sin(t * 2.7)), 5)
+      : state.talking && !still ? .024 * Math.sin(4.2*t) : 0;
+    const nod = beat + (state.emotion === "sad" ? 0.16 : state.emotion === "wow" ? -0.08 : 0);
     // The head turns a little toward the finger or cursor, the eyes do the rest.
+    if (performance.now() > pointerUntil || still) {
+      pointer.x = still || attentive ? 0 : .10 * Math.sin(t * 1.35) * Math.pow(Math.cos(t * .81), 8);
+      pointer.y = 0;
+    }
     look.x += (pointer.x - look.x) * Math.min(1, 4 * dt);
     look.y += (pointer.y - look.y) * Math.min(1, 4 * dt);
     set("neck", 0.02 * breath + nod * 0.4 + look.y * 0.06, 0.04 * sway + look.x * 0.12, tilt * 0.4);
@@ -282,8 +376,8 @@ async function createScene(): Promise<Nova3DScene> {
     // Gaze: at the person, drifting toward the pointer; when thinking she glances up and aside.
     const think = state.emotion === "think";
     gaze.position.set(
-      camera.position.x + (think ? 0.35 : pointer.x * 0.25),
-      camera.position.y + (think ? 0.3 : -pointer.y * 0.18),
+      camera.position.x + (think ? 0.35 : look.x * 0.25),
+      camera.position.y + (think ? 0.3 : -look.y * 0.18),
       camera.position.z,
     );
   }
@@ -361,6 +455,8 @@ async function createScene(): Promise<Nova3DScene> {
       if (host) { resizeObserver.unobserve(host); visibilityObserver.unobserve(host); }
       host = next;
       size = nextSize;
+      state.gesture = null;
+      visible = true;
       next.appendChild(canvas);
       resizeObserver.observe(next);
       visibilityObserver.observe(next);
@@ -378,6 +474,7 @@ async function createScene(): Promise<Nova3DScene> {
     set(next) {
       state.emotion = next.emotion;
       state.talking = next.talking;
+      state.listening = next.listening;
       if (reduced.matches) renderOnce();
     },
     perform(next) {

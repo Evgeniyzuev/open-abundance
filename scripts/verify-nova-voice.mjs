@@ -4,9 +4,18 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(read("components/useNovaVoice.ts"), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
-});
+const timers = new Map(), storage = new Map();
+const audioSession = { type: "auto" };
+function load(path, imports = {}) {
+  const { outputText } = ts.transpileModule(read(path), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  });
+  const result = {};
+  new Function("exports", "require", "window", "document", "navigator", "SpeechSynthesisUtterance", outputText)(
+    result, key => imports[key], device, device, { audioSession }, class { constructor(text) { this.text = text; } }
+  );
+  return result;
+}
 let index, cleanup, line, recording, draft = "Мой план", cancellations = 0;
 const slots = [];
 const react = {
@@ -22,35 +31,57 @@ const react = {
 const device = {
   addEventListener() {}, removeEventListener() {},
   confirm: () => false,
+  localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+  setTimeout(fn, ms) { timers.set(ms, fn); return ms; },
+  clearTimeout(id) { timers.delete(id); },
   SpeechRecognition: class {
     start() { recording = this; }
     abort() { this.onend(); }
   },
   speechSynthesis: {
     addEventListener() {}, removeEventListener() {},
-    getVoices: () => [{ lang: "ru", localService: false }, { lang: "ru-RU", localService: true }],
+    paused: true,
+    resume() { this.paused = false; },
+    getVoices: () => [],
     speak(value) { line = value; },
     cancel() { cancellations++; }
   }
 };
-const mod = {};
-new Function("exports", "require", "window", "document", "SpeechSynthesisUtterance", outputText)(
-  mod, () => react, device, device, class { constructor(text) { this.text = text; } }
-);
+const speech = load("lib/localSpeech.ts", { "./ui/sound": load("lib/ui/sound.ts") });
+const mod = load("components/useNovaVoice.ts", { react, "@/lib/localSpeech": speech });
 const render = () => {
   index = 0;
   return mod.useNovaVoice(true, "ru", update => { draft = update(draft); });
 };
 render();
+assert.equal(render().canSpeak, false);
+device.speechSynthesis.getVoices = () => [
+  { lang: "ru", localService: false, voiceURI: "cloud" },
+  { lang: "ru-RU", localService: true, voiceURI: "first" },
+  { lang: "ru-RU", localService: true, voiceURI: "selected" }
+];
+speech.rememberVoice("ru", "selected");
+timers.get(400)();
 render().speak("Привет");
+assert.equal(line.voice.voiceURI, "selected");
+assert.equal(line.volume, 1);
+assert.equal(audioSession.type, "playback");
+assert.equal(device.speechSynthesis.paused, false);
+const lateStart = line.onstart;
 assert.equal(line.voice.localService, true);
 assert.equal(render().mode, "waiting");
 line.onstart();
 assert.equal(render().mode, "speaking");
 render().stop();
 assert.equal(cancellations, 1);
-line.onstart();
+lateStart();
 assert.equal(render().mode, "idle");
+render().speak("Проверка");
+timers.get(4500)();
+assert.equal(render().mode, "error");
+assert.equal(cancellations, 2);
+speech.rememberVoice("ru", "cloud");
+assert.equal(speech.localVoice("ru").voiceURI, "first");
 render().dictate("notice");
 assert.equal(recording, undefined);
 device.confirm = () => true;

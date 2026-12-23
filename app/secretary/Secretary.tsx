@@ -1,4 +1,5 @@
 "use client";
+import { playLocalSpeech, preferredVoice, rememberVoice, watchVoices } from "@/lib/localSpeech";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import {
+  audioTest,
   availableVoices,
   lines,
   readScene,
@@ -40,7 +42,7 @@ export default function Secretary() {
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState<string>("");
   const [origin, setOrigin] = useState("");
-  const live = useRef<SpeechSynthesisUtterance | null>(null);
+  const live = useRef<{ cancel(): void } | null>(null);
   const large = useRef<HTMLDialogElement>(null);
   const qr = useRef<HTMLDialogElement>(null);
   const l = (ru: string, en: string) => (ui === "ru" ? ru : en);
@@ -48,12 +50,13 @@ export default function Secretary() {
   const pair = lines[scene][reply ? "reply" : "open"][tone];
   const text = drafts[key] ?? pair[lang];
   const local = availableVoices(voices, lang);
-  const voice = local.find((v) => v.voiceURI === voiceId) ?? local[0];
+  const voice = local.find((v) => v.voiceURI === voiceId) ?? local.find(v => v.default) ?? local[0];
   const url = origin ? replyURL(origin, scene, lang) : "";
   function stop() {
     if (live.current) {
+      const session = live.current;
       live.current = null;
-      window.speechSynthesis.cancel();
+      session.cancel();
     }
     setSpeaking(false);
   }
@@ -68,6 +71,7 @@ export default function Secretary() {
     const language = params.get("lang") === "en" ? "en" : "ru";
     setUI(language);
     setLang(language);
+    setVoiceId(preferredVoice(language));
     const incoming = params.get("reply");
     if (incoming && incoming === readScene(incoming)) {
       setScene(readScene(incoming));
@@ -75,51 +79,37 @@ export default function Secretary() {
     }
     const synth = window.speechSynthesis;
     const refresh = () => setVoices(synth?.getVoices() ?? []);
-    refresh();
-    synth?.addEventListener("voiceschanged", refresh);
+    const unsubscribe = watchVoices(refresh);
     const hide = () => {
       if (document.hidden) stop();
     };
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("pagehide", stop);
     return () => {
-      synth?.removeEventListener("voiceschanged", refresh);
+      unsubscribe();
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", stop);
       stop();
     };
   }, []);
-  function speak() {
+  function speak(test = false) {
     if (live.current) {
       stop();
       return;
     }
-    if (!voice || !text.trim()) return;
+    if (!test && (!voice || !text.trim())) return;
     setError(false);
     try {
-      const synth = window.speechSynthesis;
-      const selected = availableVoices(synth.getVoices(), lang).find(
-        (v) => v.voiceURI === voice.voiceURI,
-      );
-      if (!selected) {
-        setError(true);
-        return;
-      }
-      const line = new SpeechSynthesisUtterance(text);
-      line.voice = selected;
-      line.lang = selected.lang;
-      live.current = line;
-      const finish = (failed: boolean) => {
-        if (live.current === line) {
+      const session = { cancel: () => {} };
+      live.current = session;
+      setSpeaking(true);
+      session.cancel = playLocalSpeech(test ? audioTest[lang].phrase : text, lang, voice?.voiceURI ?? "",
+        () => {}, failed => {
+          if (live.current !== session) return;
           live.current = null;
           setSpeaking(false);
           setError(failed);
-        }
-      };
-      line.onend = () => finish(false);
-      line.onerror = () => finish(true);
-      setSpeaking(true);
-      synth.speak(line);
+        }, test);
     } catch {
       stop();
       setError(true);
@@ -224,7 +214,7 @@ export default function Secretary() {
                   onClick={() => {
                     reset();
                     setLang(item);
-                    setVoiceId("");
+                    setVoiceId(preferredVoice(item));
                   }}
                 >
                   {item.toUpperCase()}
@@ -274,6 +264,7 @@ export default function Secretary() {
                 onChange={(e) => {
                   reset();
                   setVoiceId(e.target.value);
+                  rememberVoice(lang, e.target.value);
                 }}
               >
                 {local.map((v, i) => (
@@ -287,7 +278,7 @@ export default function Secretary() {
           <button
             className={s.say}
             disabled={!speaking && (!voice || empty)}
-            onClick={speak}
+            onClick={() => speak()}
           >
             {speaking ? (
               <>
@@ -301,13 +292,13 @@ export default function Secretary() {
               </>
             )}
           </button>
+          <button type="button" className={s.test} disabled={speaking} onClick={() => speak(true)}>
+            <AudioLines size={16} /> {audioTest[ui].label}
+          </button>
           {(!voice || error) && (
             <p className={s.hint} role="status">
-              {error
-                ? l(
-                    "Не получилось озвучить. Покажи текст.",
-                    "Playback failed. Show the text instead.",
-                  )
+              {error && voice
+                ? audioTest[ui].error
                 : l(
                     "На устройстве нет доступного голоса для этого языка. Покажи текст или выбери другой язык.",
                     "No local voice for this language. Show the text or switch languages.",

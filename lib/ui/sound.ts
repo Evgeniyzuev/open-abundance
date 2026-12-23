@@ -156,3 +156,24 @@ export function playUiSound(sound: UiSound, options: { unlessMuted?: boolean } =
     // Audio is a best-effort enhancement; visible state remains authoritative.
   }
 }
+
+/** Called synchronously by the speech button, including after an iOS audio interruption. */
+export function prepareSpeechAudio(testTone = false): void {
+  enablePlaybackAudioSession();
+  try {
+    const context = getContext();
+    if (!context) return;
+    if (context.state !== "running") void context.resume().catch(() => undefined);
+    if (testTone) {
+      note(context, 740, context.currentTime, .14, .16, "sine");
+    } else {
+      // Activate the media route in the tap handler without a chime on every reply.
+      const source = context.createBufferSource();
+      source.buffer = context.createBuffer(1, 1, context.sampleRate);
+      source.connect(context.destination);
+      source.start();
+    }
+  } catch {
+    // Web Speech can still work without Web Audio.
+  }
+}

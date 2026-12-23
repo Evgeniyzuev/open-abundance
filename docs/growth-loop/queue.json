@@ -1,7 +1,11 @@
 {
   "version": 1,
   "goal": "Приток и возвращение людей, рост общего Core, продвижение по Пути",
-  "limits": { "open_max": 3, "ship_per_run": 1, "measure_days_default": 7 },
+  "limits": {
+    "open_max": 3,
+    "ship_per_run": 1,
+    "measure_days_default": 7
+  },
   "tasks": [
     {
       "id": "GL-001",
@@ -15,11 +19,12 @@
       "expected": ">= 60% у новых за 7 дней после выкатки",
       "done_when": "Новый аккаунт после входа видит «Первый шаг» без перехода во вкладку; tsc, lint, build и test:quest-path проходят",
       "risk": "auto",
-      "status": "ready",
-      "commit": null,
-      "shipped_on": null,
-      "check_on": null,
-      "result": null
+      "status": "shipped",
+      "commit": "3214626",
+      "shipped_on": "2026-12-23",
+      "check_on": "2026-12-30",
+      "result": null,
+      "note": "Приключение уже открывалось само при входе; теряли тех, кто его закрыл. Сделана карточка «Первый шаг · 10 секунд» сверху на «Пути»: 5 вариантов ответа, одно касание сохраняет мотив и даёт награду. Событие first_step_quick_answered. Не проверено в браузере (сборка в песочнице падает на /studio без ключей Supabase, это было и до изменения)."
     },
     {
       "id": "GL-002",

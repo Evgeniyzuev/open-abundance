@@ -3,6 +3,8 @@ import { buildBrook } from "./trailBrook";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { resolutionGovernor, worldQuality, startWorldLoop } from "@/lib/world/runtime";
+import { buildWayLights } from "./trailLights";
+import { TRAIL_PERF_KEY, judgeWindow, lifeTier, parseTrailPerf } from "@/lib/trailPerf";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
   HERO_R, clampWalk, dropSpots, freeSpot, launchLanding, mulberry32, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
@@ -43,6 +45,10 @@ export type TrailEngineOptions = {
   count: number;
   /** The step the person's Core stands on (0-based): the hero starts there and the tasks stand on it. */
   homeTier: number;
+  /** Days with a finished task in the last two weeks: one lamp each on the home terrace (a missed day puts nothing out). */
+  lamps?: { lit: number; today: boolean };
+  /** The main wish: a beacon with its name stands on the home terrace. */
+  wishTitle?: string;
   /** The task the person is on now (it stands on the home terrace), or -1. */
   current: number;
   /** The Core level shown: what the last visit has seen is compared with it. */
@@ -128,7 +134,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const base = worldQuality();
   const { reduced } = base;
   const forced = process.env.NODE_ENV !== "production" ? new URLSearchParams(window.location.search).get("q") : null;
-  const tierName = forced === "low" || forced === "mid" || forced === "high" ? forced : base.tier;
+  const perfRaw = (() => { try { return window.localStorage.getItem(TRAIL_PERF_KEY); } catch { return null; } })();
+  const tierName = forced === "low" || forced === "mid" || forced === "high" ? forced : lifeTier(base.tier, parseTrailPerf(perfRaw, Date.now()));
   const quality = trailQuality({ tier: tierName, pixelRatio: base.pixelRatio }, reduced);
 
   let renderer: THREE.WebGLRenderer;
@@ -166,6 +173,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   buildCamp(kit);
   buildPond(kit);
   buildBanners(kit);
+  if (!farewell) buildWayLights(kit, homeTier, { lamps: options.lamps?.lit ?? 0, today: options.lamps?.today ?? false, wish: options.wishTitle, anchor: options.current >= 0 ? layout.stepSpot[options.current] : layout.tiers[homeTier].landUp });
   const day = daylightFor(trailHour(new Date(), (() => { try { return new URLSearchParams(window.location.search).get("time") ?? window.localStorage.getItem("oa.trail.time"); } catch { return null; } })()));
   buildSky(kit, day);
   buildLights(kit, day);
@@ -1252,6 +1260,15 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const governor = resolutionGovernor(renderer.getPixelRatio(), (ratio) => renderer.setPixelRatio(ratio));
   let frames = 0;
   let spent = 0;
+  // The phone remembers a clean run (or a rough one) for the next opening: a «mid» phone that was smooth gets the richer look.
+  const ceiling = renderer.getPixelRatio();
+  let smoothRun = 0;
+  let warmup = 0;
+  let perfWritten = false;
+  const rememberPerf = (smooth: boolean) => {
+    perfWritten = true;
+    try { window.localStorage.setItem(TRAIL_PERF_KEY, JSON.stringify({ smooth, at: Date.now() })); } catch { /* private mode */ }
+  };
   const sample = (interval: number) => {
     governor(interval);
     if (shadowsOff || interval <= 0 || interval > 250) { frames = 0; spent = 0; return; }
@@ -1261,6 +1278,12 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     const mean = spent / frames;
     frames = 0;
     spent = 0;
+    warmup += 1;
+    if (!perfWritten && warmup > 2) {
+      const judged = judgeWindow(mean, renderer.getPixelRatio() >= ceiling, smoothRun);
+      smoothRun = judged.run;
+      if (judged.verdict) rememberPerf(judged.verdict === "smooth");
+    }
     slowAtFloor = mean > 45 && renderer.getPixelRatio() <= 1 ? slowAtFloor + 1 : 0;
     if (slowAtFloor >= 2) {
       shadowsOff = true;

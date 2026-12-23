@@ -12,6 +12,7 @@ import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { groveKey, buildLadder, trailSceneKey, questRowsFromApi, type ApiQuest } from "@/lib/trailLadder";
 import { TRAIL_PARK_LIMIT_MS } from "@/lib/trailReturn";
 import { readPrimaryWish } from "@/lib/wishJourney";
+import { lampDays } from "@/lib/trailLamps";
 import { trailWish, type IslandWish } from "@/lib/islandPoints";
 import { trailUi, worldCore } from "@/lib/trailScene";
 
@@ -148,6 +149,7 @@ export default function TrailSceneHost({ quests, wishes, viewActive = true, onCl
     try { if (userId) groveId = window.localStorage.getItem(groveKey(userId)); } catch { /* private mode */ }
     return buildLadder({ quests: questRowsFromApi(rows, locale), level, balance, groveId });
   }, [rows, locale, level, balance, userId]);
+  const lamps = useMemo(() => lampDays(rows ?? [], new Date()), [rows]);
   const chestOpenable = Boolean(chest?.openable);
   const [primaryId, setPrimaryId] = useState(() => readPrimaryWish(userId)?.id);
   const wish = trailWish(wishes ?? fetchedWishes, primaryId);
@@ -171,6 +173,7 @@ export default function TrailSceneHost({ quests, wishes, viewActive = true, onCl
           ladder={ladder}
           balance={balance}
           wishTitle={wish?.title}
+          lamps={lamps}
           look={look}
           userId={userId}
           locale={locale}

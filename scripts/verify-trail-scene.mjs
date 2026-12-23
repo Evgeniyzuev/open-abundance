@@ -6,6 +6,8 @@ import {
 } from "../lib/trailScene.ts";
 import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor, trailSceneKey } from "../lib/trailLadder.ts";
 import { TRAIL_MARK_KEY, TRAIL_PARK_LIMIT_MS, decideTrail, newTrailId, readTrailMark, trailMarked } from "../lib/trailReturn.ts";
+import { lampDays } from "../lib/trailLamps.ts";
+import { SLOW_MS, SMOOTH_MS, SMOOTH_WINDOWS, TRAIL_PERF_TTL_MS, judgeWindow, lifeTier, parseTrailPerf } from "../lib/trailPerf.ts";
 import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -673,4 +675,43 @@ console.log("Live Core, signs and crowded quest terraces OK");
   assert.equal(trailHour(new Date(2026, 11, 13, 21, 30), "7"), 7);
   assert.equal(trailHour(new Date(2026, 11, 13, 21, 30), "nope"), 21.5);
   console.log("Daylight OK");
+}
+
+{
+  // The device remembers a smooth run: only a «mid» phone is lifted, a rough run takes the lift back, old and broken notes are ignored.
+  const now = Date.UTC(2026, 11, 23);
+  const smooth = parseTrailPerf(JSON.stringify({ smooth: true, at: now - 1000 }), now);
+  assert.equal(lifeTier("mid", smooth), "high");
+  assert.equal(lifeTier("low", smooth), "low", "a weak or saving phone is never lifted");
+  assert.equal(lifeTier("high", smooth), "high");
+  assert.equal(lifeTier("mid", parseTrailPerf(JSON.stringify({ smooth: false, at: now - 1000 }), now)), "mid");
+  assert.equal(lifeTier("mid", null), "mid");
+  assert.equal(parseTrailPerf(JSON.stringify({ smooth: true, at: now - TRAIL_PERF_TTL_MS - 1 }), now), null);
+  assert.equal(parseTrailPerf(JSON.stringify({ smooth: true, at: now + 3_600_000 }), now), null);
+  for (const raw of ["", "nope", "{}", '{"smooth":"yes","at":1}', null, undefined]) assert.equal(parseTrailPerf(raw, now), null);
+  let run = 0;
+  let verdict = null;
+  for (let i = 0; i < SMOOTH_WINDOWS; i += 1) ({ run, verdict } = judgeWindow(SMOOTH_MS - 1, true, run));
+  assert.equal(verdict, "smooth", "five smooth windows in a row are a good run");
+  ({ run, verdict } = judgeWindow(SMOOTH_MS - 1, true, SMOOTH_WINDOWS - 2));
+  ({ run, verdict } = judgeWindow(SMOOTH_MS + 5, true, run));
+  assert.deepEqual({ run, verdict }, { run: 0, verdict: null }, "an uneven window breaks the run");
+  assert.equal(judgeWindow(SLOW_MS + 1, true, 3).verdict, "slow");
+  assert.deepEqual(judgeWindow(SMOOTH_MS - 1, false, 3), { run: 0, verdict: null }, "a lowered picture is never counted as smooth");
+  console.log("Trail perf OK");
+}
+
+{
+  // One lamp per day with a finished task, a missed day puts nothing out, old and unfinished things do not count.
+  const now = new Date(2026, 11, 23, 15, 0, 0);
+  const at = (back, hour = 10) => new Date(2026, 11, 23 - back, hour).toISOString();
+  const done = (back, hour) => ({ user_challenge_status: "completed", user_challenge_updated_at: at(back, hour) });
+  assert.deepEqual(lampDays([], now), { lit: 0, today: false });
+  assert.deepEqual(lampDays([done(0), done(0, 12), done(1), done(3)], now), { lit: 3, today: true }, "two tasks on one day are one lamp");
+  assert.deepEqual(lampDays([done(2)], now), { lit: 1, today: false });
+  assert.equal(lampDays([done(13)], now).lit, 1, "the oldest day of the window counts");
+  assert.equal(lampDays([done(14), done(40)], now).lit, 0, "older days do not");
+  assert.equal(lampDays([{ user_challenge_status: "accepted", user_challenge_updated_at: at(0) }, { user_challenge_status: null }, { user_challenge_status: "completed", user_challenge_updated_at: "nope" }], now).lit, 0);
+  assert.equal(lampDays([done(-3)], now).lit, 0, "a date in the future does not count");
+  console.log("Trail lamps OK");
 }

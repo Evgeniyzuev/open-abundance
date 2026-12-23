@@ -27,12 +27,14 @@ import { coreForLevel } from "@/lib/wishPrice";
  * the system Back brings it back (lib/trailReturn.ts). The backpack (lib/trailPack.ts) is the cosmetic side of the scene:
  * things lie on the steps and wait in the little chests, the hero picks them up and puts them on or takes them in his hand.
  */
-export default function TrailScene3D({ ladder, balance, wishTitle, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
+export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
   ladder: Ladder;
   /** The Core balance (dollars), live: the top line and the signs show how far the Core has come. */
   balance: number;
   wishTitle?: string;
+  /** Days with a finished task lately: one lamp each on the trail. */
+  lamps?: { lit: number; today: boolean };
   look: Look;
   userId: string | null;
   locale: string;
@@ -173,6 +175,8 @@ export default function TrailScene3D({ ladder, balance, wishTitle, look, userId,
       pads: padTagsFor(shown, locale, balance),
       count: shown.count,
       homeTier: shown.homeTier,
+      lamps,
+      wishTitle,
       current: shown.current,
       level: shown.level,
       look,

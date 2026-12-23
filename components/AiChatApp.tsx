@@ -6,7 +6,7 @@ import ProtectedImage from "@/components/ProtectedImage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, ChevronRight, CircleHelp, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
-import NovaPortrait from "@/components/NovaPortrait";
+import AlinaPortrait from "@/components/AlinaPortrait";
 import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, emotionForReply, lookLabel, parseCharacterChoice, portraitFor, type PortraitEmotion, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
 import {
   NOVA_NAME,
@@ -907,7 +907,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             </button>
           </header>
         ) : null}
-        {portrait && view === "chat" && messages.length > 0 ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
+        {portrait && view === "chat" && messages.length > 0 ? <AlinaPortrait active={active} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
       </div>
 
       {selectedContentId ? <aside className="ai-chat-shared-content" aria-live="polite">
@@ -1107,7 +1107,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       ) : view !== "chat" || !messages.length ? (
         <>
         {view !== "list" && <div className="ai-chat-empty nova-home">
-          {portrait ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
+          {portrait ? <AlinaPortrait active={active} locale={locale} set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
             <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
               <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
               {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}

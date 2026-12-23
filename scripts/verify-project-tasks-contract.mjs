@@ -29,3 +29,12 @@ const sorted = t.sortTasks([
 ]);
 assert.deepEqual(sorted.map((task) => task.id), ["b", "c", "a"]);
 console.log("project tasks contract ok");
+
+// «Перейти к задаче»: own body.link wins, starting tasks have defaults, unknown forms are dropped.
+assert.equal(t.taskLink({ id: "d2a0c0de-0000-4000-8000-000000000001", body: { ru: "x" } }), "operator");
+assert.equal(t.taskLink({ id: "x", body: { link: "screen:people.create" } }), "screen:people.create");
+assert.equal(t.taskLink({ id: "x", body: { link: "/reserve" } }), "/reserve");
+assert.equal(t.taskLink({ id: "x", body: { link: "https://multisig.ton.org" } }), "https://multisig.ton.org");
+assert.equal(t.taskLink({ id: "x", body: { link: "javascript:alert(1)" } }), null);
+assert.equal(t.taskLink({ id: "x", body: { link: "//evil.example" } }), null);
+assert.equal(t.taskLink({ id: "x", body: {} }), null);

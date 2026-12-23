@@ -12,9 +12,13 @@ export type FocusItem = {
   title: string;
   body?: string;
   reward?: string;
-  /** "done": marked here; "open": opens its own screen (a quest, a strict-streak task, the chest); "note": done with a short note. */
+  /** "done": marked here; "open": only done on its own screen (a strict-streak task, the chest); "note": done with a short note. */
   action: "done" | "open" | "note";
+  /** «Перейти к задаче»: the place where it is done, shown above «Сделал» and «Позже». */
+  go?: FocusGo;
 };
+
+export type FocusGo = { to: "task" | "step" | "chest" } | { to: "link"; link: string };
 
 export type FocusDay = { day: string; done: string[]; later: string[]; pathStart?: string | null };
 
@@ -85,7 +89,7 @@ export function addStreakDay(days: string[], today: string): string[] {
 
 const UI = {
   ru: {
-    open: "Фокус", openCount: "Фокус · {n}", title: "Сегодня", of: "{n} из {m}", done: "Сделал", later: "Позже", go: "Открыть",
+    open: "Фокус", openCount: "Фокус · {n}", title: "Сегодня", of: "{n} из {m}", done: "Сделал", later: "Позже", go: "Перейти к задаче",
     send: "Отправить", notePlaceholder: "Коротко: что сделал или ссылка", cupboard: "Всё остальное", cupboardHint: "Приложение никуда не делось: всё лежит на своих местах.",
     "kind.ops": "Твоя задача", "kind.own": "Задача на сегодня", "kind.path": "Следующий шаг пути", "kind.open": "Задача для проекта", "kind.chest": "Сундук дня",
     allDone: "На сегодня всё", allDoneLead: "Главное сделано. Остальное подождёт в шкафу.", streak: "{n} дн. подряд", evening: "Вечером: лента дел",
@@ -93,7 +97,7 @@ const UI = {
     chestTitle: "Открыть сундук", error: "Не получилось, попробуй ещё раз", swipeHint: "Смахни влево, чтобы отложить", close: "Закрыть"
   },
   en: {
-    open: "Focus", openCount: "Focus · {n}", title: "Today", of: "{n} of {m}", done: "Done", later: "Later", go: "Open",
+    open: "Focus", openCount: "Focus · {n}", title: "Today", of: "{n} of {m}", done: "Done", later: "Later", go: "Go to the task",
     send: "Send", notePlaceholder: "Briefly: what you did, or a link", cupboard: "Everything else", cupboardHint: "Nothing is gone: everything is in its place.",
     "kind.ops": "Your task", "kind.own": "Task for today", "kind.path": "Next step of the path", "kind.open": "Task for the project", "kind.chest": "Chest of the day",
     allDone: "That's it for today", allDoneLead: "The main thing is done. The rest waits in the cupboard.", streak: "{n} days in a row", evening: "Tonight: the things feed",

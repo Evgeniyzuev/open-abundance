@@ -31,7 +31,27 @@ export type TaskView = {
   status: RunStatus | "todo";
   /** Why the viewer cannot take it yet, if so. */
   locked: { level: number } | { skill: string } | null;
+  /** Where the task is done: "operator" (operator console), "screen:<main>.<sub>", an app path or an https link. */
+  link: string | null;
 };
+
+/** Where the starting tasks are done. A task can set its own place as body.link (jsonb, no migration needed). */
+const DEFAULT_TASK_LINKS: Record<string, string> = {
+  "d2a0c0de-0000-4000-8000-000000000001": "operator",
+  "d2a0c0de-0000-4000-8000-000000000004": "https://multisig.ton.org",
+  "d2a0c0de-0000-4000-8000-000000000011": "screen:people.create",
+  "d2a0c0de-0000-4000-8000-000000000012": "screen:people.create",
+  "d2a0c0de-0000-4000-8000-000000000013": "screen:people.create",
+  "d2a0c0de-0000-4000-8000-000000000014": "/guide"
+};
+
+/** Only the forms the app knows how to open; anything else is dropped. */
+export function taskLink(task: { id: string; body?: unknown }): string | null {
+  const own = (task.body as { link?: unknown } | null)?.link;
+  const link = typeof own === "string" ? own.trim() : DEFAULT_TASK_LINKS[task.id] ?? "";
+  if (link === "operator" || /^screen:[a-z]+\.[a-z]+$/.test(link) || /^\/(?!\/)/.test(link) || /^https:\/\//.test(link)) return link;
+  return null;
+}
 
 export const NOTE_MAX_CHARS = 1000;
 

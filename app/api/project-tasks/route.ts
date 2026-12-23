@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isGrowthOperator } from "@/lib/growthOperator";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
-import { cleanNote, isVisible, lockFor, periodFor, sortTasks, type RunStatus, type TaskRow, type TaskView } from "@/lib/projectTasks";
+import { cleanNote, isVisible, lockFor, periodFor, sortTasks, taskLink, type RunStatus, type TaskRow, type TaskView } from "@/lib/projectTasks";
 import { recordProductEvent } from "@/lib/serverAnalytics";
 import { createServiceSupabaseClient, getAuthenticatedUser } from "@/lib/serverSupabase";
 
@@ -39,7 +39,8 @@ export async function GET(request: NextRequest) {
       id: task.id, title: text(task.title), body: text(task.body), audience: task.audience, schedule: task.schedule, dueOn: task.due_on,
       coreReward: Number(task.core_reward), walletReward: Number(task.wallet_reward),
       status: (run?.status as RunStatus | undefined) ?? "todo",
-      locked: task.audience === "open" ? lockFor(task, viewer) : null
+      locked: task.audience === "open" ? lockFor(task, viewer) : null,
+      link: taskLink(task)
     };
   });
   let review: Array<{ id: string; taskTitle: string; note: string; period: string; createdAt: string }> = [];

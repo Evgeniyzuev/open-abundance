@@ -1,5 +1,6 @@
 "use client";
 
+import { OPEN_OPERATOR_EVENT, OPEN_OPERATOR_KEY } from "@/lib/operatorOpen";
 import { ShieldCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
@@ -31,7 +32,9 @@ export default function OperatorEntry() {
         const response = await fetchWithSupabaseAuth("/api/internal/operator/access", { cache: "no-store" }, { authRequired: true });
         if (cancelled || !response.ok) return;
         setAllowed(true);
-        if (new URLSearchParams(window.location.search).get("operator") === "1") setOpen(true);
+        let asked = false;
+        try { asked = window.localStorage.getItem(OPEN_OPERATOR_KEY) === "1"; window.localStorage.removeItem(OPEN_OPERATOR_KEY); } catch { /* storage off */ }
+        if (asked || new URLSearchParams(window.location.search).get("operator") === "1") setOpen(true);
       } catch {
         // Ordinary users and offline sessions simply see nothing.
       }
@@ -40,6 +43,16 @@ export default function OperatorEntry() {
       cancelled = true;
     };
   }, [user]);
+
+  useEffect(() => {
+    if (!allowed) return;
+    const show = () => {
+      try { window.localStorage.removeItem(OPEN_OPERATOR_KEY); } catch { /* storage off */ }
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_OPERATOR_EVENT, show);
+    return () => window.removeEventListener(OPEN_OPERATOR_EVENT, show);
+  }, [allowed]);
 
   if (!allowed) return null;
   return (

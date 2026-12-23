@@ -376,6 +376,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
           onOpenTask={onOpenTask}
           onOpenFeed={() => window.dispatchEvent(new Event(OPEN_TASK_FEED_EVENT))}
           onPickStep={onOpenNextChallenge}
+          onOpenScreen={onOpenScreen}
         />
         <TaskFeed active={active} onOpenScreen={onOpenScreen} onOpenNova={onOpenNova} />
       </div>

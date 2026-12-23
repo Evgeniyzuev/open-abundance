@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { ArrowRight, Check, Flame, Archive, Newspaper, Target, X } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, Flame, Archive, Newspaper, Target, X } from "lucide-react";
 import { Confetti } from "@/components/ui/Celebration";
 import { useUserContext } from "@/components/UserProvider";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/lib/focusToday";
 import type { TrailNode } from "@/lib/pathTrail";
 import type { TaskView } from "@/lib/projectTasks";
+import { OPEN_OPERATOR_EVENT, OPEN_OPERATOR_KEY } from "@/lib/operatorOpen";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { getNextStep, isCompletedOn, isDueOn, todayKey } from "@/lib/taskSchedule";
@@ -29,7 +30,7 @@ function storageSet(key: string, value: string) {
  * closes it with confetti, «Позже» (or a swipe left) puts it behind the others, «Всё остальное» returns to the app.
  * Operators get it opened by itself once a day while their routine is not done.
  */
-export default function FocusToday({ active, next, chestOpenable, onOpenStep, onOpenChest, onOpenTask, onOpenFeed, onPickStep }: {
+export default function FocusToday({ active, next, chestOpenable, onOpenStep, onOpenChest, onOpenTask, onOpenFeed, onPickStep, onOpenScreen }: {
   active: boolean;
   next: TrailNode | null;
   chestOpenable: boolean;
@@ -38,6 +39,7 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
   onOpenTask: (id: string) => void;
   onOpenFeed: () => void;
   onPickStep: () => void;
+  onOpenScreen?: (screen: string) => void;
 }) {
   const { locale, money, user } = useUserContext();
   const ui = (key: FocusUiKey, values?: Record<string, string | number>) => focusUi(key, locale, values);
@@ -100,20 +102,20 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
     const reward = (task: TaskView) => [task.coreReward > 0 ? `+${money.format(task.coreReward)} Core` : "", task.walletReward > 0 ? `+${money.format(task.walletReward)} Wallet` : ""].filter(Boolean).join(" · ") || undefined;
     for (const task of projectTasks ?? []) {
       if (task.audience !== "operator" || (task.status !== "todo" && task.status !== "rejected")) continue;
-      list.push({ id: `ops:${task.id}`, kind: "ops", ref: task.id, title: task.title, body: task.body, action: "done" });
+      list.push({ id: `ops:${task.id}`, kind: "ops", ref: task.id, title: task.title, body: task.body, action: "done", go: task.link ? { to: "link", link: task.link } : undefined });
     }
     for (const task of own) {
       const strict = Boolean(task.streak && !task.streak.softMode);
       const step = getNextStep(task);
-      list.push({ id: `own:${task.id}`, kind: "own", ref: task.id, title: task.title, body: step ?? (task.description || undefined), action: strict ? "open" : "done" });
+      list.push({ id: `own:${task.id}`, kind: "own", ref: task.id, title: task.title, body: step ?? (task.description || undefined), action: strict ? "open" : "done", go: { to: "task" } });
     }
     const pathStart = day?.pathStart ?? next?.id ?? null;
     if (pathStart && next && pathStart === next.id && next.kind !== "chest") {
-      list.push({ id: `path:${next.id}`, kind: "path", ref: next.id, title: next.title, reward: next.reward ? `+${money.format(next.reward)} Core` : undefined, action: "open" });
+      list.push({ id: `path:${next.id}`, kind: "path", ref: next.id, title: next.title, reward: next.reward ? `+${money.format(next.reward)} Core` : undefined, action: "done", go: { to: "step" } });
     }
     const openTask = (projectTasks ?? []).find((task) => task.audience === "open" && !task.locked && (task.status === "todo" || task.status === "rejected"));
-    if (openTask) list.push({ id: `open:${openTask.id}`, kind: "open", ref: openTask.id, title: openTask.title, body: openTask.body, reward: reward(openTask), action: "note" });
-    if (chestOpenable) list.push({ id: "chest:today", kind: "chest", ref: "chest", title: ui("chestTitle"), action: "open" });
+    if (openTask) list.push({ id: `open:${openTask.id}`, kind: "open", ref: openTask.id, title: openTask.title, body: openTask.body, reward: reward(openTask), action: "note", go: openTask.link ? { to: "link", link: openTask.link } : undefined });
+    if (chestOpenable) list.push({ id: "chest:today", kind: "chest", ref: "chest", title: ui("chestTitle"), action: "open", go: { to: "chest" } });
     return list;
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -183,18 +185,37 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
     if (busy || leaving) return;
     if (item.kind === "ops") return sendProject(item, "");
     if (item.kind === "open") return sendProject(item, note.trim());
-    if (item.kind === "own" && item.action === "done") {
+    if (item.kind === "own") {
       setBusy(true);
       try { await completeTaskDay(item.ref, today); finish(item); } catch { setFailed(true); }
       setBusy(false);
       return;
     }
-    // Opening another screen: the deck steps aside and waits on Path.
-    trackProductEvent("focus_item_opened", { kind: item.kind });
+    // The path step was done on its quest screen: marking it here only moves the deck on.
+    finish(item);
+  }
+
+  /** «Перейти к задаче»: the deck steps aside and waits on Path with the same card on top. */
+  function goTo(item: FocusItem) {
+    const go = item.go;
+    if (!go || busy || leaving) return;
+    trackProductEvent("focus_item_opened", { kind: item.kind, to: go.to });
+    if (go.to !== "link") {
+      setOpen(false);
+      if (go.to === "task") onOpenTask(item.ref);
+      else if (go.to === "chest") onOpenChest();
+      else if (next) onOpenStep(next);
+      return;
+    }
+    if (/^https:\/\//.test(go.link)) { window.open(go.link, "_blank", "noopener"); return; }
     setOpen(false);
-    if (item.kind === "own") onOpenTask(item.ref);
-    else if (item.kind === "chest") onOpenChest();
-    else if (item.kind === "path" && next) onOpenStep(next);
+    if (go.link === "operator") {
+      storageSet(OPEN_OPERATOR_KEY, "1");
+      window.dispatchEvent(new Event(OPEN_OPERATOR_EVENT));
+      return onOpenScreen?.("people.profile");
+    }
+    if (go.link.startsWith("screen:")) return onOpenScreen?.(go.link.slice(7));
+    window.location.assign(go.link);
   }
 
   function onPointerDown(event: ReactPointerEvent) {
@@ -215,7 +236,7 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
 
   const left = queue.length;
   const kindLabel = (item: FocusItem) => ui(`kind.${item.kind}` as FocusUiKey);
-  const buttonLabel = (item: FocusItem) => (item.action === "done" ? ui("done") : item.action === "note" ? ui("send") : ui("go"));
+  const buttonLabel = (item: FocusItem) => (item.action === "note" ? ui("send") : ui("done"));
 
   return (
     <>
@@ -259,9 +280,16 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
                 ) : null}
                 {failed ? <small className="finance-error" role="alert">{ui("error")}</small> : null}
                 <div className="focus-actions">
-                  <button className="challenge-primary-action focus-main" type="button" disabled={busy || (current.action === "note" && !note.trim())} onClick={() => void act(current)}>
-                    {current.action === "done" ? <Check size={18} aria-hidden="true" /> : null}{buttonLabel(current)}{current.action === "open" ? <ArrowRight size={17} aria-hidden="true" /> : null}
-                  </button>
+                  {current.go ? (
+                    <button className="challenge-primary-action focus-main" type="button" disabled={busy} onClick={() => goTo(current)}>
+                      {ui("go")}{current.go.to === "link" && current.go.link.startsWith("https://") ? <ExternalLink size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
+                    </button>
+                  ) : null}
+                  {current.action !== "open" ? (
+                    <button className={current.go ? "secondary-button focus-done" : "challenge-primary-action focus-main"} type="button" disabled={busy || (current.action === "note" && !note.trim())} onClick={() => void act(current)}>
+                      {current.action === "done" ? <Check size={18} aria-hidden="true" /> : null}{buttonLabel(current)}
+                    </button>
+                  ) : null}
                   {queue.length > 1 ? <button className="text-button" type="button" disabled={busy} onClick={() => later(current)}>{ui("later")}</button> : null}
                 </div>
                 {queue.length > 1 ? <small className="focus-hint">{ui("swipeHint")}</small> : null}

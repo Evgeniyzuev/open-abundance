@@ -402,3 +402,18 @@ dialog.nova-scene {
 .nova-scene .ai-chat-textarea { background: var(--surface); color: var(--text); max-height: 80px; }
 .nova-scene .ai-chat-status-row, .nova-scene .ai-chat-status-row strong { color: white; }
 .nova-scene .ai-chat-status-row:empty, .nova-scene .ai-chat-status-row small { display: none; }
+
+/* Trial 3D Nova (VRM, lib/nova3d.ts). The drawn portrait sits underneath until the model is ready. */
+.nova3d-stage { background: radial-gradient(120% 90% at 50% 20%, #fff7ec 0%, #f1e2d1 55%, #e3cdb6 100%); }
+.nova3d-stage > .nova-portrait { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; min-height: 0; }
+.nova3d-host { position: absolute; inset: 0; }
+.nova3d-canvas { display: block; width: 100%; height: 100%; opacity: 0; animation: nova3d-in 0.5s ease forwards; touch-action: pan-y; }
+.nova3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #7a5a44; font-size: 14px; }
+@keyframes nova3d-in { to { opacity: 1; } }
+.ai-chat-empty.nova-home { position: relative; }
+.nova3d-toggle {
+  position: absolute; top: 8px; left: max(8px, calc(50% - 192px)); z-index: 2; min-width: 44px; min-height: 36px; padding: 4px 10px;
+  border-radius: 18px; border: 1px solid #fff8; background: #351e16a6; color: white; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.nova3d-toggle[aria-pressed=true] { background: #ffebc5; color: #522b16; }
+@media (prefers-reduced-motion: reduce) { .nova3d-canvas { animation: none; opacity: 1; } }

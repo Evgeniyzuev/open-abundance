@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, ChevronRight, CircleHelp, Plus, Send, Settings2, Sparkles, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
 import AlinaPortrait from "@/components/AlinaPortrait";
+import Nova3D from "@/components/Nova3D";
+import NovaPortrait from "@/components/NovaPortrait";
 import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, emotionForReply, lookLabel, parseCharacterChoice, portraitFor, type PortraitEmotion, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
 import {
   NOVA_NAME,
@@ -62,6 +64,7 @@ type PendingChatAction =
   | { type: "new" }
   | { type: "open"; chat: AiLocalChat };
 
+const NOVA_3D_KEY = "oa.nova.3d";
 const PROMPT_CATEGORIES: AiPromptCategory[] = ["mechanics", "route", "ai", "trust"];
 
 type AiSettingsModel = {
@@ -167,17 +170,31 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const portrait = portraitFor(character);
   const lastAssistant = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.content ?? "", [messages]);
   const [portraitEmotion, setPortraitEmotion] = useState<PortraitEmotion>("calm");
-  const portraitTalking = Boolean(portrait) && isLoading && lastAssistant.length > 0;
+  // Trial 3D Nova (VRM): off by default, switched by the 3D button on the hero or ?nova3d=1|0; weak devices fall back.
+  const [nova3d, setNova3d] = useState(false);
+  useEffect(() => {
+    try {
+      const flag = new URLSearchParams(window.location.search).get("nova3d");
+      if (flag === "1" || flag === "0") window.localStorage.setItem(NOVA_3D_KEY, flag);
+      setNova3d(window.localStorage.getItem(NOVA_3D_KEY) === "1");
+    } catch { /* storage unavailable: stay 2D */ }
+  }, []);
+  const toggleNova3d = useCallback((next: boolean) => {
+    setNova3d(next);
+    try { window.localStorage.setItem(NOVA_3D_KEY, next ? "1" : "0"); } catch { /* ignore */ }
+  }, []);
+  const hasFace = Boolean(portrait) || nova3d;
+  const portraitTalking = hasFace && isLoading && lastAssistant.length > 0;
   // The face follows the tone of the finished answer; laughter and surprise settle into a smile after a few seconds.
   useEffect(() => {
-    if (!portrait) return;
+    if (!hasFace) return;
     if (isLoading) { setPortraitEmotion("calm"); return; }
     const next = lastAssistant ? emotionForReply(lastAssistant) : "smile";
     setPortraitEmotion(next);
     if (next !== "laugh" && next !== "wow") return;
     const timer = window.setTimeout(() => setPortraitEmotion("smile"), 4_000);
     return () => window.clearTimeout(timer);
-  }, [portrait, isLoading, lastAssistant]);
+  }, [hasFace, isLoading, lastAssistant]);
 
   useEffect(() => {
     try {
@@ -982,7 +999,10 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             </div>
           </header>
         ) : null}
-        {portrait && !settingsOpen && view === "chat" && messages.length > 0 ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
+        {!settingsOpen && view === "chat" && messages.length > 0 ? (nova3d
+          ? <Nova3D size="strip" emotion={portraitEmotion} talking={portraitTalking} onFail={() => setNova3d(false)}
+              fallback={portrait ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={false} size="strip" /> : null} />
+          : portrait ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null) : null}
       </div>
 
       {selectedContentId ? <aside className="ai-chat-shared-content" aria-live="polite">
@@ -1182,12 +1202,17 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       ) : view !== "chat" || !messages.length ? (
         <>
         {view !== "list" && <div className="ai-chat-empty nova-home">
-          {portrait ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
+          {nova3d ? (
+            <Nova3D size="hero" emotion={portraitEmotion} talking={false} onFail={() => setNova3d(false)} labels={{ hello: personaUi.hello, tease: personaUi.tease }}
+              fallback={portrait ? <NovaPortrait set={portrait} emotion="calm" talking={false} size="hero" /> : <div className="nova3d-loading">{t("app.common.loading")}</div>} />
+          ) : portrait ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
             <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
               <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
               {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}
             </div>
           )}
+          <button type="button" className="nova3d-toggle" aria-pressed={nova3d} onClick={() => toggleNova3d(!nova3d)}
+            title={locale === "ru" ? (nova3d ? "Вернуть портрет" : "Попробовать 3D") : (nova3d ? "Back to portrait" : "Try 3D")}>{nova3d ? "2D" : "3D"}</button>
           <h1 className="ai-chat-empty-title">{shownName}</h1>
           {!persona.isNova && <p className="ai-chat-character-note">{personaUi.kicker}</p>}
         </div>}

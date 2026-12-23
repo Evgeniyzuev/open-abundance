@@ -325,7 +325,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const glowMap = findsHere.length > 0 ? textures.glowTexture() : null;
   const spark = new THREE.Vector3();
   const itemSpot = (find: TrailFind): { x: number; z: number } => {
-    const spot = freeSpot(layout, find.tier, lootRng(find), { r: 0.6, edge: 1.2, avoid: kit.avoid[find.tier], tries: 160 });
+    // A glade lies off the road, at the side of the terrace.
+    const spot = freeSpot(layout, find.tier, lootRng(find), find.kind === "glade" ? { r: 1.1, edge: 1.4, zone: "sides", avoid: kit.avoid[find.tier], tries: 200 } : { r: 0.6, edge: 1.2, avoid: kit.avoid[find.tier], tries: 160 });
     if (spot) return spot;
     const land = layout.tiers[find.tier].landUp;
     return clampWalk(layout, find.tier, land.x + 1.8, land.z);
@@ -355,6 +356,21 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.04;
       group.add(ring);
+      if (find.kind === "glade") {
+        // The clearing: a wide soft ring on the grass and a few flowers around it.
+        const clearing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.12, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        clearing.rotation.x = -Math.PI / 2;
+        clearing.position.y = 0.035;
+        group.add(clearing);
+        const bloom = new THREE.SphereGeometry(0.075, 6, 5);
+        const petals = [new THREE.MeshLambertMaterial({ color: "#ff8fb3" }), new THREE.MeshLambertMaterial({ color: "#ffe27a" }), new THREE.MeshLambertMaterial({ color: "#ffffff" })];
+        for (let i = 0; i < 9; i += 1) {
+          const a = (i / 9) * Math.PI * 2 + 0.3;
+          const flower = new THREE.Mesh(bloom, petals[i % 3]);
+          flower.position.set(Math.cos(a) * 1.0, 0.1, Math.sin(a) * 1.0);
+          group.add(flower);
+        }
+      }
       hit = hitArea(new THREE.SphereGeometry(0.8, 8, 6), { kind: "item", id: find.id });
       hit.position.y = 0.9;
       group.add(hit);
@@ -367,10 +383,10 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     return pickup;
   };
   for (const find of findsHere) {
-    if (find.kind === "loose") {
+    if (find.kind === "loose" || find.kind === "glade") {
       const spot = itemSpot(find);
       makePickup(find, spot, false);
-      kit.avoid[find.tier].push({ x: spot.x, z: spot.z, r: 0.6 });
+      kit.avoid[find.tier].push({ x: spot.x, z: spot.z, r: find.kind === "glade" ? 1.1 : 0.6 });
     } else if (chests.some((chest) => chest.tier === find.tier)) {
       chestFinds.set(find.tier, find);
       chests.find((chest) => chest.tier === find.tier)?.hint(true);

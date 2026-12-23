@@ -1,7 +1,7 @@
 // pnpm test:trail-pack — the backpack of «Тропа роста»: the catalog, the stored pack, where things are found (lib/trailPack.ts).
 import assert from "node:assert/strict";
 import {
-  TRAIL_ITEMS, collectFind, emptyPack, equipItem, hashSeed, itemName, itemsOfSlot, lockedAtLevel, loadoutOf, lootRng, markSeen, parseTrailPack, planFinds, serializeTrailPack,
+  GLADE_THEMES, TRAIL_ITEMS, collectFind, emptyPack, equipItem, hashSeed, itemName, itemsOfSlot, lockedAtLevel, loadoutOf, lootRng, markSeen, parseTrailPack, planFinds, serializeTrailPack,
   takeOffAll, trailItem, trailPackKey, unseenCount
 } from "../lib/trailPack.ts";
 
@@ -140,5 +140,23 @@ assert.notEqual(hashSeed("abc"), hashSeed("abd"));
   const b = lootRng(find);
   assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
   assert.notEqual(lootRng({ ...find, id: "L2:1:chest" })(), lootRng(find)());
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Side glades: only with a main wish from the life path; a glade gives a thing of that sphere, once.
+{
+  for (const [sphere, keys] of Object.entries(GLADE_THEMES)) for (const key of keys) assert.ok(trailItem(key), `${sphere}: ${key} is in the catalog`);
+  const none = planFinds({ userId: "u1", level: 6, count: 6, pack: emptyPack() });
+  assert.ok(none.every((find) => find.kind !== "glade"), "no wish sphere, no glades");
+  const withSphere = planFinds({ userId: "u1", level: 6, count: 6, pack: emptyPack(), sphere: "learning" });
+  const glades = withSphere.filter((find) => find.kind === "glade");
+  assert.ok(glades.length >= 3, "glades appear on the terraces");
+  for (const glade of glades) assert.ok(GLADE_THEMES.learning.includes(glade.item), `${glade.item} belongs to the sphere`);
+  assert.equal(new Set(withSphere.map((find) => find.item)).size, withSphere.length, "no thing lies in two places");
+  assert.deepEqual(withSphere, planFinds({ userId: "u1", level: 6, count: 6, pack: emptyPack(), sphere: "learning" }), "the same every time");
+  assert.deepEqual(planFinds({ userId: "u1", level: 6, count: 6, pack: emptyPack(), sphere: "nope" }), none, "an unknown sphere changes nothing");
+  const taken = collectFind(emptyPack(), glades[0]);
+  assert.ok(taken.opened.includes(glades[0].id) && taken.found.includes(glades[0].item));
+  assert.ok(!planFinds({ userId: "u1", level: 6, count: 6, pack: taken, sphere: "learning" }).some((find) => find.id === glades[0].id), "an emptied glade stays empty");
 }
 console.log("trail pack ok");

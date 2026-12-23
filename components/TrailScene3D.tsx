@@ -31,6 +31,16 @@ import { EMPTY_JOURNAL, creatureName, meet, parseJournal, type Journal } from "@
  * the system Back brings it back (lib/trailReturn.ts). The backpack (lib/trailPack.ts) is the cosmetic side of the scene:
  * things lie on the steps and wait in the little chests, the hero picks them up and puts them on or takes them in his hand.
  */
+/** The sphere of the main wish from the life path (health, money, learning…); null when the person has not been through it. */
+function lifeSphere(): string | null {
+  try {
+    const main = (JSON.parse(window.localStorage.getItem(LIFE_STORAGE.result) ?? "null") as { main?: { sphere?: unknown } } | null)?.main;
+    return typeof main?.sphere === "string" ? main.sphere : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
   ladder: Ladder;
@@ -139,7 +149,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
       return null;
     }
   });
-  const [finds] = useState<TrailFind[]>(() => planFinds({ userId, level: main.level, count: main.count, pack: packRef.current }));
+  const [finds] = useState<TrailFind[]>(() => planFinds({ userId, level: main.level, count: main.count, pack: packRef.current, sphere: lifeSphere() }));
   const [packOpen, setPackOpen] = useState(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [icons, setIcons] = useState<Record<string, string>>({});

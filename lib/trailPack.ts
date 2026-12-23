@@ -122,7 +122,22 @@ export function markSeen(pack: TrailPack): TrailPack {
 export const unseenCount = (pack: TrailPack): number => pack.found.filter((key) => !pack.seen.includes(key)).length;
 
 /** Where something can be found on a mountain: lying on a step, or in the chest of that step. */
-export type TrailFind = { id: string; item: string; tier: number; kind: "loose" | "chest" };
+export type TrailFind = { id: string; item: string; tier: number; kind: "loose" | "chest" | "glade" };
+
+/**
+ * The side glade: with a main wish from the life path, every terrace has a clearing off the road (a glowing ring with flowers)
+ * whose find belongs to the sphere of that wish. Cosmetic like the rest of the backpack.
+ */
+export const GLADE_THEMES: Record<string, string[]> = {
+  health: ["ball", "apple", "sword", "tee", "umbrella"],
+  relations: ["flower", "icecream", "flute", "ukulele", "lantern"],
+  money: ["crown", "jacket", "shirt", "lantern", "panama"],
+  career: ["shirt", "book", "headphones", "jacket", "cap"],
+  learning: ["book", "wizard", "lantern", "headphones", "flute"],
+  business: ["jacket", "lantern", "headphones", "shirt", "panama"],
+  experience: ["rod", "umbrella", "panama", "raincoat", "stick", "lantern"],
+  purchases: ["tee", "cap", "hoodie", "beanie", "icecream"]
+};
 
 /** A stable number from text: the same person always gets the same order. */
 export function hashSeed(text: string): number {
@@ -135,7 +150,7 @@ export function hashSeed(text: string): number {
 }
 
 /** The finds of a mountain, for the person's pack: which still-unfound item lies in which still-unopened place. */
-export function planFinds(input: { userId: string | null | undefined; level: number; count: number; pack: TrailPack }): TrailFind[] {
+export function planFinds(input: { userId: string | null | undefined; level: number; count: number; pack: TrailPack; /** Sphere of the main wish (a key of GLADE_THEMES): the side glades appear and give its things. */ sphere?: string | null }): TrailFind[] {
   const owner = input.userId ?? "guest";
   const level = Math.max(0, Math.floor(Number.isFinite(input.level) ? input.level : 0));
   const count = Math.max(1, Math.floor(Number.isFinite(input.count) ? input.count : 1));
@@ -154,8 +169,28 @@ export function planFinds(input: { userId: string | null | undefined; level: num
       if (!opened.has(id)) places.push({ id, item: "", tier, kind });
     }
   }
+  const theme = input.sphere ? GLADE_THEMES[input.sphere] : undefined;
+  if (theme) {
+    for (let tier = 0; tier < count; tier += 1) {
+      const id = `L${level}:${tier}:glade`;
+      if (!opened.has(id)) places.push({ id, item: "", tier, kind: "glade" });
+    }
+  }
   places.sort((a, b) => hashSeed(`${owner}|place|${a.id}`) - hashSeed(`${owner}|place|${b.id}`));
-  return places.slice(0, pool.length).map((place, index) => ({ ...place, item: pool[index].key }));
+  if (!theme) return places.slice(0, pool.length).map((place, index) => ({ ...place, item: pool[index].key }));
+  // A glade gives a thing of the wish's sphere; the ordinary places keep the other things first, so the glades are not robbed.
+  const rest = [...pool];
+  const take = (wantTheme: boolean): TrailItem | null => {
+    const at = rest.findIndex((item) => theme.includes(item.key) === wantTheme);
+    if (at >= 0) return rest.splice(at, 1)[0];
+    return rest.length ? rest.splice(0, 1)[0] : null;
+  };
+  const out: TrailFind[] = [];
+  for (const place of places) {
+    const item = place.kind === "glade" ? (rest.find((entry) => theme.includes(entry.key)) ? take(true) : null) : take(false);
+    if (item) out.push({ ...place, item: item.key });
+  }
+  return out;
 }
 
 /** The pack after the hero took what lies in a place. */

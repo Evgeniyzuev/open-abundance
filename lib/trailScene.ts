@@ -831,6 +831,8 @@ const TEXT = {
     fishName: "Рыба",
     soundOff: "Выключить звуки природы",
     packFound: "Найдено: {name}",
+    metTitle: "Встречи",
+    metNew: "Новая встреча: {name}",
     packUnknown: "Ещё не найдено"
   },
   en: {
@@ -944,6 +946,8 @@ const TEXT = {
     fishName: "Fish",
     soundOff: "Turn nature sounds off",
     packFound: "Found: {name}",
+    metTitle: "Meetings",
+    metNew: "New meeting: {name}",
     packUnknown: "Not found yet"
   }
 } as const;

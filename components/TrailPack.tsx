@@ -3,6 +3,7 @@
 import { Lock, X } from "lucide-react";
 import { useState } from "react";
 import { TRAIL_ITEMS, itemName, itemsOfSlot, lockedAtLevel, type TrailForage, type TrailItem, type TrailPack as PackState } from "@/lib/trailPack";
+import { CREATURE_IDS, creatureName, type Journal } from "@/lib/trailJournal";
 import { trailUi, type TrailTextKey } from "@/lib/trailScene";
 
 type Tab = "hand" | "wear";
@@ -13,7 +14,7 @@ type Tab = "hand" | "wear";
  * once by components/trail/trailItems.ts, a plain emoji where the device cannot) and can be put on or taken in the hand;
  * a thing not found yet is a «?». Nothing here is worth money: it is only how the hero looks.
  */
-export default function TrailPack({ locale, pack, level, fresh, icons, traveler, onTraveler, forage, onToggle, onTakeOff, onClose }: {
+export default function TrailPack({ locale, pack, level, fresh, icons, traveler, onTraveler, forage, journal, onToggle, onTakeOff, onClose }: {
   locale: string;
   pack: PackState;
   /** The Core level of the mountain: what its chests and steps can still give. */
@@ -25,6 +26,8 @@ export default function TrailPack({ locale, pack, level, fresh, icons, traveler,
   /** The hero is the skinned «Путешественник». */
   traveler: boolean;
   forage: TrailForage;
+  /** The creatures met on the trail. */
+  journal: Journal;
   onTraveler: () => void;
   onToggle: (key: string) => void;
   onTakeOff: () => void;
@@ -50,6 +53,12 @@ export default function TrailPack({ locale, pack, level, fresh, icons, traveler,
           {forage.fish > 0 ? <span>🐟 {ui("fishName")}: <b>{forage.fish}</b></span> : null}
         </p>
       ) : null}
+      <details className="trail-pack-met">
+        <summary>{ui("metTitle")}: <b>{journal.met.length}</b> / {CREATURE_IDS.length}</summary>
+        <ul>
+          {CREATURE_IDS.map((id) => <li key={id} className={journal.met.includes(id) ? "is-met" : ""}>{journal.met.includes(id) ? creatureName(id, locale) : "?"}</li>)}
+        </ul>
+      </details>
       <div className="trail-pack-tabs" role="tablist">
         {(["hand", "wear"] as const).map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "is-on" : ""} onClick={() => setTab(key)}>

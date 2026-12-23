@@ -14,6 +14,7 @@ import { playUiSound } from "@/lib/ui/sound";
 import { trailTraits, TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
 import { groveKey, farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
 import { coreForLevel } from "@/lib/wishPrice";
+import { EMPTY_JOURNAL, creatureName, meet, parseJournal, type Journal } from "@/lib/trailJournal";
 
 /**
  * «Тропа роста»: the person's current Core level as a floating mountain (docs/IMMERSIVE_SCENES_PLAN.md). The mountain has
@@ -188,6 +189,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
       onForage: (id) => forageCb.current(id),
       onFish: () => fishCb.current(),
       onNeedRod: () => rodCb.current(),
+      onMeet: (id) => meetCb.current(id),
       chestOpenable: old ? false : chestOpenable,
       gate: old
         // The gate of the old mountain starts locked and opens in front of the hero.
@@ -296,6 +298,21 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
     setToast(trailUi("fishCaught", locale, { total: next.fish }));
     trackProductEvent("trail_forage", { kind: "fish" });
   };
+  const journalKey = `oa.trail.journal:${userId ?? "guest"}`;
+  const [journal, setJournal] = useState<Journal>(() => { try { return parseJournal(window.localStorage.getItem(journalKey)); } catch { return EMPTY_JOURNAL; } });
+  const journalRef = useRef(journal);
+  journalRef.current = journal;
+  const onMeet = (id: string) => {
+    const { next, isNew } = meet(journalRef.current, id);
+    if (!isNew) return;
+    journalRef.current = next;
+    setJournal(next);
+    try { window.localStorage.setItem(journalKey, JSON.stringify(next)); } catch { /* storage off */ }
+    setToast(trailUi("metNew", locale, { name: creatureName(id, locale) }));
+    trackProductEvent("trail_creature_met", { id, total: next.met.length });
+  };
+  const meetCb = useRef(onMeet);
+  meetCb.current = onMeet;
   const onNeedRod = () => setToast(trailUi("needRod", locale));
   const fishCb = useRef(onFish);
   fishCb.current = onFish;
@@ -510,7 +527,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
       ) : null}
       {toast && !farewelling ? <p className="trail-scene-toast" role="status">{toast}</p> : null}
       {packOpen && !farewelling ? (
-        <TrailPack locale={locale} pack={pack} level={main.level} fresh={fresh} icons={icons} traveler={traveler} onTraveler={toggleTraveler} forage={forage} onToggle={toggleItem} onTakeOff={() => commitPack(takeOffAll(packRef.current))} onClose={closePack} />
+        <TrailPack locale={locale} pack={pack} level={main.level} fresh={fresh} icons={icons} traveler={traveler} onTraveler={toggleTraveler} forage={forage} journal={journal} onToggle={toggleItem} onTakeOff={() => commitPack(takeOffAll(packRef.current))} onClose={closePack} />
       ) : null}
       <div className="trail-scene-bottom" hidden={packOpen}>
         {farewelling ? (

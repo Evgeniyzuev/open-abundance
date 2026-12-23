@@ -6,6 +6,7 @@ import {
 } from "../lib/trailScene.ts";
 import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor, trailSceneKey } from "../lib/trailLadder.ts";
 import { TRAIL_MARK_KEY, TRAIL_PARK_LIMIT_MS, decideTrail, newTrailId, readTrailMark, trailMarked } from "../lib/trailReturn.ts";
+import { CREATURE_IDS, creatureId, creatureName, meet, parseJournal } from "../lib/trailJournal.ts";
 import { lampDays } from "../lib/trailLamps.ts";
 import { SLOW_MS, SMOOTH_MS, SMOOTH_WINDOWS, TRAIL_PERF_TTL_MS, judgeWindow, lifeTier, parseTrailPerf } from "../lib/trailPerf.ts";
 import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
@@ -714,4 +715,23 @@ console.log("Live Core, signs and crowded quest terraces OK");
   assert.equal(lampDays([{ user_challenge_status: "accepted", user_challenge_updated_at: at(0) }, { user_challenge_status: null }, { user_challenge_status: "completed", user_challenge_updated_at: "nope" }], now).lit, 0);
   assert.equal(lampDays([done(-3)], now).lit, 0, "a date in the future does not count");
   console.log("Trail lamps OK");
+}
+
+{
+  // The journal: 3 species × 5 places, each kind goes in once, broken or foreign notes are ignored, names read in both languages.
+  assert.equal(CREATURE_IDS.length, 15);
+  assert.equal(new Set(CREATURE_IDS).size, 15);
+  for (const biome of ["meadow", "grove", "highland", "crystal", "summit"]) for (const species of [0, 1, 2]) assert.ok(CREATURE_IDS.includes(creatureId(species, biome)), `${species}/${biome}`);
+  let journal = parseJournal(null);
+  assert.deepEqual(journal, { met: [] });
+  const first = meet(journal, "horns-grove");
+  assert.ok(first.isNew && first.next.met.length === 1);
+  assert.ok(!meet(first.next, "horns-grove").isNew, "a kind is met once");
+  assert.ok(!meet(first.next, "dragon-sky").isNew, "an unknown kind is not a meeting");
+  assert.deepEqual(parseJournal(JSON.stringify({ met: ["horns-grove", "horns-grove", "x", 4] })), { met: ["horns-grove"] });
+  assert.deepEqual(parseJournal("{broken"), { met: [] });
+  assert.equal(creatureName("horns-grove", "ru"), "Рощинский рогатик");
+  assert.equal(creatureName("sprout-summit", "en"), "Summit sprout");
+  for (const id of CREATURE_IDS) for (const loc of ["ru", "en"]) assert.ok(creatureName(id, loc) !== id, id);
+  console.log("Trail journal OK");
 }

@@ -13,6 +13,7 @@ const HIDE_DISTANCE = 11.5;
 
 type Entry = {
   object: THREE.Object3D;
+  tag: string | undefined;
   meshes: Array<{ mesh: THREE.Mesh; original: THREE.Material | THREE.Material[] }>;
   sprites: Array<{ sprite: THREE.Sprite; visible: boolean }>;
   revealed: boolean;
@@ -20,9 +21,9 @@ type Entry = {
 
 export type Mystery = {
   /** Puts a thing under the fog of discovery: it starts as a silhouette. */
-  add: (object: THREE.Object3D) => void;
+  add: (object: THREE.Object3D, tag?: string) => void;
   /** Call every frame with the hero's position; `onReveal` gets the place of a thing that has just been revealed. */
-  update: (hero: THREE.Vector3, time: number, onReveal: (at: THREE.Vector3) => void) => void;
+  update: (hero: THREE.Vector3, time: number, onReveal: (at: THREE.Vector3, tag?: string) => void) => void;
 };
 
 export function createMystery(): Mystery {
@@ -56,8 +57,8 @@ export function createMystery(): Mystery {
   };
 
   return {
-    add(object) {
-      const entry: Entry = { object, ...collect(object), revealed: false };
+    add(object, tag) {
+      const entry: Entry = { object, tag, ...collect(object), revealed: false };
       show(entry, false);
       entries.push(entry);
     },
@@ -72,7 +73,7 @@ export function createMystery(): Mystery {
         const distance = place.distanceTo(hero);
         if (!entry.revealed && distance < REVEAL_DISTANCE) {
           show(entry, true);
-          onReveal(place);
+          onReveal(place, entry.tag);
         } else if (entry.revealed && distance > HIDE_DISTANCE) {
           show(entry, false);
         }

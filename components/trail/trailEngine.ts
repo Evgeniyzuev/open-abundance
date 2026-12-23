@@ -47,6 +47,8 @@ export type TrailEngineOptions = {
   homeTier: number;
   /** Days with a finished task in the last two weeks: one lamp each on the home terrace (a missed day puts nothing out). */
   lamps?: { lit: number; today: boolean };
+  /** The hero has seen a creature for the first time in this opening (kind from lib/trailJournal.ts); the owner decides what is new. */
+  onMeet?: (id: string) => void;
   /** The main wish: a beacon with its name stands on the home terrace. */
   wishTitle?: string;
   /** The task the person is on now (it stands on the home terrace), or -1. */
@@ -273,7 +275,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   // Fog of discovery: from afar the monsters, finds and chests are only dark silhouettes; they show themselves when the hero is close.
   // The mountain itself stays clear. The chest of the day (real) glows from afar on purpose and is not hidden.
   const mystery = createMystery();
-  for (const root of slimes.roots) mystery.add(root);
+  slimes.roots.forEach((root, i) => mystery.add(root, slimes.kinds[i]));
   for (const chest of chests) if (!chest.real) mystery.add(chest.root);
   buildBirds(kit);
   buildButterflies(kit);
@@ -1207,7 +1209,10 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     hero.animate(dt, time, { walk: walkBlend, jump: jumpAmount, crouch: crouchAmount, wave: waveAmount, lift: Math.max(0, y - groundY(tier, x, z)) });
     frameInfo.hero.set(x, y, z);
     frameInfo.heroTier = tier;
-    mystery.update(frameInfo.hero, time, (at) => bursts.emit(tmp.copy(at).setY(at.y + 0.7), "#cfe3ff", 10, 0.5));
+    mystery.update(frameInfo.hero, time, (at, tag) => {
+      bursts.emit(tmp.copy(at).setY(at.y + 0.7), "#cfe3ff", 10, 0.5);
+      if (tag) options.onMeet?.(tag);
+    });
     checkPickups();
     updatePickups(dt, time);
     updateFishing(dt, time);

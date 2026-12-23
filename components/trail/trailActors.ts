@@ -1,5 +1,6 @@
 import { encounter } from "@/lib/world/wildlife";
 import * as THREE from "three";
+import { creatureId } from "@/lib/trailJournal";
 import { biomeFor, trailTraits, isFreeAt, mulberry32, type Spot } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
 import { hitArea, type Bursts } from "./trailProps";
@@ -379,6 +380,8 @@ export function slimeGeometry(): THREE.BufferGeometry {
 export type Slimes = {
   /** The model of every slime (for the fog of discovery). */
   roots: THREE.Object3D[];
+  /** The kind of each slime (lib/trailJournal.ts), in the order of `roots`. */
+  kinds: string[];
   /** The slime reacts to a tap: it wakes, hops and sends hearts up. */
   poke: (id: number) => void;
   /** Where a slime is now, for the hero to look at it. */
@@ -401,7 +404,7 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
   const zTexture = textures.zTexture();
 
   type Slime = {
-    id: number; tier: number; home: Spot; x: number; z: number; group: THREE.Group; body: THREE.Group; open: THREE.Group; closed: THREE.Group;
+    id: number; kind: string; tier: number; home: Spot; x: number; z: number; group: THREE.Group; body: THREE.Group; open: THREE.Group; closed: THREE.Group;
     sleeping: boolean; awake: number; state: "idle" | "hop"; from: Spot; to: Spot; hopT: number; wait: number; yaw: number; poke: number; zs: THREE.Sprite[]; rng: () => number; color: THREE.Color;
   };
   const slimes: Slime[] = [];
@@ -532,7 +535,7 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
       pickables.push(hit);
       kit.scene.add(group);
       slimes.push({
-        id, tier, home: spot, x: spot.x, z: spot.z, group, body, open, closed, sleeping, awake: 0, state: "idle", from: spot, to: spot, hopT: 0,
+        id, kind: creatureId(traits.species, biome.key), tier, home: spot, x: spot.x, z: spot.z, group, body, open, closed, sleeping, awake: 0, state: "idle", from: spot, to: spot, hopT: 0,
         wait: 0.5 + rng() * 3, yaw: rng() * TAU, poke: 0, zs, rng, color
       });
     }
@@ -608,6 +611,7 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
   return {
     /** The model of every slime (for the fog of discovery). */
     roots: slimes.map((slime) => slime.group as THREE.Object3D),
+    kinds: slimes.map((slime) => slime.kind),
     poke(id) {
       const slime = slimes.find((item) => item.id === id);
       if (!slime) return;

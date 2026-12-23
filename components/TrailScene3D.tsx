@@ -18,6 +18,7 @@ import { obstacleKey, obstacleName, parseObstacle, settleObstacle } from "@/lib/
 import { schedulePushTrailState } from "@/lib/trailSyncClient";
 import { LIFE_STORAGE } from "@/lib/lifeChoices";
 import { EMPTY_JOURNAL, creatureName, meet, parseJournal, type Journal } from "@/lib/trailJournal";
+import { TEA_MS, addSupply, companionOf, heartsLeft, huntKey, lightLantern, monsterKind, parseHunt, pourTea, smallSteps, supplyFor, tameDone, tickStep, type Hunt } from "@/lib/trailHunt";
 
 /**
  * «Тропа роста»: the person's current Core level as a floating mountain (docs/IMMERSIVE_SCENES_PLAN.md). The mountain has
@@ -149,6 +150,29 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
       return null;
     }
   });
+  // The monsters of the tasks (lib/trailHunt.ts): tamed by tasks done for real, helped by tea and a lantern. Device-only and cosmetic.
+  const owner = userId ?? "";
+  const [storedHunt, setHunt] = useState<Hunt>(() => {
+    try { return parseHunt(window.localStorage.getItem(huntKey(owner || "guest"))); } catch { return parseHunt(null); }
+  });
+  const huntRef = useRef(storedHunt);
+  // Tasks done for real are tamed as soon as the ladder says so (the first opening, or coming back from the task): decided while
+  // drawing, so the scene that is built next already has the companion; announced in the effect below.
+  const tamedQueue = useRef<Array<{ id: string; kind: string }>>([]);
+  const doneList = main.steps.filter((step) => step.state === "done").map((step) => ({ id: step.id, kind: monsterKind(owner, step.id, step.tier, main.count) }));
+  const tamedNow = tameDone(huntRef.current, doneList);
+  if (tamedNow.fresh.length) {
+    huntRef.current = tamedNow.next;
+    tamedQueue.current.push(...tamedNow.fresh);
+  }
+  const hunt = huntRef.current;
+  const doneKey = doneList.map((item) => item.id).join("|");
+  const commitHunt = (next: Hunt) => {
+    huntRef.current = next;
+    setHunt(next);
+    try { window.localStorage.setItem(huntKey(owner || "guest"), JSON.stringify(next)); } catch { /* storage off */ }
+  };
+  const leftOf = (step: TrailStep, h: Hunt) => heartsLeft((h.ticked[step.id] ?? []).length, h.lit.includes(step.id) ? smallSteps(step.needs, step.about, locale).length : 0);
   const [finds] = useState<TrailFind[]>(() => planFinds({ userId, level: main.level, count: main.count, pack: packRef.current, sphere: lifeSphere() ?? "general" }));
   const [packOpen, setPackOpen] = useState(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
@@ -178,7 +202,10 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
     let next = collectFind(packRef.current, find);
     if (next[item.slot] === null) next = equipItem(next, item.key);
     commitPack(next);
-    setToast(trailUi("packFound", locale, { name: itemName(item, locale) }));
+    // Every find also leaves a supply: tea or a lantern (they help to begin a task and count nothing).
+    const supply = supplyFor(find.id);
+    commitHunt(addSupply(huntRef.current, supply));
+    setToast(`${trailUi("packFound", locale, { name: itemName(item, locale) })} · ${trailUi("supplyGot", locale, { name: trailUi(supply === "tea" ? "supplyTea" : "supplyLantern", locale) })}`);
     trackProductEvent("trail_item_found", { item: item.key, kind: find.kind, level: main.level });
   };
   const foundRef = useRef(onFound);
@@ -204,6 +231,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
       count: shown.count,
       homeTier: shown.homeTier,
       lamps,
+      hunt: { left: Object.fromEntries(shown.steps.map((item) => [item.id, leftOf(item, huntRef.current)])), companion: companionOf(huntRef.current) },
       wishTitle: wishTitle ?? ui("beaconEmpty"),
       onBeacon: () => { handlers.current.onLeave(); handlers.current.onOpenWishes(); },
       obstacle: obstacle ?? undefined,
@@ -344,6 +372,39 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
   };
   const meetCb = useRef(onMeet);
   meetCb.current = onMeet;
+  // Tasks done for real since the last opening: their monsters are tamed (journal, a companion walks with the hero).
+  useEffect(() => {
+    const fresh = tamedQueue.current.splice(0);
+    if (!fresh.length) return;
+    commitHunt(huntRef.current);
+    let met = journalRef.current;
+    for (const item of fresh) met = meet(met, item.kind).next;
+    if (met !== journalRef.current) {
+      journalRef.current = met;
+      setJournal(met);
+      try { window.localStorage.setItem(journalKey, JSON.stringify(met)); } catch { /* storage off */ }
+      schedulePushTrailState(userId);
+    }
+    const last = fresh[fresh.length - 1];
+    setToast(fresh.length > 1 ? trailUi("tamedMany", locale, { n: fresh.length }) : trailUi("tamedNow", locale, { name: creatureName(last.kind, locale) }));
+    trackProductEvent("trail_monster_tamed", { n: fresh.length });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneKey]);
+  // The tea on the selected task: the card counts the minutes down (one tick a second, only while a cup is brewing).
+  const [clock, setClock] = useState(() => Date.now());
+  const selectedId = selection?.kind === "stone" ? steps[selection.index]?.id ?? null : null;
+  const brewing = selectedId !== null && hunt.tea[selectedId] !== undefined && clock - hunt.tea[selectedId] < TEA_MS;
+  useEffect(() => {
+    if (!brewing) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [brewing]);
+  const teaAt = selectedId !== null ? hunt.tea[selectedId] : undefined;
+  useEffect(() => {
+    if (teaAt === undefined || clock - teaAt < TEA_MS || clock - teaAt > TEA_MS + 1500) return;
+    setToast(trailUi("teaDone", locale));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock]);
   const onNeedRod = () => setToast(trailUi("needRod", locale));
   const fishCb = useRef(onFish);
   fishCb.current = onFish;
@@ -641,6 +702,42 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
               {step.reward ? <em>{ui("reward", { amount: `$${step.reward}` })}</em> : null}
               {step.wallet ? <em className="wallet">{ui("walletReward", { amount: `$${step.wallet}` })}</em> : null}
             </div>
+            {step.state !== "done" && step.tier === mountain.homeTier && !farewelling ? (() => {
+              const lit = hunt.lit.includes(step.id);
+              const small = smallSteps(step.needs, step.about, locale);
+              const ticked = hunt.ticked[step.id] ?? [];
+              const left = leftOf(step, hunt);
+              const cup = hunt.tea[step.id];
+              const minutes = cup !== undefined ? Math.max(0, TEA_MS - (clock - cup)) : 0;
+              const time = `${Math.floor(minutes / 60000)}:${String(Math.floor((minutes % 60000) / 1000)).padStart(2, "0")}`;
+              return (
+                <div className="trail-monster">
+                  <b>{ui("monsterTitle", { name: creatureName(monsterKind(owner, step.id, step.tier, mountain.count), locale) })} <span aria-hidden="true" className="trail-monster-hearts" style={{ color: "#ff4d6d" }}>{"♥".repeat(left)}<i style={{ fontStyle: "normal", color: "rgba(120,110,150,0.35)" }}>{"♥".repeat(3 - left)}</i></span></b>
+                  {step.about ? <span className="trail-monster-about">{step.about.length > 150 ? `${step.about.slice(0, 149)}…` : step.about}</span> : null}
+                  <span>{ui("monsterWin", { text: step.needs ? (step.needs.length > 140 ? `${step.needs.slice(0, 139)}…` : step.needs) : ui("monsterWinDefault") })}</span>
+                  {lit ? (
+                    <div className="trail-monster-steps">
+                      <span className="trail-monster-note">{ui("lanternSteps")}</span>
+                      {small.map((text, index) => (
+                        <label key={index}>
+                          <input type="checkbox" checked={ticked.includes(index)} onChange={() => { const next = tickStep(huntRef.current, step.id, index); commitHunt(next); engine.current?.setHearts(step.id, leftOf(step, next)); }} />
+                          <span>{text}</span>
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="trail-monster-supplies">
+                    {cup !== undefined && minutes > 0 ? <em>{ui("teaBrewing", { time })}</em> : (
+                      <button type="button" disabled={hunt.supplies.tea < 1} onClick={() => { commitHunt(pourTea(huntRef.current, step.id, Date.now())); setClock(Date.now()); trackProductEvent("trail_tea", {}); }}>{ui("teaPour", { n: hunt.supplies.tea })}</button>
+                    )}
+                    {!lit ? (
+                      <button type="button" disabled={hunt.supplies.lantern < 1} onClick={() => { commitHunt(lightLantern(huntRef.current, step.id)); trackProductEvent("trail_lantern", {}); }}>{ui("lanternLight", { n: hunt.supplies.lantern })}</button>
+                    ) : null}
+                  </div>
+                  <span className="trail-monster-note">{ui("monsterNote")}</span>
+                </div>
+              );
+            })() : null}
             {step.state === "current" || (step.state === "open" && stoneTaken(step)) || (step.state === "open" && failedId === step.id) ? (
               <button type="button" onClick={() => openTask(step.id)}>{ui("open")}</button>
             ) : step.state === "open" && step.canTake ? (

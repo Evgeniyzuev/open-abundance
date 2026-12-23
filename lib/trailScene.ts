@@ -32,6 +32,9 @@ export type TrailStep = {
   taken: boolean;
   /** Not taken yet and the server lets the person take it now. */
   canTake: boolean;
+  /** What the task is about and what it asks for (the quest's own words, clipped): the card of its monster says so. */
+  about?: string;
+  needs?: string;
 };
 /** What the layout needs to know about a stone: the terrace and the row it goes to. */
 export type StepSlot = Pick<TrailStep, "tier" | "kind">;
@@ -836,6 +839,21 @@ const TEXT = {
     obstacleHere: "Преграда: {name}",
     obstacleGone: "Преграда ушла: {name}",
     beaconEmpty: "Загадай главное желание",
+    tamedNow: "Приручён: {name}",
+    tamedMany: "Приручено монстров: {n}",
+    supplyGot: "расходник: {name}",
+    supplyTea: "чай",
+    supplyLantern: "фонарик",
+    monsterTitle: "Монстр: {name}",
+    monsterWin: "Чтобы победить: {text}",
+    monsterWinDefault: "сделай задание по-настоящему, и монстр станет твоим",
+    monsterNote: "Приручает только настоящее выполнение. Чай и фонарик ничего не засчитывают.",
+    teaPour: "Налить чай ({n})",
+    teaBrewing: "Чай ещё горячий: {time}. Самое время начать",
+    teaDone: "Чай остыл. Начни прямо сейчас, хотя бы с двух минут",
+    lanternLight: "Фонарик ({n})",
+    lanternSteps: "Маленькие шаги (отметки только для тебя)",
+    huntBag: "Чай: {tea} · Фонарик: {lantern}",
     packUnknown: "Ещё не найдено"
   },
   en: {
@@ -954,6 +972,21 @@ const TEXT = {
     obstacleHere: "Obstacle: {name}",
     obstacleGone: "Obstacle gone: {name}",
     beaconEmpty: "Make your main wish",
+    tamedNow: "Tamed: {name}",
+    tamedMany: "Monsters tamed: {n}",
+    supplyGot: "supply: {name}",
+    supplyTea: "tea",
+    supplyLantern: "lantern",
+    monsterTitle: "Monster: {name}",
+    monsterWin: "To win: {text}",
+    monsterWinDefault: "do the task for real and the monster will be yours",
+    monsterNote: "Only really doing the task tames it. Tea and the lantern count nothing.",
+    teaPour: "Pour tea ({n})",
+    teaBrewing: "The tea is still hot: {time}. A good time to begin",
+    teaDone: "The tea has cooled. Start right now, even with two minutes",
+    lanternLight: "Lantern ({n})",
+    lanternSteps: "Small steps (ticks are just for you)",
+    huntBag: "Tea: {tea} · Lantern: {lantern}",
     packUnknown: "Not found yet"
   }
 } as const;

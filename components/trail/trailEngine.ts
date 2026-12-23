@@ -54,6 +54,8 @@ export type TrailEngineOptions = {
   /** The main wish (or a call to make one): the beacon with its name stands by the gate on the summit; a tap on it calls `onBeacon`. */
   wishTitle?: string;
   onBeacon?: () => void;
+  /** The monsters of the tasks (lib/trailHunt.ts): hearts left per task and the tamed creature that walks with the hero. */
+  hunt?: { left: Record<string, number>; companion: string | null };
   /** The task the person is on now (it stands on the home terrace), or -1. */
   current: number;
   /** The Core level shown: what the last visit has seen is compared with it. */
@@ -100,6 +102,8 @@ export type TrailEngine = {
   leaveEncounter: () => void;
   setOverview: (on: boolean) => void;
   markTaken: (index: number) => void;
+  /** The hearts over the monster of a task. */
+  setHearts: (taskId: string, left: number) => void;
   /** Dresses the hero in what the backpack says. */
   equip: (loadout: TrailLoadout) => void;
   /** The backpack is open: the camera comes close and the hero shows what he wears. */
@@ -295,6 +299,34 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     return null;
   };
   if (!farewell && options.obstacle) slimes.carryObstacle(homeTier, options.obstacle.label, options.obstacle.beaten, options.obstacle.fresh, obstacleSpot());
+  // The monsters of the tasks stand by their stones (the current one first); the tamed companion walks with the hero.
+  if (!farewell && options.hunt) {
+    const around = (c: { x: number; z: number }, radius: number, angle0: number): { x: number; z: number } | null => {
+      for (let ring = 0; ring < 3; ring += 1) {
+        for (let k = 0; k < 8; k += 1) {
+          const angle = angle0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.55;
+          const px = c.x + Math.cos(angle) * (radius + ring * 0.4);
+          const pz = c.z + Math.sin(angle) * (radius + ring * 0.4);
+          if (!isFreeAt(layout, homeTier, px, pz, 0.4, { edge: 0.8, pathGap: 0.1 })) continue;
+          if (kit.blockers[homeTier].some((circle) => Math.hypot(circle.x - px, circle.z - pz) < circle.r + 0.45)) continue;
+          return { x: px, z: pz };
+        }
+      }
+      return null;
+    };
+    const targets = steps.map((step, index) => ({ step, index }))
+      .filter(({ step, index }) => layout.stepTier[index] === homeTier && (step.state === "current" || step.state === "open"))
+      .sort((a, b) => (a.step.state === "current" ? -1 : 0) - (b.step.state === "current" ? -1 : 0))
+      .slice(0, 3);
+    for (const { step, index } of targets) {
+      const spot = around(layout.stepSpot[index], 1.2, Math.PI * 0.5 + index * 0.9);
+      if (spot) slimes.spawnTask(layout.stepTier[index], spot, step.id, options.hunt.left[step.id] ?? 3);
+    }
+    if (options.hunt.companion) {
+      const spot = around(wayAnchor, 1.5, Math.PI * 1.1);
+      if (spot) slimes.spawnCompanion(homeTier, spot, options.hunt.companion);
+    }
+  }
   slimes.roots.forEach((root, i) => mystery.add(root, slimes.kinds[i]));
   for (const chest of chests) if (!chest.real) mystery.add(chest.root);
   buildBirds(kit);
@@ -980,7 +1012,10 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     else if (info.kind === "gate") tapGate();
     else if (info.kind === "beacon") { playUiSound("action"); options.onBeacon?.(); }
     else if (info.kind === "chest") tapChest(info.tier);
-    else if (info.kind === "slime") {
+    else if (info.kind === "slime" && slimes.taskOf(info.id)) {
+      const at = steps.findIndex((step) => step.id === slimes.taskOf(info.id));
+      if (at >= 0) tapStone(at);
+    } else if (info.kind === "slime") {
       slimes.poke(info.id);
       playUiSound("action");
       const at = slimes.position(info.id);
@@ -1344,6 +1379,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     leaveEncounter,
     setOverview,
     markTaken: (index) => stones.markTaken(index),
+    setHearts: (taskId, left) => slimes.setLeft(taskId, left),
     equip,
     setDressing,
     setTraveler,

@@ -45,6 +45,8 @@ export type TrailQuestRow = {
   missing: number | null;
   /** user_challenge_updated_at (ISO). */
   updatedAt: string | null;
+  about?: string;
+  needs?: string;
 };
 
 /** A quest as /api/challenges sends it (only what the ladder reads). */
@@ -65,6 +67,14 @@ export type ApiQuest = {
   access_reasons?: string[] | null;
   quests_missing?: number | null;
   is_permanent?: boolean | null;
+  description?: Record<string, string> | string | null;
+  instructions?: Record<string, string> | string | null;
+  requirements?: Record<string, string> | string | null;
+};
+
+const words = (value: ApiQuest["description"], locale: string): string => {
+  const text = typeof value === "string" ? value : value?.[locale] ?? value?.en ?? "";
+  return typeof text === "string" ? text.replace(/\s+/g, " ").trim().slice(0, 600) : "";
 };
 
 export function questRowsFromApi(rows: ApiQuest[], locale: string): TrailQuestRow[] {
@@ -84,7 +94,9 @@ export function questRowsFromApi(rows: ApiQuest[], locale: string): TrailQuestRo
     reasons: Array.isArray(row.access_reasons) ? row.access_reasons.map(String) : [],
     permanent: Boolean(row.is_permanent),
     missing: row.quests_missing ?? null,
-    updatedAt: row.user_challenge_updated_at ?? null
+    updatedAt: row.user_challenge_updated_at ?? null,
+    about: words(row.description, locale) || undefined,
+    needs: words(row.instructions, locale) || words(row.requirements, locale) || undefined
   }));
 }
 
@@ -182,7 +194,9 @@ export function buildLadder(input: { groveId?: string | null; quests: TrailQuest
     pathNo,
     level: Math.max(1, Math.floor(row.difficulty || 1)),
     taken: isTaken(row) || row.placement === "active",
-    canTake: !isDone(row) && !isTaken(row) && row.canAccept !== false && state !== "ahead"
+    canTake: !isDone(row) && !isTaken(row) && row.canAccept !== false && state !== "ahead",
+    ...(row.about ? { about: row.about } : {}),
+    ...(row.needs ? { needs: row.needs } : {})
   });
 
   // The guided path: the step the person is on, the next one that can be taken, and the last ones finished.

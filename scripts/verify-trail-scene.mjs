@@ -13,6 +13,7 @@ import { EMPTY_TRAIL_STATE, cleanTrailState, mergeTrailState, sameTrailState } f
 import { TRAIL_ITEMS } from "../lib/trailPack.ts";
 import { CREATURE_IDS, creatureId, creatureName, meet, parseJournal } from "../lib/trailJournal.ts";
 import { lampDays } from "../lib/trailLamps.ts";
+import { EMPTY_HUNT, SUPPLY_CAP, TEA_MS, addSupply, companionOf, heartsLeft, lightLantern, monsterKind, parseHunt, pourTea, smallSteps, supplyFor, tameDone, tickStep } from "../lib/trailHunt.ts";
 import { SLOW_MS, SMOOTH_MS, SMOOTH_WINDOWS, TRAIL_PERF_TTL_MS, judgeWindow, lifeTier, parseTrailPerf } from "../lib/trailPerf.ts";
 import { coreForLevel, levelForCore } from "../lib/wishPrice.ts";
 
@@ -807,4 +808,51 @@ console.log("Live Core, signs and crowded quest terraces OK");
   assert.equal(points[0].bloom, 0.6);
   assert.equal(islandPoints([{ id: "w9", title: "Другое", level: 3, done: false }], [])[0].bloom, 0);
   console.log("Wish bloom OK");
+}
+
+// The monsters of the tasks: tamed only by tasks done for real; tea and the lantern count nothing.
+{
+  assert.deepEqual(parseHunt("nope"), EMPTY_HUNT);
+  assert.deepEqual(parseHunt(null), EMPTY_HUNT);
+  assert.equal(EMPTY_HUNT.supplies.tea, 1);
+  const kind = monsterKind("u1", "task-1", 2, 6);
+  assert.ok(CREATURE_IDS.includes(kind), "a monster is one of the 15 creatures");
+  assert.equal(kind, monsterKind("u1", "task-1", 2, 6), "the same every time");
+  assert.ok(monsterKind("u1", "task-9", 5, 6).endsWith("summit"), "the top terrace has summit creatures");
+  // Hearts: small steps lower them, never to zero (only the task done for real wins).
+  assert.equal(heartsLeft(0, 3), 3);
+  assert.equal(heartsLeft(3, 3), 1);
+  assert.equal(heartsLeft(9, 3), 1);
+  assert.equal(heartsLeft(2, 0), 3, "no lantern, no steps, full hearts");
+  // Taming comes from done tasks, once.
+  const first = tameDone(EMPTY_HUNT, [{ id: "a", kind }]);
+  assert.equal(first.fresh.length, 1);
+  assert.equal(tameDone(first.next, [{ id: "a", kind }]).fresh.length, 0, "tamed once");
+  assert.equal(tameDone(first.next, [{ id: "a", kind }]).next, first.next);
+  assert.equal(companionOf(first.next), kind);
+  assert.equal(companionOf(EMPTY_HUNT), null);
+  // Supplies: tea once at a time, a lantern once per task; steps tick only after the lantern; nothing completes a task.
+  const now = 1_000_000;
+  const poured = pourTea(EMPTY_HUNT, "a", now);
+  assert.equal(poured.supplies.tea, 0);
+  assert.equal(pourTea(poured, "a", now + 1000), poured, "no second cup while one is brewing");
+  assert.equal(pourTea(addSupply(poured, "tea"), "a", now + TEA_MS + 1).supplies.tea, 0, "a new cup after ten minutes");
+  assert.equal(tickStep(EMPTY_HUNT, "a", 0), EMPTY_HUNT, "no lantern, no steps");
+  const lit = lightLantern(EMPTY_HUNT, "a");
+  assert.equal(lit.supplies.lantern, 0);
+  assert.equal(lightLantern(lit, "a"), lit);
+  assert.deepEqual(tickStep(lit, "a", 1).ticked.a, [1]);
+  assert.deepEqual(tickStep(tickStep(lit, "a", 1), "a", 1).ticked.a, []);
+  assert.ok(!("a" in tickStep(lit, "a", 1).tamed), "ticking never tames");
+  let capped = EMPTY_HUNT;
+  for (let i = 0; i < 20; i += 1) capped = addSupply(capped, "tea");
+  assert.equal(capped.supplies.tea, SUPPLY_CAP);
+  assert.ok(["tea", "lantern"].includes(supplyFor("L1:0:chest")) && supplyFor("x") === supplyFor("x"));
+  // Small steps: the quest's own lines, else three gentle ones.
+  assert.deepEqual(smallSteps("Открой раздел. Выбери первое желание. Сохрани его.", undefined, "ru"), ["Открой раздел.", "Выбери первое желание.", "Сохрани его."]);
+  assert.equal(smallSteps(undefined, undefined, "ru").length, 3);
+  assert.ok(smallSteps("x\n".repeat(30), undefined, "en").length === 3);
+  // A bad store never breaks anything.
+  assert.deepEqual(parseHunt(JSON.stringify({ tamed: { a: 5, b: "sprout-meadow" }, supplies: { tea: 99, lantern: -3 } })).supplies, { tea: SUPPLY_CAP, lantern: 0 });
+  console.log("Trail hunt OK");
 }

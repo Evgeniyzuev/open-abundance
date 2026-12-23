@@ -1,6 +1,6 @@
 import { encounter } from "@/lib/world/wildlife";
 import * as THREE from "three";
-import { creatureId } from "@/lib/trailJournal";
+import { SLIME_SPECIES, creatureId } from "@/lib/trailJournal";
 import { biomeFor, trailTraits, isFreeAt, mulberry32, type Spot } from "@/lib/trailScene";
 import * as textures from "./trailTextures";
 import { hitArea, type Bursts } from "./trailProps";
@@ -382,6 +382,14 @@ export type Slimes = {
   roots: THREE.Object3D[];
   /** One slime of (or nearest to) this terrace carries the person's obstacle: gloomy with a label, or cleared with hearts. */
   carryObstacle: (tier: number, label: string, beaten: boolean, fresh: boolean, at?: Spot | null) => void;
+  /** A monster of a real task stands by its stone with hearts over it: `left` is how many hearts are left to win (1..3). */
+  spawnTask: (tier: number, at: Spot, taskId: string, left: number) => void;
+  /** The tamed companion (a creature id of lib/trailJournal.ts) walks after the hero. */
+  spawnCompanion: (tier: number, at: Spot, creature: string) => void;
+  /** The hearts over the monster of a task change (small steps ticked). */
+  setLeft: (taskId: string, left: number) => void;
+  /** The task a monster stands for (null for ornaments). */
+  taskOf: (id: number) => string | null;
   /** The kind of each slime (lib/trailJournal.ts), in the order of `roots`. */
   kinds: string[];
   /** The slime reacts to a tap: it wakes, hops and sends hearts up. */
@@ -409,6 +417,31 @@ function obstacleLabel(text: string, beaten: boolean): THREE.CanvasTexture {
   });
 }
 
+const biomeByKey = (key: string) => [0, 1, 2, 3].map((tier) => biomeFor(tier, false)).concat(biomeFor(0, true)).find((biome) => biome.key === key);
+
+/** The hearts over a monster of a task: red ones are what is left to win. Cached by count. */
+const heartBars = new Map<number, THREE.CanvasTexture>();
+function heartBar(left: number): THREE.CanvasTexture {
+  let texture = heartBars.get(left);
+  if (!texture) {
+    texture = textures.canvasTexture(192, 56, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "900 40px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      for (let i = 0; i < 3; i += 1) {
+        c.fillStyle = i < left ? "#ff4d6d" : "rgba(255,255,255,0.55)";
+        c.strokeStyle = "rgba(60,30,60,0.55)";
+        c.lineWidth = 4;
+        c.strokeText("♥", w / 2 + (i - 1) * 54, h / 2 + 2);
+        c.fillText("♥", w / 2 + (i - 1) * 54, h / 2 + 2);
+      }
+    });
+    heartBars.set(left, texture);
+  }
+  return texture;
+}
+
 export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Bursts, blob: THREE.Texture | null, owner = ""): Slimes {
   const { layout, quality } = kit;
   const bodyGeometry = slimeGeometry();
@@ -427,6 +460,10 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
   type Slime = {
     id: number; kind: string; tier: number; home: Spot; x: number; z: number; group: THREE.Group; body: THREE.Group; open: THREE.Group; closed: THREE.Group;
     sleeping: boolean; awake: number; state: "idle" | "hop"; from: Spot; to: Spot; hopT: number; wait: number; yaw: number; poke: number; zs: THREE.Sprite[]; rng: () => number; color: THREE.Color; material: THREE.MeshStandardMaterial;
+    /** The tamed companion: walks after the hero instead of wandering. */
+    follow?: boolean;
+    /** A monster of a task: the hearts above it. */
+    bar?: THREE.Sprite;
   };
   const slimes: Slime[] = [];
   const hearts: Array<{ sprite: THREE.Sprite; age: number; vx: number }> = [];
@@ -463,8 +500,104 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
   };
 
   let nextId = 0;
+  const taskIds = new Map<number, string>();
   // A tall mountain keeps its slimes near the person's step: every slime is a handful of meshes.
   const slimeTiers = new Set(nearTiers(kit, quality.tier === "low" ? 5 : quality.tier === "mid" ? 8 : 10, true));
+  /** One slime: the models of the ornaments, of the monsters of the tasks and of the companion are all made here. `forced` gives a kind (companion). */
+  const spawn = (tier: number, seed: string, spot: Spot, forced?: { species: string; place: string }): Slime => {
+    const l = layout.tiers[tier];
+    const biome = biomeFor(tier, l.tier.summit);
+    const sleeping = biome.key === "crystal" && !forced;
+    const id = nextId;
+    nextId += 1;
+    const rng = mulberry32(7000 + id * 13);
+    const traits = trailTraits(owner, seed);
+    const kindBiome = forced ? biomeByKey(forced.place) ?? biome : biome;
+    const color = new THREE.Color(kindBiome.slime[Math.floor(traits.hue * kindBiome.slime.length)]);
+    const species = forced ? Math.max(0, SLIME_SPECIES.indexOf(forced.species as (typeof SLIME_SPECIES)[number])) : traits.species;
+    const feature = (["sprout", "horns", "ears"] as const)[species];
+    const group = new THREE.Group();
+    group.position.set(spot.x, l.tier.y, spot.z);
+    group.scale.setScalar(traits.size);
+    const body = new THREE.Group();
+    group.add(body);
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0, emissive: color, emissiveIntensity: biome.key === "summit" ? 0.5 : 0.16 });
+    const shell = new THREE.Mesh(bodyGeometry, material);
+    shell.castShadow = true;
+    body.add(shell);
+    const highlight = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), shine);
+    highlight.position.set(-0.14, 0.5, 0.14);
+    highlight.scale.set(1, 0.6, 0.6);
+    body.add(highlight);
+    const open = new THREE.Group();
+    const closed = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(eyeGeometry, white);
+      eye.position.set(side * 0.125, 0.28, 0.27);
+      eye.scale.set(1, 1.1, 0.7);
+      const pupil = new THREE.Mesh(pupilGeometry, dark);
+      pupil.position.set(side * 0.125, 0.27, 0.315);
+      pupil.scale.set(1, 1.1, 0.6);
+      open.add(eye, pupil);
+      const lid = new THREE.Mesh(lidGeometry, dark);
+      lid.position.set(side * 0.125, 0.27, 0.3);
+      lid.rotation.z = Math.PI;
+      closed.add(lid);
+      const cheek = new THREE.Mesh(cheekGeometry, blush);
+      cheek.position.set(side * 0.2, 0.18, 0.26);
+      cheek.rotation.y = side * 0.7;
+      body.add(cheek);
+    }
+    const mouth = new THREE.Mesh(mouthGeometry, dark);
+    mouth.rotation.z = Math.PI;
+    mouth.position.set(0, 0.2, 0.322);
+    open.add(mouth);
+    body.add(open, closed);
+    closed.visible = sleeping;
+    open.visible = !sleeping;
+    const featureMaterial = new THREE.MeshStandardMaterial({ color: feature === "sprout" ? "#5bcf6a" : feature === "horns" ? "#ede1ff" : color.clone().multiplyScalar(0.85), roughness: 0.5 });
+    if (feature === "sprout") {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.14, 5), featureMaterial);
+      stem.position.set(0, 0.62, 0);
+      const leafA = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), featureMaterial);
+      leafA.scale.set(1.5, 0.4, 0.8);
+      leafA.position.set(0.07, 0.7, 0);
+      leafA.rotation.z = 0.5;
+      const leafB = leafA.clone();
+      leafB.position.x = -0.07;
+      leafB.rotation.z = -0.5;
+      body.add(stem, leafA, leafB);
+    } else if (feature === "horns" || feature === "ears") {
+      for (const side of [-1, 1]) {
+        const horn = new THREE.Mesh(feature === "horns" ? new THREE.ConeGeometry(0.055, 0.18, 8) : new THREE.ConeGeometry(0.09, 0.2, 10), featureMaterial);
+        horn.position.set(side * (feature === "horns" ? 0.17 : 0.2), 0.55, 0.0);
+        horn.rotation.z = -side * (feature === "horns" ? 0.4 : 0.55);
+        horn.castShadow = true;
+        body.add(horn);
+      }
+    }
+    const zs: THREE.Sprite[] = [];
+    if (sleeping) {
+      for (let i = 0; i < 2; i += 1) {
+        const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTexture, color: "#e6dcff", transparent: true, opacity: 0, depthWrite: false }));
+        z.scale.setScalar(0.34 - i * 0.08);
+        group.add(z);
+        zs.push(z);
+      }
+    }
+    if (blob && quality.shadowMap === 0) group.add(blobShadow(blob, 0.5));
+    const hit = hitArea(new THREE.CylinderGeometry(0.6, 0.6, 0.7, 10), { kind: "slime", id });
+    hit.position.y = 0.3;
+    group.add(hit);
+    pickables.push(hit);
+    kit.scene.add(group);
+    slimes.push({
+      id, kind: creatureId(species, kindBiome.key), tier, home: spot, x: spot.x, z: spot.z, group, body, open, closed, sleeping, awake: 0, state: "idle", from: spot, to: spot, hopT: 0,
+      wait: 0.5 + rng() * 3, yaw: rng() * TAU, poke: 0, zs, rng, color, material
+    });
+    return slimes[slimes.length - 1];
+
+  };
   layout.tiers.forEach((l, tier) => {
     if (!slimeTiers.has(tier)) return;
     const biome = biomeFor(tier, l.tier.summit);
@@ -473,92 +606,7 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
     for (let n = 0; n < total; n += 1) {
       const spot = place(kit, tier, 0.45, { zone: n % 2 ? "any" : "sides", edge: 1.0 });
       if (!spot) continue;
-      const id = nextId;
-      nextId += 1;
-      const rng = mulberry32(7000 + id * 13);
-      const traits = trailTraits(owner, `${layout.count}/${tier}/${n}`);
-      const color = new THREE.Color(biome.slime[Math.floor(traits.hue * biome.slime.length)]);
-      const sleeping = biome.key === "crystal";
-      const feature = (["sprout", "horns", "ears"] as const)[traits.species];
-      const group = new THREE.Group();
-      group.position.set(spot.x, l.tier.y, spot.z);
-      group.scale.setScalar(traits.size);
-      const body = new THREE.Group();
-      group.add(body);
-      const material = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0, emissive: color, emissiveIntensity: biome.key === "summit" ? 0.5 : 0.16 });
-      const shell = new THREE.Mesh(bodyGeometry, material);
-      shell.castShadow = true;
-      body.add(shell);
-      const highlight = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), shine);
-      highlight.position.set(-0.14, 0.5, 0.14);
-      highlight.scale.set(1, 0.6, 0.6);
-      body.add(highlight);
-      const open = new THREE.Group();
-      const closed = new THREE.Group();
-      for (const side of [-1, 1]) {
-        const eye = new THREE.Mesh(eyeGeometry, white);
-        eye.position.set(side * 0.125, 0.28, 0.27);
-        eye.scale.set(1, 1.1, 0.7);
-        const pupil = new THREE.Mesh(pupilGeometry, dark);
-        pupil.position.set(side * 0.125, 0.27, 0.315);
-        pupil.scale.set(1, 1.1, 0.6);
-        open.add(eye, pupil);
-        const lid = new THREE.Mesh(lidGeometry, dark);
-        lid.position.set(side * 0.125, 0.27, 0.3);
-        lid.rotation.z = Math.PI;
-        closed.add(lid);
-        const cheek = new THREE.Mesh(cheekGeometry, blush);
-        cheek.position.set(side * 0.2, 0.18, 0.26);
-        cheek.rotation.y = side * 0.7;
-        body.add(cheek);
-      }
-      const mouth = new THREE.Mesh(mouthGeometry, dark);
-      mouth.rotation.z = Math.PI;
-      mouth.position.set(0, 0.2, 0.322);
-      open.add(mouth);
-      body.add(open, closed);
-      closed.visible = sleeping;
-      open.visible = !sleeping;
-      const featureMaterial = new THREE.MeshStandardMaterial({ color: feature === "sprout" ? "#5bcf6a" : feature === "horns" ? "#ede1ff" : color.clone().multiplyScalar(0.85), roughness: 0.5 });
-      if (feature === "sprout") {
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.14, 5), featureMaterial);
-        stem.position.set(0, 0.62, 0);
-        const leafA = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), featureMaterial);
-        leafA.scale.set(1.5, 0.4, 0.8);
-        leafA.position.set(0.07, 0.7, 0);
-        leafA.rotation.z = 0.5;
-        const leafB = leafA.clone();
-        leafB.position.x = -0.07;
-        leafB.rotation.z = -0.5;
-        body.add(stem, leafA, leafB);
-      } else if (feature === "horns" || feature === "ears") {
-        for (const side of [-1, 1]) {
-          const horn = new THREE.Mesh(feature === "horns" ? new THREE.ConeGeometry(0.055, 0.18, 8) : new THREE.ConeGeometry(0.09, 0.2, 10), featureMaterial);
-          horn.position.set(side * (feature === "horns" ? 0.17 : 0.2), 0.55, 0.0);
-          horn.rotation.z = -side * (feature === "horns" ? 0.4 : 0.55);
-          horn.castShadow = true;
-          body.add(horn);
-        }
-      }
-      const zs: THREE.Sprite[] = [];
-      if (sleeping) {
-        for (let i = 0; i < 2; i += 1) {
-          const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTexture, color: "#e6dcff", transparent: true, opacity: 0, depthWrite: false }));
-          z.scale.setScalar(0.34 - i * 0.08);
-          group.add(z);
-          zs.push(z);
-        }
-      }
-      if (blob && quality.shadowMap === 0) group.add(blobShadow(blob, 0.5));
-      const hit = hitArea(new THREE.CylinderGeometry(0.6, 0.6, 0.7, 10), { kind: "slime", id });
-      hit.position.y = 0.3;
-      group.add(hit);
-      pickables.push(hit);
-      kit.scene.add(group);
-      slimes.push({
-        id, kind: creatureId(traits.species, biome.key), tier, home: spot, x: spot.x, z: spot.z, group, body, open, closed, sleeping, awake: 0, state: "idle", from: spot, to: spot, hopT: 0,
-        wait: 0.5 + rng() * 3, yaw: rng() * TAU, poke: 0, zs, rng, color, material
-      });
+      spawn(tier, `${layout.count}/${tier}/${n}`, spot);
     }
   });
 
@@ -567,6 +615,23 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
     heroXZ.copy(frame.hero);
     for (const slime of slimes) {
       const l = layout.tiers[slime.tier];
+      let bob = 0;
+      if (slime.follow) {
+        // The companion keeps a step behind the hero and hops after him.
+        const fx = heroXZ.x - slime.x;
+        const fz = heroXZ.z - slime.z;
+        const away = Math.hypot(fx, fz);
+        slime.sleeping = false;
+        slime.awake = 0;
+        slime.state = "idle";
+        if (away > 1.5) {
+          const move = Math.min(away - 1.3, dt * (2.0 + away * 0.9));
+          slime.x += (fx / away) * move;
+          slime.z += (fz / away) * move;
+          slime.yaw = Math.atan2(fx, fz);
+          bob = Math.abs(Math.sin(time * 9)) * 0.16;
+        }
+      }
       if (slime.awake > 0) {
         slime.awake -= dt;
         if (slime.awake <= 0 && slime.state === "idle") slime.sleeping = true;
@@ -605,9 +670,9 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
       const dx = heroXZ.x - slime.x;
       const dz = heroXZ.z - slime.z;
       const near = Math.hypot(dx, dz) < 3.4 && Math.abs(heroXZ.y - l.tier.y) < 1.2;
-      if (slime.state === "idle" && near && !asleep) slime.yaw = turnTo(slime.yaw, Math.atan2(dx, dz), dt * 4);
+      if (slime.state === "idle" && near && !asleep && !slime.follow) slime.yaw = turnTo(slime.yaw, Math.atan2(dx, dz), dt * 4);
       slime.group.rotation.y = turnTo(slime.group.rotation.y, slime.yaw, dt * 9);
-      slime.group.position.set(slime.x, l.tier.y + hopHeight, slime.z);
+      slime.group.position.set(slime.x, (slime.follow ? heroXZ.y : l.tier.y) + hopHeight + bob, slime.z);
       const breathe = Math.sin(time * (asleep ? 1.3 : 2.4) + slime.id) * (asleep ? 0.045 : 0.025);
       const s = squash + breathe;
       slime.body.scale.set(1 - s * 0.6, 1 + s, 1 - s * 0.6);
@@ -633,6 +698,32 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
     /** The model of every slime (for the fog of discovery). */
     roots: slimes.map((slime) => slime.group as THREE.Object3D),
     kinds: slimes.map((slime) => slime.kind),
+    taskOf: (id) => taskIds.get(id) ?? null,
+    setLeft(taskId, left) {
+      for (const [id, task] of taskIds) {
+        if (task !== taskId) continue;
+        const slime = slimes.find((item) => item.id === id);
+        if (slime?.bar) { slime.bar.material.map = heartBar(Math.max(0, Math.min(3, left))); slime.bar.material.needsUpdate = true; }
+      }
+    },
+    spawnTask(tier, at, taskId, left) {
+      const slime = spawn(tier, `task/${taskId}`, at);
+      taskIds.set(slime.id, taskId);
+      slime.sleeping = false;
+      const bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartBar(left), transparent: true, depthWrite: false, fog: false }));
+      bar.scale.set(1.5, 0.45, 1);
+      bar.position.set(0, 1.05, 0);
+      slime.group.add(bar);
+      slime.bar = bar;
+    },
+    spawnCompanion(tier, at, creature) {
+      const [species, place] = creature.split("-");
+      const slime = spawn(tier, `pal/${creature}`, at, { species, place });
+      slime.follow = true;
+      slime.sleeping = false;
+      slime.group.scale.setScalar(0.72);
+      sendHearts(at.x, layout.tiers[tier].tier.y + 0.9, at.z, 3);
+    },
     carryObstacle(tier, label, beaten, fresh, at) {
       const slime = [...slimes].sort((a, b) => Math.abs(a.tier - tier) - Math.abs(b.tier - tier) || a.id - b.id)[0];
       if (!slime) return;

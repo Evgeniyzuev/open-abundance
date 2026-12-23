@@ -1,4 +1,4 @@
-import { prepareSpeechAudio } from "./ui/sound";
+import { enablePlaybackAudioSession } from "./ui/sound";
 
 const key = (language: string) => "oa.localVoice." + language;
 
@@ -34,8 +34,9 @@ export function localVoice(language: string, uri = preferredVoice(language)) {
 
 /** No await before speak. The tap must still count as user activation in WebKit. */
 export function playLocalSpeech(text: string, language: string, uri: string,
-  started: () => void, finished: (failed: boolean) => void, test = false) {
-  prepareSpeechAudio(test);
+  started: () => void, finished: (failed: boolean) => void) {
+  // Keep the tap exclusive to speech. No competing Web Audio buffer on iOS.
+  enablePlaybackAudioSession();
   const synth = window.speechSynthesis;
   const voice = localVoice(language, uri);
   if (!synth || !voice) throw new Error("local_voice_unavailable");

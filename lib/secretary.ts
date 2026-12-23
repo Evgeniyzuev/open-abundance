@@ -119,12 +119,12 @@ export function availableVoices<
 
 export const audioTest = {
   ru: {
-    label: "Проверить звук · сигнал и голос",
+    label: "2. Голос",
     phrase: "Привет, я Нова. Ты меня слышишь?",
     error: "Речь не запустилась. Попробуй другой голос или открой эту страницу в Safari.",
   },
   en: {
-    label: "Test audio · tone and voice",
+    label: "2. Voice",
     phrase: "Hi, I’m Nova. Can you hear me?",
     error: "Speech did not start. Try another voice or open this page in Safari.",
   },

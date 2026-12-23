@@ -39,10 +39,10 @@ function getContext(): AudioContext | null {
   return sharedContext;
 }
 
-function enablePlaybackAudioSession(): void {
+export function enablePlaybackAudioSession(): void {
   try {
     const session = (navigator as AudioSessionNavigator).audioSession;
-    if (session) session.type = "playback";
+    if (session && session.type !== "playback") session.type = "playback";
   } catch {
     // Unsupported: sounds then follow the device silent switch.
   }
@@ -142,6 +142,15 @@ export function playUiSound(sound: UiSound, options: { unlessMuted?: boolean } =
   if (typeof window === "undefined") return;
   if (options.unlessMuted ? soundsMuted() : !getSoundsEnabled()) return;
   vibrate(sound);
+  playSound(sound);
+}
+
+/** Explicit diagnostic tap, independent of automatic UI sound preferences. */
+export function testTrailSound() {
+  playSound("reward");
+}
+
+function playSound(sound: UiSound) {
   try {
     const context = getContext();
     if (!context) return;
@@ -154,26 +163,5 @@ export function playUiSound(sound: UiSound, options: { unlessMuted?: boolean } =
     void context.resume().then(() => playTone(context, sound)).catch(() => undefined);
   } catch {
     // Audio is a best-effort enhancement; visible state remains authoritative.
-  }
-}
-
-/** Called synchronously by the speech button, including after an iOS audio interruption. */
-export function prepareSpeechAudio(testTone = false): void {
-  enablePlaybackAudioSession();
-  try {
-    const context = getContext();
-    if (!context) return;
-    if (context.state !== "running") void context.resume().catch(() => undefined);
-    if (testTone) {
-      note(context, 740, context.currentTime, .14, .16, "sine");
-    } else {
-      // Activate the media route in the tap handler without a chime on every reply.
-      const source = context.createBufferSource();
-      source.buffer = context.createBuffer(1, 1, context.sampleRate);
-      source.connect(context.destination);
-      source.start();
-    }
-  } catch {
-    // Web Speech can still work without Web Audio.
   }
 }

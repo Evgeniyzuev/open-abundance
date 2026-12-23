@@ -1,5 +1,6 @@
 "use client";
 import { playLocalSpeech, preferredVoice, rememberVoice, watchVoices } from "@/lib/localSpeech";
+import { testTrailSound } from "@/lib/ui/sound";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -97,7 +98,7 @@ export default function Secretary() {
       stop();
       return;
     }
-    if (!test && (!voice || !text.trim())) return;
+    if (!voice || (!test && !text.trim())) return;
     setError(false);
     try {
       const session = { cancel: () => {} };
@@ -109,7 +110,7 @@ export default function Secretary() {
           live.current = null;
           setSpeaking(false);
           setError(failed);
-        }, test);
+        });
     } catch {
       stop();
       setError(true);
@@ -292,9 +293,21 @@ export default function Secretary() {
               </>
             )}
           </button>
-          <button type="button" className={s.test} disabled={speaking} onClick={() => speak(true)}>
-            <AudioLines size={16} /> {audioTest[ui].label}
-          </button>
+          <details className={s.diagnostic}>
+            <summary>{l("Проверить звук", "Check audio")}</summary>
+            <div>
+              <button type="button" disabled={speaking} onClick={testTrailSound}>
+                {l("1. Звук Тропы", "1. Trail sound")}
+              </button>
+              <button type="button" disabled={speaking || !voice} onClick={() => speak(true)}>
+                {audioTest[ui].label}
+              </button>
+            </div>
+            <p>{l(
+              "Нажми по очереди. Если слышна только мелодия, выключи беззвучный режим iPhone и повтори тест голоса. Если не помогло, попробуй другой голос.",
+              "Tap in order. If only the tune plays, turn off Silent Mode on iPhone and test the voice again. If needed, try another voice."
+            )}</p>
+          </details>
           {(!voice || error) && (
             <p className={s.hint} role="status">
               {error && voice

@@ -47,7 +47,20 @@ const device = {
     cancel() { cancellations++; }
   }
 };
-const speech = load("lib/localSpeech.ts", { "./ui/sound": load("lib/ui/sound.ts") });
+let contexts = 0, notes = 0;
+device.AudioContext = class {
+  state = "running";
+  currentTime = 0;
+  constructor() { contexts++; }
+  createOscillator() {
+    return { frequency: { setValueAtTime() {} }, connect() {}, start() { notes++; }, stop() {} };
+  }
+  createGain() {
+    return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+  }
+};
+const sound = load("lib/ui/sound.ts");
+const speech = load("lib/localSpeech.ts", { "./ui/sound": sound });
 const mod = load("components/useNovaVoice.ts", { react, "@/lib/localSpeech": speech });
 const render = () => {
   index = 0;
@@ -65,6 +78,7 @@ timers.get(400)();
 render().speak("Привет");
 assert.equal(line.voice.voiceURI, "selected");
 assert.equal(line.volume, 1);
+assert.equal(contexts, 0, "speech must not also start Web Audio");
 assert.equal(audioSession.type, "playback");
 assert.equal(device.speechSynthesis.paused, false);
 const lateStart = line.onstart;
@@ -94,4 +108,11 @@ cleanup();
 recording.onresult({ results: [[{ transcript: "поздний ответ" }]] });
 assert.equal(draft, "Мой план на завтра");
 assert.equal(render().mode, "idle");
+const previousLine = line;
+storage.set("open-abundance:sounds-enabled", "false");
+sound.playUiSound("reward");
+assert.equal(notes, 0);
+sound.testTrailSound();
+assert.equal(notes, 5);
+assert.equal(line, previousLine, "tone must not trigger speech");
 console.log("Nova voice smoke test passed");

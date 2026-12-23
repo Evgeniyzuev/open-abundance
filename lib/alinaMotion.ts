@@ -4,8 +4,8 @@ import type { PortraitSet } from "./novaCharacters";
 // limit expression changes to the eyes and mouth, inside the jawline.
 const vert='attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}'
 const frag=`precision highp float;
-uniform sampler2D calm,smile,laugh,blink,greeting;
-uniform float time,s,l,b,j,wink,wave,angle;
+uniform sampler2D calm,smile,laugh,blink,greeting,handMask,tease;
+uniform float time,s,l,b,j,wink,wave,angle,tongue;
 vec2 uv(vec2 p){return p/vec2(640.,960.);}
 float zone(vec2 q,vec2 c,vec2 r){return 1.-smoothstep(.72,1.,length((q-c)/r));}
 void main(){
@@ -52,6 +52,11 @@ vec3 c1=texture2D(smile,uv(u)).rgb;
 vec3 c2=texture2D(laugh,uv(v)).rgb;
 vec3 expr=mix(c0,c1,mix(a,m,mouth));
 expr=mix(expr,c2,mix(h,shut,eyes));
+if(tongue>0.){
+  float lips=zone(q,vec2(347.,306.),vec2(47.,31.));
+  vec2 lipUV=q+vec2(0.,max(q.y-302.,0.)*.65*(1.-tongue));
+  expr=mix(expr,texture2D(tease,uv(lipUV)).rgb,lips*tongue);
+}
 vec4 lids=texture2D(blink,uv(q));
 expr=mix(expr,lids.rgb,max(b,wink*(1.-smoothstep(324.,345.,q.x)))*lids.a*(1.-shut));
 float mask=max(eyes,max(face,mouth));
@@ -62,29 +67,34 @@ color=mix(color,expr,mask);
 // Use the original café and animated face. Replace only the pose around
 // the cup and the raised arm. The cuff anchors the wrist at (492, 412).
 if(wave>0.){
-  float arm=zone(p,vec2(527,421),vec2(117,259));
   float sleeve=zone(p,vec2(413,610),vec2(237,262));
   float cup=zone(p,vec2(300,541),vec2(134,117));
+  float cuff=zone(p,vec2(493,470),vec2(71,79))*smoothstep(402.,419.,p.y);
+  // Keep the new sleeve and cup still. Behind the moving fingers the
+  // original portrait supplies the unobstructed hair and café.
+  float fixedPose=max(cuff,max(cup,sleeve*smoothstep(405.,421.,p.y)));
+  color=mix(color,texture2D(greeting,uv(p)).rgb,wave*fixedPose);
   vec2 wrist=vec2(492.,412.);
-  vec2 delta=p-wrist;
-  float theta=angle*zone(p,vec2(523,311),vec2(112,164))*(1.-smoothstep(395.,442.,p.y));
-  vec2 sampleAt=wrist+mat2(cos(theta),sin(theta),-sin(theta),cos(theta))*delta;
-  vec3 gesture=texture2D(greeting,uv(sampleAt)).rgb;
-  color=mix(color,gesture,wave*max(cup,max(arm,sleeve)));
+  float theta=angle*(1.-smoothstep(375.,410.,p.y));
+  vec2 sampleAt=wrist+mat2(cos(theta),sin(theta),-sin(theta),cos(theta))*(p-wrist);
+  float palm=texture2D(handMask,uv(sampleAt)).a;
+  color=mix(color,texture2D(greeting,uv(sampleAt)).rgb,wave*palm);
 }
 gl_FragColor=vec4(color,1.);
 }`
 ;
 
 export const WAVE_IMAGE = "/characters/alina/wave.webp";
-export type Reaction = "calm" | "smile" | "laugh" | "wave" | "wink";
+export const TEASE_IMAGE = "/characters/alina/tease.webp";
+export type Reaction = "calm" | "smile" | "laugh" | "wave" | "wink" | "tongue";
 export type Gesture = "hello" | "tease";
 
 export function chooseReaction(action: Gesture, previous?: Reaction): Reaction {
-  if (!previous) return action === "hello" ? "wave" : "laugh";
+  if (action === "hello" && !previous) return "wave";
+  if (action === "tease" && (!previous || previous === "wave")) return "tongue";
   const pool: Reaction[] = action === "hello"
     ? ["wave", "wave", "smile", "wink"]
-    : ["laugh", "laugh", "wink", "smile"];
+    : ["tongue", "laugh", "laugh", "wink"];
   const choices = pool.filter(item => item !== previous);
   return choices[Math.floor(Math.random() * choices.length)];
 }
@@ -99,12 +109,12 @@ export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed
   const buffer = gl.createBuffer();
   let disposed = false, frame = 0, visible = false, ready = false;
   let time = 0, last = 0, start = 0;
-  let smile = 0, laugh = 0, bounce = 0, wave = 0, angle = 0, wink = 0;
+  let smile = 0, laugh = 0, bounce = 0, wave = 0, angle = 0, wink = 0, tongue = 0;
   let target: Reaction = "calm";
-  let from = { smile, laugh, bounce, wave, angle, wink };
+  let from = { smile, laugh, bounce, wave, angle, wink, tongue };
 
   function react(next: Reaction) {
-    from = { smile, laugh, bounce, wave, angle, wink };
+    from = { smile, laugh, bounce, wave, angle, wink, tongue };
     target = next;
     start = time;
   }
@@ -128,7 +138,7 @@ export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed
   const position = gl.getAttribLocation(program, "v");
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-  const uniforms = ["time","s","l","b","j","wink","wave","angle"].map(name => gl.getUniformLocation(program, name));
+  const uniforms = ["time","s","l","b","j","wink","wave","angle","tongue"].map(name => gl.getUniformLocation(program, name));
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     if (now - last < 32) return;
@@ -144,9 +154,10 @@ export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed
     wave = greeting ? waving : from.wave*(1-smooth(age/.15));
     angle = greeting ? .12*Math.sin((age-.33)*10)*waving*(1-smooth((age-1.42)/.38)) : from.angle*wave;
     wink = target === "wink" ? smooth((age-.28)/.09)*(1-smooth((age-.68)/.11)) : from.wink*(1-smooth(age/.1));
+    tongue = target === "tongue" ? smooth((age-.29)/.14)*(1-smooth((age-1.11)/.18)) : from.tongue*(1-smooth(age/.12));
     const distance = Math.min(Math.abs(time%7.3-1.33), Math.abs(time%7.3-4.79));
     const blink = (1-smooth((distance-.034)/.063))*(1-smooth(laugh*6))*(target === "wink" ? 0 : 1);
-    [time,smile,laugh,blink,bounce,wink,wave,angle].forEach((value,i) => gl.uniform1f(uniforms[i],value));
+    [time,smile,laugh,blink,bounce,wink,wave,angle,tongue].forEach((value,i) => gl.uniform1f(uniforms[i],value));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     canvas.style.opacity = "1";
   };
@@ -159,7 +170,7 @@ export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed
   document.addEventListener("visibilitychange", sync);
   canvas.addEventListener("webglcontextlost", failed);
   const sources = [set.frames.calm,set.frames.smile,set.frames.laugh,set.blink];
-  if (interactive) sources.push(WAVE_IMAGE);
+  if (interactive) sources.push(WAVE_IMAGE, "/characters/alina/hand-mask.svg", TEASE_IMAGE);
   Promise.all(sources.map(async src => {
     const image = new Image();
     image.src = src;
@@ -176,7 +187,7 @@ export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed
       for (const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-      gl.uniform1i(gl.getUniformLocation(program,["calm","smile","laugh","blink","greeting"][i]),i);
+      gl.uniform1i(gl.getUniformLocation(program,["calm","smile","laugh","blink","greeting","handMask","tease"][i]),i);
     });
     if (gl.getError() !== gl.NO_ERROR) throw Error("Texture upload failed");
     ready = true;

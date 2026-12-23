@@ -302,9 +302,9 @@
 /* Live character portrait (components/NovaPortrait.tsx). */
 .nova-portrait { position: relative; overflow: hidden; border-radius: 22px; background: #e9ddd0; }
 .nova-portrait-hero { width: min(100%, 360px); height: min(48vh, 440px); min-height: 250px; margin: -10px auto 4px; }
-.nova-portrait-strip { flex: 0 0 auto; height: 132px; margin: 0 12px 6px; border-radius: 18px; }
+.nova-portrait-strip { flex: 0 0 auto; height: clamp(150px, 23dvh, 220px); margin: 0 12px 6px; border-radius: 18px; }
 .nova-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
-.nova-portrait-strip img { object-position: center 22%; }
+.nova-portrait-strip img { object-position: center 18%; }
 .nova-portrait-frame { opacity: 0; transition: opacity 0.35s ease; }
 .nova-portrait-frame[data-on="true"] { opacity: 1; }
 .nova-portrait-blink { opacity: 0; animation: nova-portrait-blink 5.3s steps(1, end) infinite; }
@@ -318,7 +318,13 @@
 /* Header (name, settings) and the character's face stay in place; only the conversation scrolls under them. */
 .app-content .ai-chat-top { top: calc(var(--top-nav-height) + var(--safe-top)); }
 .ai-chat-top { position: sticky; top: 0; z-index: 6; display: grid; gap: 6px; margin: 0 -6px; padding: 4px 6px 6px; background: var(--bg); }
-.ai-chat-top .nova-portrait-strip { margin: 0 6px; }
+.ai-chat-top > .nova-portrait-strip { margin: 0 auto; width: min(100%, 46dvh, 440px); }
+@media (pointer: coarse) {
+  .ai-chat-screen:has(.ai-chat-textarea:focus) .ai-chat-top > .nova-portrait-strip { display: none; }
+}
+@media (max-height: 540px) {
+  .ai-chat-top > .nova-portrait-strip { display: none; }
+}
 
 /* Nova home and local conversations */
 .app-content .ai-chat-screen { scroll-margin-top: calc(var(--safe-top) + var(--top-nav-height)); }
@@ -349,10 +355,50 @@
 }
 .nova-home .alina-stage > .nova-portrait, .ai-chat-top .alina-stage > .nova-portrait { height: 100%; width: 100%; margin: 0; }
 .alina-motion { opacity: 0; object-fit: cover; object-position: center 20%; pointer-events: none; }
-.nova-portrait-strip .alina-motion { object-position: center 22%; }
+.nova-portrait-strip .alina-motion { object-position: center 18%; }
 .alina-actions { position: absolute; bottom: 9px; inset-inline: 5px; display: flex; justify-content: center; gap: 7px; }
 .alina-actions button {
   min-height: 42px; padding: 6px clamp(8px, 3vw, 16px); border-radius: 24px; font: inherit; font-size: 14px; font-weight: 600;
   color: white; background: #351e16b8; border: 1px solid #fff6; cursor: pointer; touch-action: manipulation;
 }
 .alina-actions button[data-active=true] { background: #ffebc5; color: #522b16; }
+
+.nova-expand {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+  display: flex; justify-content: flex-end; align-items: flex-start;
+  background: transparent; padding: 10px; cursor: zoom-in; outline-offset: -4px;
+}
+.nova-expand svg, .nova-scene header > * {
+  background: rgb(26 18 18 / 58%); border-radius: 24px; color: white; padding: 9px;
+}
+.nova-expand svg { box-sizing: content-box; }
+body:has(.nova-scene[open]) { overflow: hidden; }
+dialog.nova-scene {
+  position: fixed; inset: 0 0 auto; margin: 0; width: 100%; height: 100dvh;
+  max-width: none; max-height: none; border: 0; padding: 0; overflow: hidden;
+  background: #261b17; color: white;
+}
+.nova-scene::backdrop { background: #261b17; }
+.nova-scene > .alina-stage {
+  position: absolute; inset: 0; width: min(100%, var(--scene-height, 100dvh)); height: 100%; margin: auto; border-radius: 0;
+}
+.nova-scene .alina-motion, .nova-scene .nova-portrait img { object-position: 50% 12%; }
+.nova-scene header {
+  position: absolute; inset: var(--safe-top, 0px) 0 auto; display: flex;
+  padding: 12px; align-items: center; justify-content: space-between; font-size: 13px;
+}
+.nova-scene header button { border: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.nova-scene-panel {
+  position: absolute; bottom: 0; inset-inline: 0; margin: auto; width: min(100%, 610px);
+  padding: 10px 12px max(10px, var(--safe-bottom, 0px)); background: linear-gradient(transparent, #18100ed9);
+}
+.nova-scene-log { max-height: min(calc(var(--scene-height, 100dvh) * .22), 190px); overflow: auto; overscroll-behavior: contain; }
+.nova-scene-log > div {
+  padding: 9px 13px; border-radius: 18px; margin: 4px 0; width: fit-content; max-width: 92%;
+  white-space: pre-wrap; overflow-wrap: anywhere; background: #201712d9; font-size: 15px; line-height: 1.4;
+}
+.nova-scene-log > [data-role="user"] { margin-inline-start: auto; background: #005ba4ee; }
+.nova-scene .ai-chat-input-bar { position: static; background: transparent; padding: 6px 0; }
+.nova-scene .ai-chat-textarea { background: var(--surface); color: var(--text); max-height: 80px; }
+.nova-scene .ai-chat-status-row, .nova-scene .ai-chat-status-row strong { color: white; }
+.nova-scene .ai-chat-status-row:empty, .nova-scene .ai-chat-status-row small { display: none; }

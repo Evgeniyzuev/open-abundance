@@ -101,6 +101,9 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const [view, setView] = useState<"home" | "list" | "chat">("home");
   const [query, setQuery] = useState("");
   const screenRef = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const sceneRef = useRef<HTMLDialogElement>(null);
+  const sceneLog = useRef<HTMLDivElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiSettings, setAiSettings] = useState<AiChatSettings | null>(null);
   const [openrouterKey, setOpenrouterKey] = useState("");
@@ -223,8 +226,13 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   );
 
   useEffect(() => {
+    if (expanded) {
+      const log = sceneLog.current;
+      if (log) log.scrollTop = log.scrollHeight;
+      return;
+    }
     if (active && view === "chat") messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [active, messages, view]);
+  }, [active, messages, view, expanded]);
 
   useEffect(() => {
     if (active && (view !== "chat" || !messagesEndRef.current)) screenRef.current?.scrollIntoView({ block: "start" });
@@ -872,6 +880,35 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const recent = savedChats.filter(chat => chat.userId === userId && chat.id !== activeChat?.id);
   const visibleChats = view === "home" ? recent.slice(0, 2) : recent.filter(chat => matches(chat.title, chat.messages));
   const showCurrent = hasCurrent && (view === "home" || matches(currentTitle, messages));
+  useEffect(() => {
+    if (!expanded) return;
+    const scene = sceneRef.current;
+    if (!scene || !active || !portrait || pendingAction) {
+      setExpanded(false);
+      return;
+    }
+    scene.showModal();
+    const viewport = window.visualViewport;
+    const fit = () => {
+      scene.style.height = (viewport?.height ?? window.innerHeight) + "px";
+      scene.style.top = (viewport?.offsetTop ?? 0) + "px";
+      scene.style.setProperty("--scene-height", scene.style.height);
+    };
+    fit();
+    if (sceneLog.current) sceneLog.current.scrollTop = sceneLog.current.scrollHeight;
+    viewport?.addEventListener("resize", fit);
+    viewport?.addEventListener("scroll", fit);
+    return () => {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      scene.close();
+    };
+  }, [active, expanded, portrait, pendingAction]);
+
+  const expand = () => {
+    openView("chat");
+    setExpanded(true);
+  };
   const showComposer = view === "chat" || (view === "home" && !messages.length);
   const startNew = () => {
     if (!messages.length) {
@@ -879,6 +916,47 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       window.requestAnimationFrame(() => inputRef.current?.focus());
     } else void requestChatTransition({ type: "new" });
   };
+
+  const composer = (<>
+      <div className="ai-chat-input-bar">
+        {!expanded && <button
+          className="ai-chat-icon-btn ai-chat-help-btn"
+          type="button"
+          onClick={openQuestions}
+          aria-label={questionsOpen ? t("ai.chat.questions.close") : t("ai.chat.questions.open")}
+          aria-expanded={questionsOpen}
+        >
+          <CircleHelp size={19} />
+        </button>}
+        <textarea
+          ref={inputRef}
+          className="ai-chat-textarea"
+          placeholder={t("ai.chat.placeholder")}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={1}
+          disabled={isLoading || isRestoring || quotaBlocked}
+        />
+        <button
+          className="ai-send-btn"
+          type="button"
+          onClick={() => void sendMessage(input)}
+          disabled={!input.trim() || isLoading || isRestoring || quotaBlocked}
+          aria-label={t("ai.chat.send")}
+        >
+          <Send size={20} />
+        </button>
+      </div>
+
+      <div className="ai-chat-status-row">
+        {isByok ? <span>{t("ai.openrouter.settings.active")}</span> : null}
+        {!isByok && quotaText ? <span>{quotaText}</span> : null}
+        {!isByok && quotaBlocked ? <strong>{t("ai.chat.quotaLimited")}</strong> : null}
+        {!isByok && quota ? <small>{t("ai.chat.quotaReset")}</small> : null}
+      </div>
+
+  </>);
 
   return (
     <section className="ai-chat-screen" ref={screenRef}>
@@ -893,7 +971,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             aria-label={settingsOpen ? t("ai.openrouter.settings.close") : t("ai.openrouter.settings.open")}
             aria-expanded={settingsOpen}><Settings2 size={18} /></button>
         </nav>
-        {view === "chat" && messages.length > 0 ? (
+        {!portrait && view === "chat" && messages.length > 0 ? (
           <header className="ai-chat-header">
             <div className="ai-chat-identity">
               <Image className="ai-chat-avatar" src={persona.avatar} alt="" width={44} height={44} priority />
@@ -902,12 +980,9 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
                 <h2 className="ai-chat-welcome-title">{shownName}</h2>
               </div>
             </div>
-            <button type="button" className="nova-new" disabled={isLoading || isRestoring} onClick={startNew}>
-              <Plus size={17} />{t("ai.chat.new")}
-            </button>
           </header>
         ) : null}
-        {portrait && view === "chat" && messages.length > 0 ? <AlinaPortrait active={active} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
+        {portrait && !settingsOpen && view === "chat" && messages.length > 0 ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" /> : null}
       </div>
 
       {selectedContentId ? <aside className="ai-chat-shared-content" aria-live="polite">
@@ -1107,7 +1182,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       ) : view !== "chat" || !messages.length ? (
         <>
         {view !== "list" && <div className="ai-chat-empty nova-home">
-          {portrait ? <AlinaPortrait active={active} locale={locale} set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
+          {portrait ? <AlinaPortrait active={active && !expanded} onExpand={expand} locale={locale} set={portrait} emotion={portraitEmotion} talking={false} size="hero" /> : (
             <div className="ai-chat-welcome-hero" data-starting-prompt-count={quickActions.slice(0, 3).length}>
               <Image className={persona.isNova ? undefined : "ai-chat-hero-character"} src={persona.hero} alt="" width={640} height={persona.isNova ? 760 : 960} priority />
               {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}
@@ -1238,45 +1313,28 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
         </div>
       ) : null}
 
-      <div className="ai-chat-input-bar">
-        <button
-          className="ai-chat-icon-btn ai-chat-help-btn"
-          type="button"
-          onClick={openQuestions}
-          aria-label={questionsOpen ? t("ai.chat.questions.close") : t("ai.chat.questions.open")}
-          aria-expanded={questionsOpen}
-        >
-          <CircleHelp size={19} />
-        </button>
-        <textarea
-          ref={inputRef}
-          className="ai-chat-textarea"
-          placeholder={t("ai.chat.placeholder")}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={handleKeyDown}
-          rows={1}
-          disabled={isLoading || isRestoring || quotaBlocked}
-        />
-        <button
-          className="ai-send-btn"
-          type="button"
-          onClick={() => void sendMessage(input)}
-          disabled={!input.trim() || isLoading || isRestoring || quotaBlocked}
-          aria-label={t("ai.chat.send")}
-        >
-          <Send size={20} />
-        </button>
-      </div>
-
-      <div className="ai-chat-status-row">
-        {isByok ? <span>{t("ai.openrouter.settings.active")}</span> : null}
-        {!isByok && quotaText ? <span>{quotaText}</span> : null}
-        {!isByok && quotaBlocked ? <strong>{t("ai.chat.quotaLimited")}</strong> : null}
-        {!isByok && quota ? <small>{t("ai.chat.quotaReset")}</small> : null}
-      </div>
-
+      {!expanded && composer}
       </>}
+      {expanded && portrait && (
+        <dialog ref={sceneRef} className="nova-scene" aria-label={shownName}
+          onCancel={event => { event.preventDefault(); setExpanded(false); }}>
+          <AlinaPortrait active={active} locale={locale} set={portrait} emotion={portraitEmotion} talking={portraitTalking} size="strip" />
+          <header>
+            <strong>{shownName} · {personaUi.kicker}</strong>
+            <button type="button" aria-label={t("app.common.close")} onClick={() => setExpanded(false)}><X size={22} /></button>
+          </header>
+          <div className="nova-scene-panel">
+            <div className="nova-scene-log" role="log" ref={sceneLog}>
+              {messages.slice(-3).map((message, index) => (
+                <div key={messages.length - Math.min(3, messages.length) + index} data-role={message.role}>
+                  {message.role === "assistant" ? plainChatText(message.content) || "…" : message.content}
+                </div>
+              ))}
+            </div>
+            {composer}
+          </div>
+        </dialog>
+      )}
       {pendingAction ? (
         <div className="ai-chat-modal-backdrop" role="presentation">
           <section className="ai-chat-modal" role="dialog" aria-modal="true" aria-labelledby="ai-chat-save-title">

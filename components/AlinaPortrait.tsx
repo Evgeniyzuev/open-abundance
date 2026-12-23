@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Maximize2 } from "lucide-react";
 import Image from "next/image";
-import { animateAlina, chooseReaction, WAVE_IMAGE, type Gesture, type Reaction } from "@/lib/alinaMotion";
+import { animateAlina, chooseReaction, TEASE_IMAGE, WAVE_IMAGE, type Gesture, type Reaction } from "@/lib/alinaMotion";
 import { CHARACTER_UI, PORTRAITS, type PortraitEmotion, type PortraitSet } from "@/lib/novaCharacters";
 import NovaPortrait from "./NovaPortrait";
 
@@ -13,6 +14,7 @@ type Props = {
   size: "hero" | "strip";
   active: boolean;
   locale: string;
+  onExpand?: () => void;
 };
 
 function LiveFace({ set, reaction, interactive }: { set: PortraitSet; reaction: Reaction; interactive: boolean }) {
@@ -41,7 +43,7 @@ function LiveFace({ set, reaction, interactive }: { set: PortraitSet; reaction: 
   return <canvas className="alina-motion" width={640} height={960} ref={canvas} data-reaction={reaction} aria-hidden="true" />;
 }
 
-export default function AlinaPortrait({ set, emotion, talking, size, active, locale }: Props) {
+export default function AlinaPortrait({ set, emotion, talking, size, active, locale, onExpand }: Props) {
   const [preview, setPreview] = useState<{ action: Gesture; value: Reaction } | null>(null);
   const last = useRef<{ time: number; value: Reaction } | null>(null);
   function play(action: Gesture) {
@@ -61,11 +63,16 @@ export default function AlinaPortrait({ set, emotion, talking, size, active, loc
   const labels = CHARACTER_UI[locale === "ru" ? "ru" : "en"];
   return (
     <div className={`nova-portrait nova-portrait-${size} alina-stage`}>
-      <NovaPortrait set={set} emotion={face === "wink" || face === "wave" ? "smile" : face} talking={talking} size={size} />
+      <NovaPortrait set={set} emotion={face === "wink" || face === "wave" || face === "tongue" ? "smile" : face} talking={talking} size={size} />
       {face === "wave" && <Image src={WAVE_IMAGE} alt="" width={640} height={960} unoptimized />}
+      {face === "tongue" && <Image src={TEASE_IMAGE} alt="" width={640} height={960} unoptimized />}
       {face === "wink" && <Image src={set.blink} alt="" width={640} height={960} unoptimized style={{clipPath:"inset(0 49% 0 0)"}} />}
-      {!talking && (face === "calm" || face === "smile" || face === "laugh" || face === "wave" || face === "wink") &&
+      {!talking && (face === "calm" || face === "smile" || face === "laugh" || face === "wave" || face === "wink" || face === "tongue") &&
         <LiveFace set={set} reaction={face} interactive={size === "hero"} />}
+      {onExpand && <button className="nova-expand" type="button" onClick={onExpand} aria-haspopup="dialog"
+        aria-label={locale === "ru" ? "Развернуть портрет и чат" : "Expand portrait and chat"}>
+        <Maximize2 size={18} />
+      </button>}
       {size === "hero" && (
         <div className="alina-actions">
           <button type="button" data-active={preview?.action === "hello"} onClick={() => play("hello")}>{labels.hello} 👋</button>

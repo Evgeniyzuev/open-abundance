@@ -465,6 +465,9 @@ export function mountIslands(
   }
   function choose(item) {
     selected = item;
+    // The boat sails to a reachable island and waits at its shore; to home or a foggy island it does not go.
+    if (item.level > 0 && item.level <= level) ship.sail(item.group.position, item.size);
+    else ship.sail(null);
     if (!item.level) {
       controls.minDistance = 4.5;
       move(
@@ -563,6 +566,7 @@ export function mountIslands(
   function reset() {
     personal?.clear();
     selected = null;
+    ship.sail(null);
     down = null;
     fitViewport();
     for (const panel of root.querySelectorAll(
@@ -739,7 +743,7 @@ export function mountIslands(
     const focus = selected ?? islands[0];
     const extent = Math.max(dist * 6, controls.target.length() + dist * 3);
     ocean.update(t, radius, extent, night ? 1 : 0);
-    ship.update(t, radius, night ? 1 : 0, dist);
+    ship.update(dt, t, radius, night ? 1 : 0, dist);
     life.update(
       focus,
       t,

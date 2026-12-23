@@ -18,6 +18,11 @@ export function boat(scene, glow, reduced) {
   );
   rail.rotation.x = Math.PI / 2;
   rail.scale.set(0.95, 0.36, 1);
+  // A deck closes the open top of the hull (the hull is a half sphere, seen from above it would be hollow).
+  const deck = new T.Mesh(new T.CircleGeometry(1, 18), lambert(0xe2c79a));
+  deck.rotation.x = -Math.PI / 2;
+  deck.scale.set(0.95, 0.36, 1);
+  deck.position.y = 0.01;
   const mast = new T.Mesh(
     new T.CylinderGeometry(0.025, 0.03, 1.5, 6),
     lambert(0x6a5a4a),
@@ -63,7 +68,7 @@ export function boat(scene, glow, reduced) {
   );
   wake.rotation.x = -Math.PI / 2;
   wake.position.set(-1.7, 0.02, 0);
-  group.add(hull, rail, mast, sail, jib, lamp, wake);
+  group.add(hull, deck, rail, mast, sail, jib, lamp, wake);
   scene.add(group);
   const materials = new Set();
   group.traverse((o) => {
@@ -73,20 +78,56 @@ export function boat(scene, glow, reduced) {
       materials.add(o.material);
     }
   });
+  // The boat is on its lap (`dock` is null) or sails to the shore of the island the person has chosen and waits there.
+  let dock = null;
+  const position = new T.Vector3();
+  const goal = new T.Vector3();
+  const velocity = new T.Vector3();
+  let heading = 0;
+  let placed = false;
   return {
     group,
+    /** An island of the map was chosen: sail to its shore (position, size); null: back to the lap. */
+    sail(center, size) {
+      dock = center ? { x: center.x, z: center.z, size } : null;
+    },
     /** radius: the edge of the archipelago; dist: how far the camera is. */
-    update(t, radius, night, dist) {
+    update(dt, t, radius, night, dist) {
       // Slow lap, about two minutes; shown unless the camera is very far.
       const angle = 0.6 + t * 0.05;
-      const r = radius * 1.03 + 1.4;
-      group.position.set(Math.cos(angle) * r, 0.16 + Math.sin(t * 1.3) * 0.015, Math.sin(angle) * r);
-      // Heading along the lap (counter-clockwise in x/z).
-      group.rotation.y = -angle - Math.PI / 2;
+      if (dock) {
+        // The shore facing away from the middle of the archipelago, where the water is open.
+        const length = Math.hypot(dock.x, dock.z) || 1;
+        const out = dock.size * 1.12 + 1.2;
+        goal.set(dock.x + (dock.x / length) * out, 0.16, dock.z + (dock.z / length) * out);
+      } else {
+        const r = radius * 1.03 + 1.4;
+        goal.set(Math.cos(angle) * r, 0.16, Math.sin(angle) * r);
+      }
+      if (!placed) {
+        position.copy(goal);
+        placed = true;
+      }
+      const before = position.clone();
+      const follow = reduced ? 1 : 1 - Math.exp(-dt * (dock ? 0.9 : 1.4));
+      position.lerp(goal, follow);
+      const size = Math.min(5, Math.max(0.9, dist * 0.026));
+      // Floats with the upper third of the hull above the water.
+      position.y = 0.1 + 0.16 * size + Math.sin(t * 1.3) * 0.015 * size;
+      velocity.copy(position).sub(before);
+      if (velocity.x * velocity.x + velocity.z * velocity.z > 1e-7) {
+        // The bow (+x) points along the way; turn gently.
+        const want = -Math.atan2(velocity.z, velocity.x);
+        let diff = want - heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        heading += diff * (reduced ? 1 : 1 - Math.exp(-dt * 3));
+      }
+      group.position.copy(position);
+      group.rotation.y = heading;
       group.rotation.z = reduced ? 0 : Math.sin(t * 0.9) * 0.035;
       group.visible = dist < Math.max(60, radius * 7);
       // Keep it readable from far away: it grows a little with the camera distance.
-      group.scale.setScalar(Math.min(5, Math.max(0.9, dist * 0.026)));
+      group.scale.setScalar(size);
       lamp.material.opacity = night * (0.7 + 0.15 * Math.sin(t * 5));
     },
     dispose() {

@@ -49,6 +49,8 @@ export type TrailEngineOptions = {
   lamps?: { lit: number; today: boolean };
   /** The hero has seen a creature for the first time in this opening (kind from lib/trailJournal.ts); the owner decides what is new. */
   onMeet?: (id: string) => void;
+  /** The person's obstacle on a little monster of the home terrace: gloomy until a real task is done, then cleared. Labels are ready text. */
+  obstacle?: { label: string; beaten: boolean; fresh: boolean };
   /** The main wish: a beacon with its name stands on the home terrace. */
   wishTitle?: string;
   /** The task the person is on now (it stands on the home terrace), or -1. */
@@ -275,6 +277,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   // Fog of discovery: from afar the monsters, finds and chests are only dark silhouettes; they show themselves when the hero is close.
   // The mountain itself stays clear. The chest of the day (real) glows from afar on purpose and is not hidden.
   const mystery = createMystery();
+  if (!farewell && options.obstacle) slimes.carryObstacle(homeTier, options.obstacle.label, options.obstacle.beaten, options.obstacle.fresh);
   slimes.roots.forEach((root, i) => mystery.add(root, slimes.kinds[i]));
   for (const chest of chests) if (!chest.real) mystery.add(chest.root);
   buildBirds(kit);

@@ -380,6 +380,8 @@ export function slimeGeometry(): THREE.BufferGeometry {
 export type Slimes = {
   /** The model of every slime (for the fog of discovery). */
   roots: THREE.Object3D[];
+  /** One slime of (or nearest to) this terrace carries the person's obstacle: gloomy with a label, or cleared with hearts. */
+  carryObstacle: (tier: number, label: string, beaten: boolean, fresh: boolean) => void;
   /** The kind of each slime (lib/trailJournal.ts), in the order of `roots`. */
   kinds: string[];
   /** The slime reacts to a tap: it wakes, hops and sends hearts up. */
@@ -387,6 +389,25 @@ export type Slimes = {
   /** Where a slime is now, for the hero to look at it. */
   position: (id: number) => THREE.Vector3 | null;
 };
+
+function obstacleLabel(text: string, beaten: boolean): THREE.CanvasTexture {
+  return textures.canvasTexture(512, 128, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    c.beginPath();
+    c.roundRect(8, 14, w - 16, h - 28, 34);
+    c.fillStyle = beaten ? "rgba(232,250,236,0.96)" : "rgba(236,238,250,0.96)";
+    c.fill();
+    c.lineWidth = 6;
+    c.strokeStyle = beaten ? "#3fae6a" : "#8a93c4";
+    if (!beaten) c.setLineDash([16, 10]);
+    c.stroke();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = beaten ? "#1f6b3f" : "#3a3f78";
+    c.font = "900 38px system-ui, -apple-system, 'Segoe UI', sans-serif";
+    c.fillText(text, w / 2, h / 2 + 2, w - 56);
+  });
+}
 
 export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Bursts, blob: THREE.Texture | null, owner = ""): Slimes {
   const { layout, quality } = kit;
@@ -405,7 +426,7 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
 
   type Slime = {
     id: number; kind: string; tier: number; home: Spot; x: number; z: number; group: THREE.Group; body: THREE.Group; open: THREE.Group; closed: THREE.Group;
-    sleeping: boolean; awake: number; state: "idle" | "hop"; from: Spot; to: Spot; hopT: number; wait: number; yaw: number; poke: number; zs: THREE.Sprite[]; rng: () => number; color: THREE.Color;
+    sleeping: boolean; awake: number; state: "idle" | "hop"; from: Spot; to: Spot; hopT: number; wait: number; yaw: number; poke: number; zs: THREE.Sprite[]; rng: () => number; color: THREE.Color; material: THREE.MeshStandardMaterial;
   };
   const slimes: Slime[] = [];
   const hearts: Array<{ sprite: THREE.Sprite; age: number; vx: number }> = [];
@@ -536,7 +557,7 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
       kit.scene.add(group);
       slimes.push({
         id, kind: creatureId(traits.species, biome.key), tier, home: spot, x: spot.x, z: spot.z, group, body, open, closed, sleeping, awake: 0, state: "idle", from: spot, to: spot, hopT: 0,
-        wait: 0.5 + rng() * 3, yaw: rng() * TAU, poke: 0, zs, rng, color
+        wait: 0.5 + rng() * 3, yaw: rng() * TAU, poke: 0, zs, rng, color, material
       });
     }
   });
@@ -612,6 +633,24 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
     /** The model of every slime (for the fog of discovery). */
     roots: slimes.map((slime) => slime.group as THREE.Object3D),
     kinds: slimes.map((slime) => slime.kind),
+    carryObstacle(tier, label, beaten, fresh) {
+      const slime = [...slimes].sort((a, b) => Math.abs(a.tier - tier) - Math.abs(b.tier - tier) || a.id - b.id)[0];
+      if (!slime) return;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: obstacleLabel(label, beaten), transparent: true, depthWrite: false, fog: false }));
+      sprite.scale.set(3.8, 0.95, 1);
+      sprite.position.set(0, 1.45, 0);
+      slime.group.add(sprite);
+      if (!beaten) {
+        // Gloomy until a real task is done: a grey-blue body.
+        slime.material.color.lerp(new THREE.Color("#7c86a8"), 0.6);
+        slime.material.emissive.set("#4a5170");
+        slime.material.emissiveIntensity = 0.12;
+        slime.sleeping = true;
+      } else if (fresh) {
+        slime.awake = 6;
+        sendHearts(slime.group.position.x, slime.group.position.y + 0.9, slime.group.position.z, 6);
+      }
+    },
     poke(id) {
       const slime = slimes.find((item) => item.id === id);
       if (!slime) return;

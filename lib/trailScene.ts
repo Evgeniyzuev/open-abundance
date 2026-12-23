@@ -833,6 +833,8 @@ const TEXT = {
     packFound: "Найдено: {name}",
     metTitle: "Встречи",
     metNew: "Новая встреча: {name}",
+    obstacleHere: "Преграда: {name}",
+    obstacleGone: "Преграда ушла: {name}",
     packUnknown: "Ещё не найдено"
   },
   en: {
@@ -948,6 +950,8 @@ const TEXT = {
     packFound: "Found: {name}",
     metTitle: "Meetings",
     metNew: "New meeting: {name}",
+    obstacleHere: "Obstacle: {name}",
+    obstacleGone: "Obstacle gone: {name}",
     packUnknown: "Not found yet"
   }
 } as const;

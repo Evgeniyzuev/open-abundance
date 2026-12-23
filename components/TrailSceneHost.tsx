@@ -13,6 +13,7 @@ import { groveKey, buildLadder, trailSceneKey, questRowsFromApi, type ApiQuest }
 import { TRAIL_PARK_LIMIT_MS } from "@/lib/trailReturn";
 import { readPrimaryWish } from "@/lib/wishJourney";
 import { lampDays } from "@/lib/trailLamps";
+import { pullTrailState } from "@/lib/trailSyncClient";
 import { trailWish, type IslandWish } from "@/lib/islandPoints";
 import { trailUi, worldCore } from "@/lib/trailScene";
 
@@ -105,6 +106,16 @@ export default function TrailSceneHost({ quests, wishes, viewActive = true, onCl
     return () => { alive = false; };
   }, [wishes, userId, returns]);
 
+  // The backpack and journal of this person from another phone are joined into this device before the scene reads them.
+  const [synced, setSynced] = useState(false);
+  useEffect(() => {
+    if (!userId) { setSynced(true); return; }
+    let alive = true;
+    void pullTrailState(userId).finally(() => { if (alive) setSynced(true); });
+    const limit = window.setTimeout(() => { if (alive) setSynced(true); }, 2500);
+    return () => { alive = false; window.clearTimeout(limit); };
+  }, [userId]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => setWaited(true), 1500);
     const timeout = window.setTimeout(() => setTimedOut(true), 15000);
@@ -149,6 +160,7 @@ export default function TrailSceneHost({ quests, wishes, viewActive = true, onCl
     try { if (userId) groveId = window.localStorage.getItem(groveKey(userId)); } catch { /* private mode */ }
     return buildLadder({ quests: questRowsFromApi(rows, locale), level, balance, groveId });
   }, [rows, locale, level, balance, userId]);
+  const doneAt = useMemo(() => (rows ?? []).filter((row) => row.user_challenge_status === "completed" && row.user_challenge_updated_at).map((row) => new Date(row.user_challenge_updated_at as string).getTime()).filter(Number.isFinite), [rows]);
   const lamps = useMemo(() => lampDays(rows ?? [], new Date()), [rows]);
   const chestOpenable = Boolean(chest?.openable);
   const [primaryId, setPrimaryId] = useState(() => readPrimaryWish(userId)?.id);
@@ -167,13 +179,14 @@ export default function TrailSceneHost({ quests, wishes, viewActive = true, onCl
 
   return (
     <>
-      {sceneOpen && ladder && balance !== undefined && (chest !== null || waited) ? (
+      {sceneOpen && ladder && balance !== undefined && synced && (chest !== null || waited) ? (
         <TrailView
           key={userId}
           ladder={ladder}
           balance={balance}
           wishTitle={wish?.title}
           lamps={lamps}
+          doneAt={doneAt}
           look={look}
           userId={userId}
           locale={locale}

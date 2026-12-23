@@ -14,6 +14,9 @@ import { playUiSound } from "@/lib/ui/sound";
 import { trailTraits, TRAIL_HINT_KEY, parseTrailSeen, trailFarewell, trailMoney, trailSeenKey, trailUi, type TrailStep, type TrailTextKey } from "@/lib/trailScene";
 import { groveKey, farewellLadder, padTagsFor, type Ladder } from "@/lib/trailLadder";
 import { coreForLevel } from "@/lib/wishPrice";
+import { obstacleKey, obstacleName, parseObstacle, settleObstacle } from "@/lib/trailObstacle";
+import { schedulePushTrailState } from "@/lib/trailSyncClient";
+import { LIFE_STORAGE } from "@/lib/lifeChoices";
 import { EMPTY_JOURNAL, creatureName, meet, parseJournal, type Journal } from "@/lib/trailJournal";
 
 /**
@@ -28,7 +31,7 @@ import { EMPTY_JOURNAL, creatureName, meet, parseJournal, type Journal } from "@
  * the system Back brings it back (lib/trailReturn.ts). The backpack (lib/trailPack.ts) is the cosmetic side of the scene:
  * things lie on the steps and wait in the little chests, the hero picks them up and puts them on or takes them in his hand.
  */
-export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
+export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt, look, userId, locale, chestOpenable, shown = true, covered = false, onTake, onOpenChallenge, onOpenWishes, onOpenTasks, onOpenChest, onOpenCore, onOpenNova, onLeave, onBack, onClose }: {
   /** The mountain of the moment the scene opened; a task taken here is tracked inside the scene. */
   ladder: Ladder;
   /** The Core balance (dollars), live: the top line and the signs show how far the Core has come. */
@@ -36,6 +39,8 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
   wishTitle?: string;
   /** Days with a finished task lately: one lamp each on the trail. */
   lamps?: { lit: number; today: boolean };
+  /** When the finished tasks were finished (ms): a task done after the obstacle appeared clears it. */
+  doneAt?: number[];
   look: Look;
   userId: string | null;
   locale: string;
@@ -121,7 +126,19 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
     packRef.current = next;
     setPack(next);
     try { window.localStorage.setItem(trailPackKey(userId), serializeTrailPack(next)); } catch { /* storage off */ }
+    schedulePushTrailState(userId);
   };
+  // The obstacle of the person on a little monster: decided once per opening and remembered on the device.
+  const [obstacle] = useState(() => {
+    try {
+      const name = obstacleName(window.localStorage.getItem(LIFE_STORAGE.result), locale);
+      const settled = settleObstacle(parseObstacle(window.localStorage.getItem(obstacleKey(userId))), name, doneAt ?? [], Date.now());
+      window.localStorage.setItem(obstacleKey(userId), JSON.stringify(settled.state));
+      return { label: trailUi(settled.beaten ? "obstacleGone" : "obstacleHere", locale, { name: settled.state.name }), beaten: settled.beaten, fresh: settled.fresh, name: settled.state.name };
+    } catch {
+      return null;
+    }
+  });
   const [finds] = useState<TrailFind[]>(() => planFinds({ userId, level: main.level, count: main.count, pack: packRef.current }));
   const [packOpen, setPackOpen] = useState(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
@@ -178,6 +195,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
       homeTier: shown.homeTier,
       lamps,
       wishTitle,
+      obstacle: obstacle ?? undefined,
       current: shown.current,
       level: shown.level,
       look,
@@ -285,6 +303,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
     forageRef.current = next;
     setForage(next);
     try { window.localStorage.setItem(forageKey, JSON.stringify(next)); } catch { /* storage off */ }
+    schedulePushTrailState(userId);
   };
   const onForage = (id: string) => {
     const next = pickMushroom(forageRef.current, id);
@@ -308,6 +327,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, look, 
     journalRef.current = next;
     setJournal(next);
     try { window.localStorage.setItem(journalKey, JSON.stringify(next)); } catch { /* storage off */ }
+    schedulePushTrailState(userId);
     setToast(trailUi("metNew", locale, { name: creatureName(id, locale) }));
     trackProductEvent("trail_creature_met", { id, total: next.met.length });
   };

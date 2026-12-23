@@ -6,6 +6,9 @@ import {
 } from "../lib/trailScene.ts";
 import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor, trailSceneKey } from "../lib/trailLadder.ts";
 import { TRAIL_MARK_KEY, TRAIL_PARK_LIMIT_MS, decideTrail, newTrailId, readTrailMark, trailMarked } from "../lib/trailReturn.ts";
+import { CLEARED_DAYS, obstacleName, parseObstacle, settleObstacle } from "../lib/trailObstacle.ts";
+import { EMPTY_TRAIL_STATE, cleanTrailState, mergeTrailState, sameTrailState } from "../lib/trailSync.ts";
+import { TRAIL_ITEMS } from "../lib/trailPack.ts";
 import { CREATURE_IDS, creatureId, creatureName, meet, parseJournal } from "../lib/trailJournal.ts";
 import { lampDays } from "../lib/trailLamps.ts";
 import { SLOW_MS, SMOOTH_MS, SMOOTH_WINDOWS, TRAIL_PERF_TTL_MS, judgeWindow, lifeTier, parseTrailPerf } from "../lib/trailPerf.ts";
@@ -734,4 +737,51 @@ console.log("Live Core, signs and crowded quest terraces OK");
   assert.equal(creatureName("sprout-summit", "en"), "Summit sprout");
   for (const id of CREATURE_IDS) for (const loc of ["ru", "en"]) assert.ok(creatureName(id, loc) !== id, id);
   console.log("Trail journal OK");
+}
+
+{
+  // Two devices: what either one found stays found, counters take the larger, a broken server copy is not a state.
+  const [a, b, c] = TRAIL_ITEMS.map((item) => item.key);
+  const phone = { ...EMPTY_TRAIL_STATE(), pack: { found: [a, b], opened: ["L1:0:x"], seen: [a], hand: null, top: null, hat: null }, journal: { met: ["horns-grove"] }, forage: { taken: ["M1:0:1"], mushrooms: 2, fish: 1 } };
+  const tablet = { ...EMPTY_TRAIL_STATE(), pack: { found: [b, c], opened: ["L1:1:y"], seen: [], hand: b, top: null, hat: null }, journal: { met: ["sprout-meadow"] }, forage: { taken: ["M1:0:2"], mushrooms: 1, fish: 4 } };
+  const both = mergeTrailState(phone, tablet);
+  assert.deepEqual([...both.pack.found].sort(), [a, b, c].sort());
+  assert.deepEqual([...both.pack.opened].sort(), ["L1:0:x", "L1:1:y"]);
+  assert.deepEqual([...both.journal.met].sort(), ["horns-grove", "sprout-meadow"]);
+  assert.deepEqual({ m: both.forage.mushrooms, f: both.forage.fish, t: [...both.forage.taken].sort() }, { m: 2, f: 4, t: ["M1:0:1", "M1:0:2"] });
+  assert.equal(both.pack.hand, b, "the clothes of the other device are used when this one has none");
+  assert.ok(sameTrailState(both, mergeTrailState(tablet, phone)), "the join does not depend on the order");
+  assert.ok(sameTrailState(both, mergeTrailState(both, phone)), "joining again changes nothing");
+  assert.ok(!sameTrailState(both, phone));
+  assert.equal(cleanTrailState(null), null);
+  assert.equal(cleanTrailState("x"), null);
+  const clean = cleanTrailState({ pack: { found: [a, "not-an-item"], opened: [7], hand: "nope" }, journal: { met: ["dragon-sky", "ears-crystal"] }, forage: { taken: ["M1:0:1", "zzz"], mushrooms: -5, fish: 2.7 } });
+  assert.deepEqual(clean.pack.found, [a]);
+  assert.deepEqual(clean.journal.met, ["ears-crystal"]);
+  assert.deepEqual(clean.forage, { taken: ["M1:0:1"], mushrooms: 0, fish: 2 });
+  console.log("Trail sync OK");
+}
+
+{
+  // The obstacle: named from the life path or a doubt; a task done BEFORE it appeared does not beat it, one done after does; a new one comes later.
+  const life = JSON.stringify({ main: { obstacle: "time" } });
+  assert.equal(obstacleName(life, "ru"), "Нет времени");
+  assert.equal(obstacleName(life, "en"), "No time");
+  assert.equal(obstacleName(JSON.stringify({ main: { obstacle: "less" } }), "ru"), "Сомнение", "«не так важно» is not an obstacle");
+  assert.equal(obstacleName(null, "en"), "Doubt");
+  assert.equal(obstacleName("{broken", "ru"), "Сомнение");
+  const day = 86_400_000;
+  const t0 = Date.UTC(2026, 11, 23, 12);
+  const first = settleObstacle(null, "Сомнение", [t0 - 5 * day], t0);
+  assert.deepEqual({ b: first.beaten, f: first.fresh, since: first.state.since }, { b: false, f: false, since: t0 }, "an old task does not count");
+  const later = settleObstacle(first.state, "Сомнение", [t0 - 5 * day, t0 + 3_600_000], t0 + 2 * 3_600_000);
+  assert.ok(later.beaten && later.fresh && later.state.beatenAt === t0 + 3_600_000);
+  const after = settleObstacle(later.state, "Сомнение", [t0 + 3_600_000], t0 + day);
+  assert.ok(after.beaten && !after.fresh, "the cheer happens once");
+  const renewed = settleObstacle(later.state, "Нет времени", [t0 + 3_600_000], t0 + 3_600_000 + (CLEARED_DAYS + 0.1) * day);
+  assert.ok(!renewed.beaten && renewed.state.name === "Нет времени", "after a while a new obstacle appears");
+  assert.equal(settleObstacle(first.state, "Нет денег", [], t0 + day).state.name, "Нет денег", "the label follows the person's answer while it stands");
+  assert.deepEqual(parseObstacle(JSON.stringify(first.state)), first.state);
+  for (const raw of [null, "", "x", "{}", '{"name":1,"since":2}']) assert.equal(parseObstacle(raw), null);
+  console.log("Trail obstacle OK");
 }

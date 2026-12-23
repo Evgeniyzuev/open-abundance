@@ -381,7 +381,7 @@ export type Slimes = {
   /** The model of every slime (for the fog of discovery). */
   roots: THREE.Object3D[];
   /** One slime of (or nearest to) this terrace carries the person's obstacle: gloomy with a label, or cleared with hearts. */
-  carryObstacle: (tier: number, label: string, beaten: boolean, fresh: boolean) => void;
+  carryObstacle: (tier: number, label: string, beaten: boolean, fresh: boolean, at?: Spot | null) => void;
   /** The kind of each slime (lib/trailJournal.ts), in the order of `roots`. */
   kinds: string[];
   /** The slime reacts to a tap: it wakes, hops and sends hearts up. */
@@ -633,12 +633,22 @@ export function buildSlimes(kit: Kit, pickables: THREE.Object3D[], bursts: Burst
     /** The model of every slime (for the fog of discovery). */
     roots: slimes.map((slime) => slime.group as THREE.Object3D),
     kinds: slimes.map((slime) => slime.kind),
-    carryObstacle(tier, label, beaten, fresh) {
+    carryObstacle(tier, label, beaten, fresh, at) {
       const slime = [...slimes].sort((a, b) => Math.abs(a.tier - tier) - Math.abs(b.tier - tier) || a.id - b.id)[0];
       if (!slime) return;
+      // Next to the hero's start, so the monster is in the first picture (not somewhere on the far side of the terrace).
+      if (at) {
+        slime.tier = tier;
+        slime.home = { ...at };
+        slime.x = at.x;
+        slime.z = at.z;
+        slime.from = { ...at };
+        slime.to = { ...at };
+        slime.group.position.set(at.x, layout.tiers[tier].tier.y, at.z);
+      }
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: obstacleLabel(label, beaten), transparent: true, depthWrite: false, fog: false }));
-      sprite.scale.set(3.8, 0.95, 1);
-      sprite.position.set(0, 1.45, 0);
+      sprite.scale.set(4.6, 1.15, 1);
+      sprite.position.set(0, 1.6, 0);
       slime.group.add(sprite);
       if (!beaten) {
         // Gloomy until a real task is done: a grey-blue body.

@@ -36,7 +36,7 @@ export function miniature(kind, seed, distant = false) {
   const cyl = (x, y, z, c, r, h, b = r, n = 12) =>
     add(new T.CylinderGeometry(r, b, h, n), x, y, z, c);
   const wood = 0x875035;
-  const snow = kind === "peaks" || kind === "stars";
+  const snow = kind === "stars";
   const beach = kind === "beach";
   cyl(0, -0.55, 0, 0x80625b, 1, 0.95, 0.45);
   cyl(0, -1.03, 0, 0x57495d, 0.5, 0.5, 0.12);
@@ -191,12 +191,48 @@ export function miniature(kind, seed, distant = false) {
     pine(0.57, -0.35, 0.67, true);
     for (let j = 0; j < 4; j++)
       rock(0.52 + j * 0.095, 0.05, 0.22 - j * 0.12, 0x8cabc5, 0.13);
-  } else if (kind === "peaks") {
-    for (let j = 0; j < 3; j++) {
-      let h = [1, 1.58, 0.81][j];
-      cyl((j - 1) * 0.44, h / 2, 0, 0x75849b, 0, h, 0.58, 7);
-      cyl((j - 1) * 0.44, h * 0.84, 0, 0xfffaff, 0, h * 0.34, 0.206, 7);
+  } else if (kind === "hills") {
+    // Low rolling green hills with a lookout flag: nothing tall, so the view across the island stays open.
+    const dome = (x, z, r, h, c) =>
+      add(new T.SphereGeometry(1, 16, 9), x, 0, z, c, r, h, r);
+    const tilt = rnd() * 0.5 - 0.25;
+    dome(-0.38 + tilt, -0.2, 0.44, 0.26, 0x83b543);
+    dome(0.32, 0.08 + tilt * 0.4, 0.52, 0.34, 0x97c64a);
+    dome(-0.06, 0.55, 0.3, 0.17, 0x76a93a);
+    // A lookout on the highest hill.
+    cyl(0.32, 0.46, 0.08 + tilt * 0.4, wood, 0.016, 0.28);
+    add(new T.BoxGeometry(1, 1, 1), 0.38, 0.58, 0.08 + tilt * 0.4, 0xff7a59, 0.13, 0.08, 0.012);
+    for (const [x, z, s] of [[-0.62, 0.22, 0.45], [0.7, -0.38, 0.5], [-0.3, -0.55, 0.38]])
+      tree(x, z, s, false);
+    for (let j = 0; j < 14 && !distant; j++) {
+      const a = tau * rnd(), r = 0.2 + 0.7 * Math.sqrt(rnd());
+      rock(Math.sin(a) * r, 0.03, Math.cos(a) * r, [0xff9fc0, 0xffe27a, 0xffffff][j % 3], 0.035, 0.03);
     }
+  } else if (kind === "harbor") {
+    // A small harbour: a wooden pier into the sea and a slim lighthouse on a rock.
+    for (let j = 0; j < 7; j++)
+      add(new T.BoxGeometry(1, 1, 1), 0.75 + j * 0.13, 0.04, 0, j % 2 ? 0xa86f44 : 0x935d38, 0.12, 0.03, 0.2);
+    for (const x of [0.78, 1.1, 1.4]) for (const z of [-0.12, 0.12]) cyl(x, -0.02, z, wood, 0.022, 0.2);
+    rock(-0.4, 0.04, -0.28, 0x8b8e9a, 0.3, 0.16, 0.26);
+    for (let j = 0; j < 4; j++)
+      cyl(-0.4, 0.26 + j * 0.15, -0.28, j % 2 ? 0xf3f0ea : 0xd94f43, 0.075 - j * 0.006, 0.15, 0.085 - j * 0.006, 10);
+    cyl(-0.4, 0.9, -0.28, 0x3a3f58, 0.1, 0.06, 0.09, 10);
+    add(new T.ConeGeometry(0.11, 0.14, 10), -0.4, 0.99, -0.28, 0xd94f43);
+    cyl(-0.4, 0.905, -0.28, 0xffe9a0, 0.055, 0.05, 0.055, 8);
+    tree(0.1, 0.55, 0.55, false);
+    tree(-0.7, 0.3, 0.4, false);
+  } else if (kind === "lake") {
+    // A round lake with reeds and a lone tree: flat, bright and open.
+    cyl(0.05, 0.02, 0.0, 0x4abdbc, 0.62, 0.035, 0.63, 24);
+    cyl(0.05, 0.04, 0.0, 0x7be0e8, 0.45, 0.012, 0.46, 24);
+    for (let j = 0; j < 9; j++) {
+      const a = 0.4 + j * 0.55, r = 0.62 + 0.04 * rnd();
+      cyl(0.05 + Math.cos(a) * r, 0.1, Math.sin(a) * r, 0x5b8f3a, 0.011, 0.2);
+      if (j % 3 === 0) cyl(0.05 + Math.cos(a) * r, 0.22, Math.sin(a) * r, 0x8a5a3a, 0.022, 0.06);
+    }
+    tree(-0.68, -0.3, 0.7, false);
+    tree(0.62, 0.62, 0.45, true);
+    rock(0.74, 0.04, -0.32, 0x9aa0ad, 0.12, 0.08, 0.1);
   } else {
     for (let i = 0; i < 6; i++)
       tree(

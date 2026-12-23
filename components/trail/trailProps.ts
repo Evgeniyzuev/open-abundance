@@ -15,6 +15,7 @@ export type PickInfo =
   | { kind: "stone"; step: number }
   | { kind: "pad"; tier: number }
   | { kind: "gate" }
+  | { kind: "beacon" }
   | { kind: "chest"; tier: number }
   | { kind: "slime"; id: number }
   | { kind: "item"; id: string }

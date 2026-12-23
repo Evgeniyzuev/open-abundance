@@ -835,6 +835,7 @@ const TEXT = {
     metNew: "Новая встреча: {name}",
     obstacleHere: "Преграда: {name}",
     obstacleGone: "Преграда ушла: {name}",
+    beaconEmpty: "Загадай главное желание",
     packUnknown: "Ещё не найдено"
   },
   en: {
@@ -952,6 +953,7 @@ const TEXT = {
     metNew: "New meeting: {name}",
     obstacleHere: "Obstacle: {name}",
     obstacleGone: "Obstacle gone: {name}",
+    beaconEmpty: "Make your main wish",
     packUnknown: "Not found yet"
   }
 } as const;

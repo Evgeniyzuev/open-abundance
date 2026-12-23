@@ -3,11 +3,11 @@ import { buildBrook } from "./trailBrook";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { resolutionGovernor, worldQuality, startWorldLoop } from "@/lib/world/runtime";
-import { buildWayLights } from "./trailLights";
+import { buildBeacon, buildWayLights } from "./trailLights";
 import { TRAIL_PERF_KEY, judgeWindow, lifeTier, parseTrailPerf } from "@/lib/trailPerf";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
-  HERO_R, clampWalk, dropSpots, freeSpot, launchLanding, mulberry32, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
+  HERO_R, clampWalk, dropSpots, freeSpot, isFreeAt, launchLanding, mulberry32, padAt, parseTrailSeen, planRoute, planTour, trailLayout, trailNews, trailSeenKey,
   type Leg, type TourStop, type TrailSeen, type TrailStep
 } from "@/lib/trailScene";
 import { hashSeed, lootRng, trailItem, type TrailFind, type TrailLoadout } from "@/lib/trailPack";
@@ -51,8 +51,9 @@ export type TrailEngineOptions = {
   onMeet?: (id: string) => void;
   /** The person's obstacle on a little monster of the home terrace: gloomy until a real task is done, then cleared. Labels are ready text. */
   obstacle?: { label: string; beaten: boolean; fresh: boolean };
-  /** The main wish: a beacon with its name stands on the home terrace. */
+  /** The main wish (or a call to make one): the beacon with its name stands by the gate on the summit; a tap on it calls `onBeacon`. */
   wishTitle?: string;
+  onBeacon?: () => void;
   /** The task the person is on now (it stands on the home terrace), or -1. */
   current: number;
   /** The Core level shown: what the last visit has seen is compared with it. */
@@ -177,7 +178,8 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   buildCamp(kit);
   buildPond(kit);
   buildBanners(kit);
-  if (!farewell) buildWayLights(kit, homeTier, { lamps: options.lamps?.lit ?? 0, today: options.lamps?.today ?? false, wish: options.wishTitle, anchor: options.current >= 0 ? layout.stepSpot[options.current] : layout.tiers[homeTier].landUp });
+  const wayAnchor = options.current >= 0 ? layout.stepSpot[options.current] : layout.tiers[homeTier].landUp;
+  if (!farewell) buildWayLights(kit, homeTier, { lamps: options.lamps?.lit ?? 0, today: options.lamps?.today ?? false, anchor: wayAnchor });
   const day = daylightFor(trailHour(new Date(), (() => { try { return new URLSearchParams(window.location.search).get("time") ?? window.localStorage.getItem("oa.trail.time"); } catch { return null; } })()));
   buildSky(kit, day);
   buildLights(kit, day);
@@ -228,6 +230,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   const stones = buildStones(kit, steps, steps.map((_, index) => !fresh.includes(index)), pickables);
   const pads = buildPads(kit, ready, options.pads, pickables);
   const gateCtl = buildGate(kit, gate, pickables);
+  if (!farewell && options.wishTitle) buildBeacon(kit, pickables, { title: options.wishTitle, progress: gate.progress, tier: summitTier });
   const chests = buildChests(kit, chestOpenable ? Math.min(homeTier, layout.count - 1) : null, pickables, bursts);
 
 
@@ -277,7 +280,21 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
   // Fog of discovery: from afar the monsters, finds and chests are only dark silhouettes; they show themselves when the hero is close.
   // The mountain itself stays clear. The chest of the day (real) glows from afar on purpose and is not hidden.
   const mystery = createMystery();
-  if (!farewell && options.obstacle) slimes.carryObstacle(homeTier, options.obstacle.label, options.obstacle.beaten, options.obstacle.fresh);
+  // The obstacle's monster sits near the hero's start, to the right of the lamps, where the first picture shows it.
+  const obstacleSpot = () => {
+    for (let ring = 0; ring < 4; ring += 1) {
+      for (let k = 0; k < 8; k += 1) {
+        const angle = Math.PI / 2 - 0.95 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.3;
+        const px = wayAnchor.x + Math.cos(angle) * (2.9 + ring * 0.5);
+        const pz = wayAnchor.z + Math.sin(angle) * (2.9 + ring * 0.5);
+        if (!isFreeAt(layout, homeTier, px, pz, 0.45, { edge: 0.8, pathGap: 0.35 })) continue;
+        if (kit.blockers[homeTier].some((circle) => Math.hypot(circle.x - px, circle.z - pz) < circle.r + 0.5)) continue;
+        return { x: px, z: pz };
+      }
+    }
+    return null;
+  };
+  if (!farewell && options.obstacle) slimes.carryObstacle(homeTier, options.obstacle.label, options.obstacle.beaten, options.obstacle.fresh, obstacleSpot());
   slimes.roots.forEach((root, i) => mystery.add(root, slimes.kinds[i]));
   for (const chest of chests) if (!chest.real) mystery.add(chest.root);
   buildBirds(kit);
@@ -961,6 +978,7 @@ export function startTrailEngine(options: TrailEngineOptions): TrailEngine | nul
     if (info.kind === "stone") tapStone(info.step);
     else if (info.kind === "pad") tapPad(info.tier);
     else if (info.kind === "gate") tapGate();
+    else if (info.kind === "beacon") { playUiSound("action"); options.onBeacon?.(); }
     else if (info.kind === "chest") tapChest(info.tier);
     else if (info.kind === "slime") {
       slimes.poke(info.id);

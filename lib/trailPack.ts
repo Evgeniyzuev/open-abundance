@@ -125,8 +125,8 @@ export const unseenCount = (pack: TrailPack): number => pack.found.filter((key) 
 export type TrailFind = { id: string; item: string; tier: number; kind: "loose" | "chest" | "glade" };
 
 /**
- * The side glade: with a main wish from the life path, every terrace has a clearing off the road (a glowing ring with flowers)
- * whose find belongs to the sphere of that wish. Cosmetic like the rest of the backpack.
+ * The side glade: with a sphere (the main wish from the life path, or "general" without it) every terrace has a clearing off the
+ * road (a glowing ring with flowers) whose find belongs to that sphere. Cosmetic like the rest of the backpack.
  */
 export const GLADE_THEMES: Record<string, string[]> = {
   health: ["ball", "apple", "sword", "tee", "umbrella"],
@@ -136,7 +136,9 @@ export const GLADE_THEMES: Record<string, string[]> = {
   learning: ["book", "wizard", "lantern", "headphones", "flute"],
   business: ["jacket", "lantern", "headphones", "shirt", "panama"],
   experience: ["rod", "umbrella", "panama", "raincoat", "stick", "lantern"],
-  purchases: ["tee", "cap", "hoodie", "beanie", "icecream"]
+  purchases: ["tee", "cap", "hoodie", "beanie", "icecream"],
+  /** Without the life path the scene asks for this one: a cheerful mix, so every person has glades from the first opening. */
+  general: ["flower", "apple", "stick", "cap", "icecream", "book"]
 };
 
 /** A stable number from text: the same person always gets the same order. */

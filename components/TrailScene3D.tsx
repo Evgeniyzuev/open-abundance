@@ -79,8 +79,8 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
   const mount = useRef<HTMLDivElement | null>(null);
   const engine = useRef<TrailEngine | null>(null);
   const alive = useRef(true);
-  const handlers = useRef({ onClose, onOpenNova, onLeave });
-  handlers.current = { onClose, onOpenNova, onLeave };
+  const handlers = useRef({ onClose, onOpenNova, onLeave, onOpenWishes });
+  handlers.current = { onClose, onOpenNova, onLeave, onOpenWishes };
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const coveredRef = useRef(covered);
@@ -149,7 +149,7 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
       return null;
     }
   });
-  const [finds] = useState<TrailFind[]>(() => planFinds({ userId, level: main.level, count: main.count, pack: packRef.current, sphere: lifeSphere() }));
+  const [finds] = useState<TrailFind[]>(() => planFinds({ userId, level: main.level, count: main.count, pack: packRef.current, sphere: lifeSphere() ?? "general" }));
   const [packOpen, setPackOpen] = useState(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [icons, setIcons] = useState<Record<string, string>>({});
@@ -204,7 +204,8 @@ export default function TrailScene3D({ ladder, balance, wishTitle, lamps, doneAt
       count: shown.count,
       homeTier: shown.homeTier,
       lamps,
-      wishTitle,
+      wishTitle: wishTitle ?? ui("beaconEmpty"),
+      onBeacon: () => { handlers.current.onLeave(); handlers.current.onOpenWishes(); },
       obstacle: obstacle ?? undefined,
       current: shown.current,
       level: shown.level,

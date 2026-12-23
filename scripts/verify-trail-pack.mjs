@@ -143,11 +143,14 @@ assert.notEqual(hashSeed("abc"), hashSeed("abd"));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Side glades: only with a main wish from the life path; a glade gives a thing of that sphere, once.
+// Side glades: a glade gives a thing of the wish's sphere ("general" without the life path), once.
 {
   for (const [sphere, keys] of Object.entries(GLADE_THEMES)) for (const key of keys) assert.ok(trailItem(key), `${sphere}: ${key} is in the catalog`);
   const none = planFinds({ userId: "u1", level: 6, count: 6, pack: emptyPack() });
-  assert.ok(none.every((find) => find.kind !== "glade"), "no wish sphere, no glades");
+  assert.ok(none.every((find) => find.kind !== "glade"), "no sphere asked, no glades");
+  const plain = planFinds({ userId: "u1", level: 6, count: 6, pack: emptyPack(), sphere: "general" }).filter((find) => find.kind === "glade");
+  assert.ok(plain.length >= 3, "the general sphere (no life path) still gives glades");
+  for (const glade of plain) assert.ok(GLADE_THEMES.general.includes(glade.item), `${glade.item} belongs to the general mix`);
   const withSphere = planFinds({ userId: "u1", level: 6, count: 6, pack: emptyPack(), sphere: "learning" });
   const glades = withSphere.filter((find) => find.kind === "glade");
   assert.ok(glades.length >= 3, "glades appear on the terraces");

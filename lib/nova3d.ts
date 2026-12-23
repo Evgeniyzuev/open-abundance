@@ -11,7 +11,16 @@ import type { PortraitEmotion } from "./novaCharacters";
  */
 
 export const NOVA_MODEL_URL = "/models/nova.vrm";
-export type Nova3DSize = "hero" | "strip";
+export type Nova3DSize = "hero" | "strip" | "studio";
+/** Studio drive (Nova Studio page): beat clock, mouth shape from the music, routine and a short reaction. */
+export type Nova3DPerformance = {
+  beat: number;
+  dancing: boolean;
+  routine: "portrait" | "groove" | "wave";
+  open: number;
+  round: number;
+  mood?: "smile" | "wink" | "wow" | "focus" | "laugh";
+};
 export type Nova3DGesture = "wave" | "wink" | null;
 
 type ExpressionName = "happy" | "sad" | "surprised" | "relaxed" | "angry";
@@ -32,9 +41,42 @@ export type Nova3DScene = {
   attach(host: HTMLElement, size: Nova3DSize): () => void;
   set(state: { emotion: PortraitEmotion; talking: boolean }): void;
   gesture(kind: Exclude<Nova3DGesture, null>): void;
+  perform(drive: Nova3DPerformance | null): void;
 };
 
 let scenePromise: Promise<Nova3DScene> | null = null;
+
+/** Tunables for the grown-up Alina look; read from window.__novaLook in dev harnesses only. */
+const LOOK = { head: 0.92, neck: 0, earrings: true };
+
+/**
+ * The sample model is a teenager; Alina is a grown woman. A smaller head on a longer neck changes the proportions
+ * (the eyes are narrowed in the model file itself); gold hoop earrings come from the portrait. Only uniform scale
+ * and translation here: non-uniform scale on the head chain shears the eyes and the irises vanish behind the whites.
+ */
+function matureLook(vrm: VRM) {
+  const look = { ...LOOK, ...((globalThis as { __novaLook?: Partial<typeof LOOK> }).__novaLook ?? {}) };
+  const raw = (name: VRMHumanBoneName) => vrm.humanoid.getRawBoneNode(name);
+  const headBone = raw("head");
+  if (headBone) {
+    headBone.scale.setScalar(look.head);
+    headBone.position.y += look.neck;
+  }
+  const head = raw("head");
+  if (!look.earrings || !head) return;
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.85, roughness: 0.3 });
+  const ring = new THREE.TorusGeometry(0.014, 0.0022, 8, 24);
+  // Placed in world space at the earlobes, then re-parented to the head so they follow it.
+  vrm.scene.updateMatrixWorld(true);
+  const anchor = head.getWorldPosition(new THREE.Vector3());
+  for (const side of [-1, 1]) {
+    const hoop = new THREE.Mesh(ring, gold);
+    hoop.position.set(anchor.x + side * 0.066, anchor.y + 0.035, anchor.z - 0.005);
+    hoop.rotation.y = Math.PI / 2;
+    vrm.scene.add(hoop);
+    head.attach(hoop);
+  }
+}
 
 /** Rough device gate: weak phones keep the drawn portrait. */
 export function canRunNova3D(): boolean {
@@ -84,6 +126,7 @@ async function createScene(): Promise<Nova3DScene> {
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
+  matureLook(vrm);
   vrm.scene.traverse((object) => { object.frustumCulled = false; });
   scene.add(vrm.scene);
 
@@ -121,6 +164,8 @@ async function createScene(): Promise<Nova3DScene> {
   let vowelTarget = 0;
   let nextVowel = 0;
   let clock = 0;
+  let drive: Nova3DPerformance | null = null;
+  let focus = 1;
 
   const resizeObserver = new ResizeObserver(() => fit());
   const visibilityObserver = new IntersectionObserver((entries) => {
@@ -136,8 +181,21 @@ async function createScene(): Promise<Nova3DScene> {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, size === "strip" ? 2 : 1.75));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    placeCamera();
+    renderOnce();
+  }
+
+  function placeCamera() {
     // Hero: waist-up portrait. Strip: a wide, low band, so the camera frames only the face.
-    if (size === "hero") {
+    if (size === "studio") {
+      // Full body while dancing, close-up for lip sync; focus eases between them.
+      const far = { y: 0.86, dist: 4.4, look: 0.82 };
+      const near = { y: headY + 0.02, dist: 1.9, look: headY - 0.05 };
+      const f = focus;
+      camera.fov = 26;
+      camera.position.set(0, far.y + (near.y - far.y) * f, far.dist + (near.dist - far.dist) * f);
+      camera.lookAt(0, far.look + (near.look - far.look) * f, 0);
+    } else if (size === "hero") {
       camera.fov = 24;
       camera.position.set(0, headY, 1.5);
       camera.lookAt(0, headY - 0.06, 0);
@@ -147,7 +205,6 @@ async function createScene(): Promise<Nova3DScene> {
       camera.lookAt(0, headY + 0.06, 0);
     }
     camera.updateProjectionMatrix();
-    renderOnce();
   }
 
   function ease(name: string, target: number, rate: number, dt: number) {
@@ -179,7 +236,17 @@ async function createScene(): Promise<Nova3DScene> {
         nextVowel = t + 0.08 + Math.random() * 0.09;
       }
     } else vowelTarget = 0;
-    for (const v of VOWELS) ease(v, v === vowel ? vowelTarget : 0, 18, dt);
+    if (drive) {
+      // Studio: the mouth follows the music (open = jaw, round = lips forward).
+      ease("aa", drive.open * (1 - drive.round), 30, dt);
+      ease("ou", drive.open * drive.round, 30, dt);
+      for (const v of ["ih", "ee", "oh"]) ease(v, 0, 30, dt);
+      const m = drive.mood;
+      ease("happy", m === "smile" || m === "laugh" || m === "wink" ? (m === "laugh" ? 1 : 0.6) : drive.dancing ? 0.35 : 0, 8, dt);
+      ease("surprised", m === "wow" ? 0.8 : 0, 8, dt);
+      ease("angry", m === "focus" ? 0.35 : 0, 8, dt);
+      vrm!.expressionManager?.setValue("blinkLeft", m === "wink" ? 1 : 0);
+    } else for (const v of VOWELS) ease(v, v === vowel ? vowelTarget : 0, 18, dt);
 
     // Body: arms down from the T-pose, breathing, a slow sway; head follows emotion.
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
@@ -209,6 +276,9 @@ async function createScene(): Promise<Nova3DScene> {
       set("rightHand", 0, 0, 0.08);
     }
 
+    if (drive?.dancing && !still) dance(drive, dt);
+    else resetLegs();
+
     // Gaze: at the person, drifting toward the pointer; when thinking she glances up and aside.
     const think = state.emotion === "think";
     gaze.position.set(
@@ -218,11 +288,55 @@ async function createScene(): Promise<Nova3DScene> {
     );
   }
 
+  const hips = bone("hips");
+  const hipsRest = hips ? hips.position.clone() : new THREE.Vector3();
+  function resetLegs() {
+    if (hips) { hips.position.copy(hipsRest); hips.rotation.set(0, 0, 0); }
+    for (const name of ["leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"] as const) bone(name)?.rotation.set(0, 0, 0);
+  }
+
+  /** Two routines from the old studio: «Кач» (groove: knees, hips, alternating shoulders) and «Волна» (arms up). */
+  function dance(d: Nova3DPerformance, dt: number) {
+    const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
+    const a = d.beat * Math.PI;
+    const sway = Math.sin(a / 2);
+    const bounce = (1 - Math.cos(2 * a)) / 2;
+    // Knee bounce keeps the feet planted: thigh forward, knee back, foot level.
+    const k = 0.18 + 0.22 * bounce;
+    set("leftUpperLeg", -k, 0, 0.02); set("rightUpperLeg", -k, 0, -0.02);
+    set("leftLowerLeg", 2 * k, 0, 0); set("rightLowerLeg", 2 * k, 0, 0);
+    set("leftFoot", -k, 0, 0); set("rightFoot", -k, 0, 0);
+    if (hips) {
+      hips.position.set(hipsRest.x + 0.035 * sway, hipsRest.y - 0.42 * (1 - Math.cos(k)) * 2.2, hipsRest.z);
+      hips.rotation.set(0, 0.12 * sway, -0.05 * sway);
+    }
+    set("spine", 0.04 * bounce, -0.08 * sway, 0.06 * sway);
+    set("chest", 0, -0.04 * sway, 0.03 * sway);
+    set("head", -0.06 * bounce + 0.04, 0.1 * sway, -0.06 * sway);
+    if (d.routine === "wave") {
+      // Both arms overhead, swaying like a crowd at a concert.
+      const l = 1.9 + 0.35 * Math.sin(a + 0.4), r = 1.9 + 0.35 * Math.sin(a - 0.4);
+      set("leftUpperArm", 0, 0, l); set("rightUpperArm", 0, 0, -r);
+      set("leftLowerArm", 0, 0, 0.25 * Math.sin(a)); set("rightLowerArm", 0, 0, -0.25 * Math.sin(a));
+    } else {
+      // Alternating shoulders, bent elbows on the beat.
+      const lead = (1 + sway) / 2;
+      set("leftUpperArm", 0, 0.35, -1.25 + 0.4 * lead * bounce);
+      set("rightUpperArm", 0, -0.35, 1.25 - 0.4 * (1 - lead) * bounce);
+      set("leftLowerArm", 0, -1.4 - 0.4 * bounce, 0); set("rightLowerArm", 0, 1.4 + 0.4 * bounce, 0);
+    }
+    void dt;
+  }
+
   function tick(now: number) {
     frame = 0;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     clock += dt;
+    if (size === "studio") {
+      const target = !drive || drive.routine === "portrait" || !drive.dancing ? 1 : 0;
+      if (Math.abs(target - focus) > 0.001) { focus += (target - focus) * Math.min(1, dt * 3); placeCamera(); }
+    }
     pose(clock, dt);
     vrm!.update(dt);
     renderer.render(scene, camera);
@@ -230,7 +344,7 @@ async function createScene(): Promise<Nova3DScene> {
   }
 
   function schedule() {
-    const running = host && visible && document.visibilityState === "visible" && (!reduced.matches || state.gesture);
+    const running = host && visible && document.visibilityState === "visible" && (!reduced.matches || state.gesture || drive?.mood);
     if (running && !frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     if (!running && frame) { cancelAnimationFrame(frame); frame = 0; }
   }
@@ -265,6 +379,10 @@ async function createScene(): Promise<Nova3DScene> {
       state.emotion = next.emotion;
       state.talking = next.talking;
       if (reduced.matches) renderOnce();
+    },
+    perform(next) {
+      drive = next;
+      schedule();
     },
     gesture(kind) {
       state.gesture = kind;

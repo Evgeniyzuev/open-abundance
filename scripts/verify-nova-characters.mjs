@@ -39,3 +39,12 @@ assert.ok(portraitFor({ key: "alina" }));
 assert.equal(portraitFor({ key: "nova" }), null);
 assert.equal(portraitFor({ key: "mark" }), null);
 console.log("portrait emotions ok");
+
+const { chooseReaction } = await import("../lib/alinaMotion.ts");
+assert.equal(chooseReaction("hello"), "wave");
+assert.equal(chooseReaction("tease"), "laugh");
+for (const action of ["hello", "tease"]) {
+  for (const previous of ["wave", "wink", "laugh", "smile"]) {
+    assert.notEqual(chooseReaction(action, previous), previous);
+  }
+}

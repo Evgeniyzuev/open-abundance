@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Laugh, Smile } from "lucide-react";
-import { animateAlina, type Reaction } from "@/lib/alinaMotion";
+import Image from "next/image";
+import { animateAlina, chooseReaction, WAVE_IMAGE, type Gesture, type Reaction } from "@/lib/alinaMotion";
 import { CHARACTER_UI, PORTRAITS, type PortraitEmotion, type PortraitSet } from "@/lib/novaCharacters";
 import NovaPortrait from "./NovaPortrait";
 
@@ -15,7 +15,7 @@ type Props = {
   locale: string;
 };
 
-function LiveFace({ set, reaction }: { set: PortraitSet; reaction: Reaction }) {
+function LiveFace({ set, reaction, interactive }: { set: PortraitSet; reaction: Reaction; interactive: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<ReturnType<typeof animateAlina>>(undefined);
   useEffect(() => {
@@ -29,23 +29,31 @@ function LiveFace({ set, reaction }: { set: PortraitSet; reaction: Reaction }) {
     const sync = () => {
       stop();
       if (!motion.matches && window.IntersectionObserver) {
-        player.current = animateAlina(node, set, stop);
+        player.current = animateAlina(node, set, stop, interactive);
         player.current?.react(node.dataset.reaction as Reaction);
       }
     };
     sync();
     motion.addEventListener("change", sync);
     return () => { motion.removeEventListener("change", sync); stop(); };
-  }, [set]);
+  }, [set, interactive]);
   useEffect(() => { player.current?.react(reaction); }, [reaction]);
   return <canvas className="alina-motion" width={640} height={960} ref={canvas} data-reaction={reaction} aria-hidden="true" />;
 }
 
 export default function AlinaPortrait({ set, emotion, talking, size, active, locale }: Props) {
-  const [preview, setPreview] = useState<{ value: Reaction } | null>(null);
+  const [preview, setPreview] = useState<{ action: Gesture; value: Reaction } | null>(null);
+  const last = useRef<{ time: number; value: Reaction } | null>(null);
+  function play(action: Gesture) {
+    const now = performance.now();
+    const previous = last.current;
+    const value = chooseReaction(action, previous && now - previous.time < 30000 ? previous.value : undefined);
+    last.current = { time: now, value };
+    setPreview({ action, value });
+  }
   useEffect(() => {
     if (!preview) return;
-    const timer = window.setTimeout(() => setPreview(null), preview.value === "laugh" ? 2130 : 1640);
+    const timer = window.setTimeout(() => setPreview(null), preview.value === "laugh" ? 2130 : preview.value === "wave" ? 1910 : 1640);
     return () => window.clearTimeout(timer);
   }, [preview]);
   if (set !== PORTRAITS.alina || !active) return <NovaPortrait {...{ set, emotion, talking, size }} />;
@@ -53,13 +61,15 @@ export default function AlinaPortrait({ set, emotion, talking, size, active, loc
   const labels = CHARACTER_UI[locale === "ru" ? "ru" : "en"];
   return (
     <div className={`nova-portrait nova-portrait-${size} alina-stage`}>
-      <NovaPortrait set={set} emotion={face} talking={talking} size={size} />
-      {!talking && (face === "calm" || face === "smile" || face === "laugh") &&
-        <LiveFace set={set} reaction={face} />}
+      <NovaPortrait set={set} emotion={face === "wink" || face === "wave" ? "smile" : face} talking={talking} size={size} />
+      {face === "wave" && <Image src={WAVE_IMAGE} alt="" width={640} height={960} unoptimized />}
+      {face === "wink" && <Image src={set.blink} alt="" width={640} height={960} unoptimized style={{clipPath:"inset(0 49% 0 0)"}} />}
+      {!talking && (face === "calm" || face === "smile" || face === "laugh" || face === "wave" || face === "wink") &&
+        <LiveFace set={set} reaction={face} interactive={size === "hero"} />}
       {size === "hero" && (
         <div className="alina-actions">
-          <button type="button" aria-label={labels.smile} title={labels.smile} aria-pressed={face === "smile"} onClick={() => setPreview({value:"smile"})}><Smile size={21}/></button>
-          <button type="button" aria-label={labels.laugh} title={labels.laugh} aria-pressed={face === "laugh"} onClick={() => setPreview({value:"laugh"})}><Laugh size={21}/></button>
+          <button type="button" data-active={preview?.action === "hello"} onClick={() => play("hello")}>{labels.hello} 👋</button>
+          <button type="button" data-active={preview?.action === "tease"} onClick={() => play("tease")}>{labels.tease} 😜</button>
         </div>
       )}
     </div>

@@ -350,9 +350,9 @@
 .nova-home .alina-stage > .nova-portrait, .ai-chat-top .alina-stage > .nova-portrait { height: 100%; width: 100%; margin: 0; }
 .alina-motion { opacity: 0; object-fit: cover; object-position: center 20%; pointer-events: none; }
 .nova-portrait-strip .alina-motion { object-position: center 22%; }
-.alina-actions { position: absolute; bottom: 10px; inset-inline-end: 10px; display: flex; gap: 6px; }
+.alina-actions { position: absolute; bottom: 9px; inset-inline: 5px; display: flex; justify-content: center; gap: 7px; }
 .alina-actions button {
-  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
+  min-height: 42px; padding: 6px clamp(8px, 3vw, 16px); border-radius: 24px; font: inherit; font-size: 14px; font-weight: 600;
   color: white; background: #351e16b8; border: 1px solid #fff6; cursor: pointer; touch-action: manipulation;
 }
-.alina-actions button[aria-pressed=true] { background: #ffebc5; color: #522b16; }
+.alina-actions button[data-active=true] { background: #ffebc5; color: #522b16; }

@@ -17,6 +17,7 @@ import {
 } from "./settlement";
 import { MAX_LEVEL, sea, slots, HOME_SIZE, band, worldRadius } from "./sea";
 import { wildlife } from "./wildlife";
+import { boat } from "./boat";
 
 const themes = [
   [
@@ -136,6 +137,7 @@ export function mountIslands(
   }
   const ocean = sea(scene),
     life = wildlife(scene, tier === "low", reduced);
+  const ship = boat(scene, soft, reduced);
   const shore = new T.PlaneGeometry(2, 2);
   const shapes = new Map();
   const waterfall = new T.BoxGeometry(1, 1, 1);
@@ -737,6 +739,7 @@ export function mountIslands(
     const focus = selected ?? islands[0];
     const extent = Math.max(dist * 6, controls.target.length() + dist * 3);
     ocean.update(t, radius, extent, night ? 1 : 0);
+    ship.update(t, radius, night ? 1 : 0, dist);
     life.update(
       focus,
       t,

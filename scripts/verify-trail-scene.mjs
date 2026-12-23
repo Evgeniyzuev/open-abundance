@@ -6,6 +6,8 @@ import {
 } from "../lib/trailScene.ts";
 import { BROOK_QUEST_ID, questRowsFromApi, buildLadder, farewellLadder, ladderSignature, ladderSlots, padTagsFor, trailSceneKey } from "../lib/trailLadder.ts";
 import { TRAIL_MARK_KEY, TRAIL_PARK_LIMIT_MS, decideTrail, newTrailId, readTrailMark, trailMarked } from "../lib/trailReturn.ts";
+import { bloomOf, bloomStage } from "../lib/wishBloom.ts";
+import { islandPoints } from "../lib/islandPoints.ts";
 import { CLEARED_DAYS, obstacleName, parseObstacle, settleObstacle } from "../lib/trailObstacle.ts";
 import { EMPTY_TRAIL_STATE, cleanTrailState, mergeTrailState, sameTrailState } from "../lib/trailSync.ts";
 import { TRAIL_ITEMS } from "../lib/trailPack.ts";
@@ -784,4 +786,25 @@ console.log("Live Core, signs and crowded quest terraces OK");
   assert.deepEqual(parseObstacle(JSON.stringify(first.state)), first.state);
   for (const raw of [null, "", "x", "{}", '{"name":1,"since":2}']) assert.equal(parseObstacle(raw), null);
   console.log("Trail obstacle OK");
+}
+
+{
+  // A wish blooms with the person's own steps toward it; other wishes' tasks, deleted tasks and plain tasks do not count.
+  const tasks = [
+    { plan: { wishId: "w1" }, subtasks: ["a", "b", "c", "d"], doneSubtasks: [0, 2, 2], completed: false },
+    { plan: { wishId: "w1" }, subtasks: [], completed: true },
+    { plan: { wishId: "w2" }, subtasks: ["x"], doneSubtasks: [0] },
+    { plan: { wishId: "w1" }, subtasks: ["gone"], doneSubtasks: [0], deleted: true },
+    { subtasks: ["no wish"], doneSubtasks: [0] }
+  ];
+  assert.equal(bloomOf(tasks, "w1"), 3 / 5, "2 of 4 steps (a repeat is one) and the finished plain task");
+  assert.equal(bloomOf(tasks, "w2"), 1);
+  assert.equal(bloomOf(tasks, "w3"), 0);
+  assert.equal(bloomOf([{ plan: { wishId: "w1" }, subtasks: ["a"], doneSubtasks: [0, 5] }], "w1"), 1, "never above one");
+  assert.deepEqual([0, 0.2, 0.5, 1].map((f) => bloomStage(f, false)), ["seed", "sprout", "bud", "bloom"]);
+  assert.equal(bloomStage(0, true), "bloom", "a fulfilled wish is in bloom");
+  const points = islandPoints([{ id: "w1", title: "Мастерская", level: 3, done: false }], [], { w1: 0.6 });
+  assert.equal(points[0].bloom, 0.6);
+  assert.equal(islandPoints([{ id: "w9", title: "Другое", level: 3, done: false }], [])[0].bloom, 0);
+  console.log("Wish bloom OK");
 }

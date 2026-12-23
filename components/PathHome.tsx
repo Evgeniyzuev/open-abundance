@@ -2,6 +2,8 @@
 
 import NovaSeason from "./NovaSeason";
 import { islandPoints, type IslandWish } from "@/lib/islandPoints";
+import { getTasks } from "@/lib/tasksStore";
+import { bloomOf } from "@/lib/wishBloom";
 import PathHomeSky from "@/components/PathHomeSky";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -106,7 +108,18 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const [selected, setSelected] = useState<Star | null>(null);
   const [chestOpen, setChestOpen] = useState(false);
   const [islandOwner, setIslandOwner] = useState<string | null>(null);
-  const points = useMemo(() => islandPoints(mapData?.islandWishes ?? [], rows ?? []), [rows, mapData]);
+  // How far the person's own steps toward each wish are done (tasks of this device that keep the wish id): the wish blooms on the islands.
+  const [bloom, setBloom] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const wishes = mapData?.islandWishes ?? [];
+    if (!wishes.length) return;
+    let alive = true;
+    void getTasks().then((tasks) => {
+      if (alive) setBloom(Object.fromEntries(wishes.map((item) => [item.id, bloomOf(tasks, item.id)])));
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [mapData, islandOwner]);
+  const points = useMemo(() => islandPoints(mapData?.islandWishes ?? [], rows ?? [], bloom), [rows, mapData, bloom]);
   const [trailOpen, setTrailOpen] = useState(false);
   const taskTakenOnTrail = useRef(false);
   const router = useRouter();

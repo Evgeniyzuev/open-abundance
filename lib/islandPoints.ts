@@ -16,15 +16,19 @@ export type IslandPoint = IslandWish & {
   kind: "wish" | "task";
   active?: boolean;
   restricted?: boolean;
+  /** 0..1: how far the person's own steps toward this wish are done (wishes only). */
+  bloom?: number;
 };
 
 export function islandPoints(
   wishes: IslandWish[],
   challenges: (JourneyChallenge & { user_challenge_active?: boolean | null })[],
+  bloom: Record<string, number> = {},
 ): IslandPoint[] {
   const points: IslandPoint[] = wishes.map((wish) => ({
     ...wish,
     kind: "wish",
+    bloom: bloom[wish.id] ?? 0,
   }));
   for (const row of challenges) {
     points.push({

@@ -25,7 +25,17 @@ export function personalMap(root, profile, islands, level, focus, reset) {
   range.replaceChildren();
   const choices = new Map();
   let current = null;
-  const symbol = (p) => (p.kind === "wish" ? "♥" : "⚑");
+  // A wish grows with the person's own steps toward it: ♥ seed, then sprout, bud, bloom.
+  const symbol = (p) =>
+    p.kind !== "wish"
+      ? "⚑"
+      : p.bloom >= 1
+        ? "🌸"
+        : p.bloom >= 0.5
+          ? "🌷"
+          : p.bloom > 0
+            ? "🌱"
+            : "♥";
   const groups = arrange(profile.points);
   const controls = [];
   for (const kind of ["wish", "task"]) {

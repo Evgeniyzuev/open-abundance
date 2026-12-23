@@ -80,6 +80,8 @@ export default function ProjectReviewSheet({ wishId, wishTitle, onClose }: { wis
       description: "",
       subtasks: review.steps,
       schedule: { type: "once", date: todayKey() },
+      // The wish id lets the wish bloom on the islands as these steps are ticked off.
+      plan: { wishId },
       syncStatus: "local"
     });
     setStepsAdded(true);

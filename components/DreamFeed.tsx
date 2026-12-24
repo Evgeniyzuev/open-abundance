@@ -10,7 +10,7 @@ import { DREAM_GOAL, DREAM_OBSTACLES, DREAM_STORAGE, dreamDeck, dreamLevelForCor
 import { dailyDreamIdeas } from "@/lib/freeDreams";
 import { freeDreamDeck, DREAM_MAP_STORAGE, DREAM_ROUND_PROOF, DREAM_STEP_EVENT, dreamRoundDef, dreamRoundDeck, dreamStepFor, dreamUnlockPrompt, emptyDreamState, roundUi, type DreamTodayStep, sphereOfCategory, type DreamAiCard, type DreamSphere, type DreamState } from "@/lib/dreamRounds";
 import { lifeQuestMotives, LIFE_STORAGE } from "@/lib/lifeChoices";
-import { CHARACTER_STORAGE_KEY, characterView, parseCharacterChoice, portraitFor, type CharacterChoice } from "@/lib/novaCharacters";
+import { DEFAULT_CHARACTER, CHARACTER_STORAGE_KEY, characterView, parseCharacterChoice, portraitFor, type CharacterChoice } from "@/lib/novaCharacters";
 import { OPEN_AI_PROMPT_EVENT } from "@/lib/noteAiClient";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
@@ -72,11 +72,11 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
   const proofRecorded = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [character, setCharacter] = useState<CharacterChoice>({ key: "nova" });
+  const [character, setCharacter] = useState<CharacterChoice>(DEFAULT_CHARACTER);
   const start = useRef<{ x: number; id: number } | null>(null);
 
   useEffect(() => {
-    try { setCharacter(parseCharacterChoice(JSON.parse(window.localStorage.getItem(CHARACTER_STORAGE_KEY) ?? "null"))); } catch { /* Nova */ }
+    try { const raw = window.localStorage.getItem(CHARACTER_STORAGE_KEY); if (raw) setCharacter(parseCharacterChoice(JSON.parse(raw))); } catch { /* Nova */ }
     trackProductEvent("dream_feed_opened", { round });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
   }, []);

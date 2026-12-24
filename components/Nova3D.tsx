@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import AlinaActions from "./AlinaActions";
+import type { PlayingClip } from "@/lib/alinaVoice";
 import { Maximize2 } from "lucide-react";
 import type { PortraitEmotion } from "@/lib/novaCharacters";
 import type { Nova3DScene, Nova3DSize } from "@/lib/nova3d";
@@ -15,11 +17,12 @@ type Props = {
   /** Shown while the model loads; also the answer for weak devices (onFail). */
   fallback: ReactNode;
   onFail: () => void;
-  labels?: { hello: string; tease: string };
+  locale: string;
 };
 
 /** Trial 3D Nova (VRM). three.js and the model load only when this mounts, so the 2D chat pays nothing. */
-export default function Nova3D({ size, emotion, talking, listening, fallback, onFail, labels, onExpand, expandLabel }: Props) {
+export default function Nova3D({ size, emotion, talking, listening, fallback, onFail, locale, onExpand, expandLabel }: Props) {
+  const clip = useRef<PlayingClip | null>(null);
   const down = useRef<{x: number; y: number} | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<Nova3DScene | null>(null);
@@ -43,7 +46,7 @@ export default function Nova3D({ size, emotion, talking, listening, fallback, on
     return scene.attach(host.current, size);
   }, [scene, size]);
 
-  useEffect(() => { scene?.set({ emotion, talking, listening }); }, [scene, emotion, talking, listening]);
+  useEffect(() => { scene?.set({ emotion, talking, listening, mouth: () => clip.current?.mouth() ?? 0 }); }, [scene, emotion, talking, listening]);
 
   return (
     <div className={`nova-portrait nova-portrait-${size} nova3d-stage`} data-ready={Boolean(scene)}>
@@ -55,12 +58,9 @@ export default function Nova3D({ size, emotion, talking, listening, fallback, on
           const start = down.current;
           if (!e.detail || !start || Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) onExpand();
         }}><Maximize2 size={18} /></button>}
-      {scene && size === "hero" && labels ? (
-        <div className="alina-actions">
-          <button type="button" onClick={() => scene.gesture("wave")}>{labels.hello} 👋</button>
-          <button type="button" onClick={() => scene.gesture("wink")}>{labels.tease} 😜</button>
-        </div>
-      ) : null}
+      {scene && size === "hero" && (
+        <AlinaActions locale={locale} clip={clip} onGesture={action => scene.gesture(action === "hello" ? "wave" : "wink")} />
+      )}
     </div>
   );
 }

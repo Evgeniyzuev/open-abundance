@@ -116,3 +116,52 @@ sound.testTrailSound();
 assert.equal(notes, 5);
 assert.equal(line, previousLine, "tone must not trigger speech");
 console.log("Nova voice smoke test passed");
+
+// Real recording files, simulated iOS media clock. No microphone or network.
+{
+  const { existsSync } = await import("node:fs");
+  const { DEFAULT_CHARACTER, parseCharacterChoice } = load("lib/novaCharacters.ts");
+  const { alinaGreetings } = load("lib/secretary.ts");
+  assert.equal(DEFAULT_CHARACTER.key, "alina");
+  for (const key of ["nova", "mark", "alina"]) assert.equal(parseCharacterChoice({ key }).key, key);
+  let media;
+  const clips = new Set();
+  const original = globalThis.Audio;
+  globalThis.Audio = class {
+    constructor(url) {
+      media = this;
+      assert.ok(existsSync("public" + url), url);
+      clips.add(url);
+      this.currentTime = 0;
+    }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  };
+  try {
+    const { playAlinaClip } = load("lib/alinaVoice.ts", { "./ui/sound": sound });
+    for (const name of ["hello1","hello2","hello3","tease1","tease2","tease3"]) {
+      const results = [];
+      const clip = playAlinaClip(name, failed => results.push(failed));
+      let peak = 0;
+      for (let i = 0; i < 60; i++) {
+        media.currentTime = i / 20;
+        peak = Math.max(peak, clip.mouth());
+      }
+      assert.ok(peak > .5 && peak <= 1);
+      const late = media.onended;
+      clip.stop();
+      late();
+      assert.equal(media.paused, true);
+      assert.equal(clip.mouth(), 0);
+      assert.deepEqual(results, []);
+    }
+    for (const greeting of Object.values(alinaGreetings)) {
+      const results = [];
+      playAlinaClip(greeting.clip, failed => results.push(failed));
+      media.onended();
+      assert.deepEqual(results, [false]);
+    }
+    assert.equal(clips.size, 9);
+  } finally { globalThis.Audio = original; }
+  console.log("Alina default, explicit choices, clip files, playback clock and interruption verified");
+}

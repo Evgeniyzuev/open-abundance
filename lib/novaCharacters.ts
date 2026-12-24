@@ -28,6 +28,7 @@ type Preset = {
   voice: string;
 };
 
+export const DEFAULT_CHARACTER: CharacterChoice = { key: "alina" };
 export const CHARACTER_STORAGE_KEY = "oa.nova.character.v1";
 export const OWN_FIELD_MAX = 160;
 export const OWN_NAME_MAX = 30;
@@ -140,7 +141,11 @@ export const CHARACTER_UI: Record<"ru" | "en", Record<string, string>> = {
   ru: {
     title: "Каким будет собеседник",
     description: "Нова может говорить в образе наставника или твоего персонажа. Правила и знания те же, меняются голос и манера.",
-    nova: "Нова",
+    nova: "Лисичка",
+    sound: "Голос Алины",
+    audioError: "Не удалось включить голос",
+    ownHelp: "Выбери портрет и задай характер. Настройки сохраняются на этом устройстве.",
+    done: "Готово",
     alina: "Алина",
     hello: "Привет",
     tease: "Подразнить",
@@ -161,7 +166,11 @@ export const CHARACTER_UI: Record<"ru" | "en", Record<string, string>> = {
   en: {
     title: "Who you talk to",
     description: "Nova can speak as a mentor or as your own character. Same rules and knowledge, different voice and manner.",
-    nova: "Nova",
+    nova: "Fox",
+    sound: "Alina’s voice",
+    audioError: "Could not play audio",
+    ownHelp: "Choose a portrait and personality. Your settings are saved on this device.",
+    done: "Done",
     alina: "Alina",
     hello: "Hello",
     tease: "Tease",

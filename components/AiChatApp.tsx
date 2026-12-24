@@ -10,7 +10,7 @@ import AlinaPortrait from "@/components/AlinaPortrait";
 import { useNovaVoice } from "@/components/useNovaVoice";
 import Nova3D from "@/components/Nova3D";
 import NovaPortrait from "@/components/NovaPortrait";
-import { CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, emotionForReply, lookLabel, parseCharacterChoice, portraitFor, type PortraitEmotion, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
+import { DEFAULT_CHARACTER, CHARACTER_STORAGE_KEY, CHARACTER_UI, OWN_FIELD_MAX, OWN_LOOKS, OWN_NAME_MAX, characterView, emotionForReply, lookLabel, parseCharacterChoice, portraitFor, type PortraitEmotion, type CharacterChoice, type CharacterKey, type OwnCharacter } from "@/lib/novaCharacters";
 import {
   NOVA_NAME,
   SUGGESTED_PROMPTS,
@@ -124,9 +124,9 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [memoryCandidate, setMemoryCandidate] = useState<string | null>(null);
   const [soundsOn, setSoundsOn] = useState(false);
-  const [character, setCharacter] = useState<CharacterChoice>({ key: "nova" });
+  const [character, setCharacter] = useState<CharacterChoice>(DEFAULT_CHARACTER);
   const [ownDraft, setOwnDraft] = useState<OwnCharacter>({ name: "", temper: "", behaviour: "", manners: "", habits: "", look: "nova" });
-  const characterRef = useRef<CharacterChoice>({ key: "nova" });
+  const characterRef = useRef<CharacterChoice>(DEFAULT_CHARACTER);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -172,7 +172,9 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const lastAssistant = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.content ?? "", [messages]);
   const [portraitEmotion, setPortraitEmotion] = useState<PortraitEmotion>("calm");
   // Trial 3D Nova (VRM): off by default, switched by the 3D button on the hero or ?nova3d=1|0; weak devices fall back.
-  const [nova3d, setNova3d] = useState(false);
+  const [prefer3d, setNova3d] = useState(false);
+  const nova3d = prefer3d && Boolean(portrait);
+  const editor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {
       const flag = new URLSearchParams(window.location.search).get("nova3d");
@@ -223,10 +225,12 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     if (key === "own") {
       const draft = { ...ownDraft, name: ownDraft.name || (locale === "ru" ? "Мой герой" : "My hero") };
       setOwnDraft(draft);
+      requestAnimationFrame(() => editor.current?.scrollIntoView({ block: "nearest" }));
       saveCharacter(parseCharacterChoice({ key: "own", own: draft }), draft);
       return;
     }
     saveCharacter({ key }, ownDraft);
+    setSettingsOpen(false);
   }, [locale, ownDraft, saveCharacter]);
 
   const editOwn = useCallback((field: keyof OwnCharacter, value: string) => {
@@ -947,7 +951,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
     if (nova3d) return <Nova3D size={size} emotion={isLoading ? "think" : portraitEmotion}
       talking={speaking} listening={listening} onFail={() => toggleNova3d(false)}
       onExpand={onExpand} expandLabel={t("ai.chat.voice.expand")} fallback={still}
-      labels={{ hello: personaUi.hello, tease: personaUi.tease }} />;
+      locale={locale} />;
     return portrait ? <AlinaPortrait active={active} onExpand={onExpand} locale={locale} set={portrait}
       emotion={speaking ? "calm" : isLoading ? "think" : portraitEmotion} talking={speaking} size={small} /> : still;
   };
@@ -1054,6 +1058,48 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             </button>
           </div>
 
+          <div className="ai-chat-settings-section ai-chat-character">
+            <strong>{personaUi.title}</strong>
+            <small>{personaUi.description}</small>
+            <a className="ai-chat-openrouter-link" href={locale === "ru" ? "/nova-studio" : "/nova-studio?lang=en"}>{locale === "ru" ? "Студия Новы · 3D, мимика и танцы" : "Nova Studio · 3D, expressions and dance"}</a>
+            <div className="ai-chat-character-grid" role="radiogroup" aria-label={personaUi.title}>
+              {(["alina", "mark", "nova", "own"] as CharacterKey[]).map((key) => {
+                const view = characterView(key === "own" ? { key: "own", own: { ...ownDraft, name: ownDraft.name || personaUi.own } } : { key }, locale);
+                return (
+                  <button key={key} type="button" role="radio" aria-checked={character.key === key} className="ai-chat-character-option" onClick={() => pickCharacter(key)}>
+                    <Image src={view.avatar} alt="" width={48} height={48} />
+                    <span>{personaUi[key]}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {character.key === "own" ? (
+              <div ref={editor} className="ai-chat-character-own">
+                <small>{personaUi.ownHelp}</small>
+                <label className="ai-chat-field"><span>{personaUi.name}</span><input type="text" value={ownDraft.name} maxLength={OWN_NAME_MAX} onChange={(event) => editOwn("name", event.target.value)} /></label>
+                <span className="ai-chat-character-look-label">{personaUi.look}</span>
+                <div className="ai-chat-character-looks">
+                  {OWN_LOOKS.map((look) => (
+                    <button key={look} type="button" aria-pressed={ownDraft.look === look} className="ai-chat-character-option" onClick={() => editOwn("look", look)}>
+                      <Image src={characterView({ key: look }, locale).avatar} alt="" width={40} height={40} />
+                      <span>{lookLabel(look, locale)}</span>
+                    </button>
+                  ))}
+                </div>
+                {(["temper", "behaviour", "manners", "habits"] as const).map((field) => (
+                  <label className="ai-chat-field" key={field}><span>{personaUi[field]}</span><input type="text" value={ownDraft[field]} maxLength={OWN_FIELD_MAX} placeholder={personaUi[`${field}Hint`]} onChange={(event) => editOwn(field, event.target.value)} /></label>
+                ))}
+                <button type="button" className="primary-button" disabled={!ownDraft.name.trim()} onClick={() => {
+                  const parsed = parseCharacterChoice({ key: "own", own: ownDraft });
+                  if (!parsed.own) return;
+                  setOwnDraft(parsed.own);
+                  saveCharacter(parsed, parsed.own);
+                  setSettingsOpen(false);
+                }}>{personaUi.done}</button>
+              </div>
+            ) : null}
+          </div>
+
           <div className="ai-chat-settings-section ai-chat-preferences">
             <div className="ai-chat-preference-row">
               <div>
@@ -1098,40 +1144,6 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
               <div><strong>{t("ai.chat.sound.title")}</strong><small>{t("ai.chat.sound.description")}</small></div>
               <button className="ai-chat-icon-btn" type="button" onClick={toggleSounds} aria-pressed={soundsOn} aria-label={t("ai.chat.sound.toggle")}>{soundsOn ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
             </div>
-          </div>
-
-          <div className="ai-chat-settings-section ai-chat-character">
-            <strong>{personaUi.title}</strong>
-            <small>{personaUi.description}</small>
-            <a className="ai-chat-openrouter-link" href={locale === "ru" ? "/nova-studio" : "/nova-studio?lang=en"}>{locale === "ru" ? "Студия Новы · 3D, мимика и танцы" : "Nova Studio · 3D, expressions and dance"}</a>
-            <div className="ai-chat-character-grid" role="radiogroup" aria-label={personaUi.title}>
-              {(["nova", "alina", "mark", "own"] as CharacterKey[]).map((key) => {
-                const view = characterView(key === "own" ? { key: "own", own: { ...ownDraft, name: ownDraft.name || personaUi.own } } : { key }, locale);
-                return (
-                  <button key={key} type="button" role="radio" aria-checked={character.key === key} className="ai-chat-character-option" onClick={() => pickCharacter(key)}>
-                    <Image src={view.avatar} alt="" width={48} height={48} />
-                    <span>{personaUi[key]}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {character.key === "own" ? (
-              <div className="ai-chat-character-own">
-                <label className="ai-chat-field"><span>{personaUi.name}</span><input type="text" value={ownDraft.name} maxLength={OWN_NAME_MAX} onChange={(event) => editOwn("name", event.target.value)} /></label>
-                {(["temper", "behaviour", "manners", "habits"] as const).map((field) => (
-                  <label className="ai-chat-field" key={field}><span>{personaUi[field]}</span><input type="text" value={ownDraft[field]} maxLength={OWN_FIELD_MAX} placeholder={personaUi[`${field}Hint`]} onChange={(event) => editOwn(field, event.target.value)} /></label>
-                ))}
-                <span className="ai-chat-character-look-label">{personaUi.look}</span>
-                <div className="ai-chat-character-looks">
-                  {OWN_LOOKS.map((look) => (
-                    <button key={look} type="button" aria-pressed={ownDraft.look === look} className="ai-chat-character-option" onClick={() => editOwn("look", look)}>
-                      <Image src={characterView({ key: look }, locale).avatar} alt="" width={40} height={40} />
-                      <span>{lookLabel(look, locale)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
           </div>
 
           <div className="ai-chat-mode-grid" aria-label={t("ai.openrouter.settings.mode")}>
@@ -1237,8 +1249,8 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
               {persona.heroBlink ? <Image className="ai-chat-hero-character ai-chat-hero-blink" src={persona.heroBlink} alt="" width={640} height={960} /> : null}
             </div>
           )}
-          <button type="button" className="nova3d-toggle" aria-pressed={nova3d} onClick={() => toggleNova3d(!nova3d)}
-            title={locale === "ru" ? (nova3d ? "Вернуть портрет" : "Попробовать 3D") : (nova3d ? "Back to portrait" : "Try 3D")}>{nova3d ? "2D" : "3D"}</button>
+          {portrait && <button type="button" className="nova3d-toggle" aria-pressed={nova3d} onClick={() => toggleNova3d(!nova3d)}
+            title={locale === "ru" ? (nova3d ? "Вернуть портрет" : "Попробовать 3D") : (nova3d ? "Back to portrait" : "Try 3D")}>{nova3d ? "2D" : "3D"}</button>}
           <h1 className="ai-chat-empty-title">{shownName}</h1>
           {!persona.isNova && <p className="ai-chat-character-note">{personaUi.kicker}</p>}
         </div>}

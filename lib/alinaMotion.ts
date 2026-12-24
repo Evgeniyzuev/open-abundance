@@ -5,7 +5,7 @@ import type { PortraitSet } from "./novaCharacters";
 const vert='attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}'
 const frag=`precision highp float;
 uniform sampler2D calm,smile,laugh,blink,greeting,handMask,tease;
-uniform float time,s,l,b,j,wink,wave,angle,tongue;
+uniform float time,s,l,b,j,wink,wave,angle,tongue,speech;
 vec2 uv(vec2 p){return p/vec2(640.,960.);}
 float zone(vec2 q,vec2 c,vec2 r){return 1.-smoothstep(.72,1.,length((q-c)/r));}
 void main(){
@@ -52,6 +52,10 @@ vec3 c1=texture2D(smile,uv(u)).rgb;
 vec3 c2=texture2D(laugh,uv(v)).rgb;
 vec3 expr=mix(c0,c1,mix(a,m,mouth));
 expr=mix(expr,c2,mix(h,shut,eyes));
+if(speech>0.){
+  float lips=zone(q,vec2(347.,304.),vec2(46.,29.));
+  expr=mix(expr,mix(c1,c2,speech),lips*min(1.,speech*2.));
+}
 if(tongue>0.){
   float lips=zone(q,vec2(347.,306.),vec2(47.,31.));
   vec2 lipUV=q+vec2(0.,max(q.y-302.,0.)*.65*(1.-tongue));
@@ -100,7 +104,7 @@ export function chooseReaction(action: Gesture, previous?: Reaction): Reaction {
 }
 const smooth = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
 
-export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed: () => void, interactive = false) {
+export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed: () => void, interactive = false, mouthLevel: () => number = () => 0) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
   if (!gl) return;
   const program = gl.createProgram();
@@ -138,7 +142,7 @@ export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed
   const position = gl.getAttribLocation(program, "v");
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-  const uniforms = ["time","s","l","b","j","wink","wave","angle","tongue"].map(name => gl.getUniformLocation(program, name));
+  const uniforms = ["time","s","l","b","j","wink","wave","angle","tongue","speech"].map(name => gl.getUniformLocation(program, name));
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     if (now - last < 32) return;
@@ -157,7 +161,7 @@ export function animateAlina(canvas: HTMLCanvasElement, set: PortraitSet, failed
     tongue = target === "tongue" ? smooth((age-.29)/.14)*(1-smooth((age-1.11)/.18)) : from.tongue*(1-smooth(age/.12));
     const distance = Math.min(Math.abs(time%7.3-1.33), Math.abs(time%7.3-4.79));
     const blink = (1-smooth((distance-.034)/.063))*(1-smooth(laugh*6))*(target === "wink" ? 0 : 1);
-    [time,smile,laugh,blink,bounce,wink,wave,angle,tongue].forEach((value,i) => gl.uniform1f(uniforms[i],value));
+    [time,smile,laugh,blink,bounce,wink,wave,angle,tongue,mouthLevel()].forEach((value,i) => gl.uniform1f(uniforms[i],value));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     canvas.style.opacity = "1";
   };

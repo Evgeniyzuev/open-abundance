@@ -129,3 +129,14 @@ export const audioTest = {
     error: "Speech did not start. Try another voice or open this page in Safari.",
   },
 };
+
+// Separate from editable drafts. The user can see exactly what the recording will say.
+export const alinaGreetings = {
+  hello: { clip: "meet", text: "Привет! Я Алина." },
+  join: { clip: "join", text: "Привет! Я Алина. А можно к вам?" },
+  ask: { clip: "cup", text: "Привет! Я Алина. Тут кое-кто хочет позвать тебя на кофе. Пойдёшь?" },
+} as const;
+export const recordingUi = {
+  ru: { title: "Алина · ИИ", error: "Не удалось воспроизвести запись. Проверь подключение." },
+  en: { title: "Alina · AI", error: "Could not play the recording. Check your connection." },
+};

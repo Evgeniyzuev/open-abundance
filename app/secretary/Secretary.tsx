@@ -1,6 +1,7 @@
 "use client";
 import { playLocalSpeech, preferredVoice, rememberVoice, watchVoices } from "@/lib/localSpeech";
 import { testTrailSound } from "@/lib/ui/sound";
+import { playAlinaClip } from "@/lib/alinaVoice";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import {
-  audioTest,
+  alinaGreetings, recordingUi, audioTest,
   availableVoices,
   lines,
   readScene,
@@ -39,6 +40,7 @@ export default function Secretary() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceId, setVoiceId] = useState("");
+  const [recording, setRecording] = useState<"idle" | "playing" | "failed">("idle");
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState<string>("");
@@ -60,6 +62,24 @@ export default function Secretary() {
       session.cancel();
     }
     setSpeaking(false);
+    setRecording("idle");
+  }
+  function playGreeting() {
+    if (live.current) return stop();
+    setError(false);
+    const session = { cancel: () => {} };
+    live.current = session;
+    setRecording("playing");
+    try {
+      session.cancel = playAlinaClip(alinaGreetings[scene].clip, failed => {
+        if (live.current !== session) return;
+        live.current = null;
+        setRecording(failed ? "failed" : "idle");
+      }).stop;
+    } catch {
+      stop();
+      setRecording("failed");
+    }
   }
   function reset() {
     stop();
@@ -164,10 +184,10 @@ export default function Secretary() {
             </p>
           </div>
           <Image
-            src="/nova-fox-robot.webp"
+            src="/characters/alina-face.webp"
             alt=""
             width={120}
-            height={151}
+            height={120}
             priority
             unoptimized
           />
@@ -191,6 +211,14 @@ export default function Secretary() {
           })}
         </div>
         <section className={s.card}>
+          {lang === "ru" && !reply && <>
+            <button type="button" className={s.recording} onClick={playGreeting} disabled={speaking}>
+              {recording === "playing" ? <Square size={18} fill="currentColor" /> : <AudioLines size={22} />}
+              <span><strong>{recording === "playing" ? l("Стоп", "Stop") : recordingUi[ui].title}</strong>
+                <span lang="ru">{alinaGreetings[scene].text}</span></span>
+            </button>
+            {recording === "failed" && <p role="alert">{recordingUi[ui].error}</p>}
+          </>}
           <div className={s.tones}>
             {tones.map((name, i) => (
               <button
@@ -278,7 +306,7 @@ export default function Secretary() {
           ) : null}
           <button
             className={s.say}
-            disabled={!speaking && (!voice || empty)}
+            disabled={recording === "playing" || (!speaking && (!voice || empty))}
             onClick={() => speak()}
           >
             {speaking ? (
@@ -296,10 +324,10 @@ export default function Secretary() {
           <details className={s.diagnostic}>
             <summary>{l("Проверить звук", "Check audio")}</summary>
             <div>
-              <button type="button" disabled={speaking} onClick={testTrailSound}>
+              <button type="button" disabled={speaking || recording === "playing"} onClick={testTrailSound}>
                 {l("1. Звук Тропы", "1. Trail sound")}
               </button>
-              <button type="button" disabled={speaking || !voice} onClick={() => speak(true)}>
+              <button type="button" disabled={speaking || recording === "playing" || !voice} onClick={() => speak(true)}>
                 {audioTest[ui].label}
               </button>
             </div>

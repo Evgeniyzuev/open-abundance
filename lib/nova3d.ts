@@ -35,11 +35,11 @@ const MOOD: Record<PortraitEmotion, Partial<Record<ExpressionName, number>>> = {
 const VOWELS = ["aa", "ih", "ou", "ee", "oh"] as const;
 const EXPRESSIONS: ExpressionName[] = ["happy", "sad", "surprised", "relaxed", "angry"];
 
-type State = { emotion: PortraitEmotion; talking: boolean; listening?: boolean; gesture: Nova3DGesture; gestureAt: number };
+type State = { emotion: PortraitEmotion; talking: boolean; mouth?: () => number; listening?: boolean; gesture: Nova3DGesture; gestureAt: number };
 
 export type Nova3DScene = {
   attach(host: HTMLElement, size: Nova3DSize): () => void;
-  set(state: { emotion: PortraitEmotion; talking: boolean; listening?: boolean }): void;
+  set(state: { emotion: PortraitEmotion; talking: boolean; mouth?: () => number; listening?: boolean }): void;
   gesture(kind: Exclude<Nova3DGesture, null>): void;
   perform(drive: Nova3DPerformance | null): void;
 };
@@ -333,7 +333,10 @@ async function createScene(): Promise<Nova3DScene> {
       ease("surprised", m === "wow" ? 0.8 : 0, 8, dt);
       ease("angry", m === "focus" ? 0.35 : 0, 8, dt);
       vrm!.expressionManager?.setValue("blinkLeft", m === "wink" ? 1 : 0);
-    } else for (const v of VOWELS) ease(v, v === vowel ? vowelTarget : 0, 18, dt);
+    } else {
+      const open = still ? 0 : state.mouth?.() ?? 0;
+      for (const v of VOWELS) ease(v, open > 0 ? (v === "aa" ? open * .8 : 0) : v === vowel ? vowelTarget : 0, 18, dt);
+    }
 
     // Body: arms down from the T-pose, breathing, a slow sway; head follows emotion.
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
@@ -474,6 +477,7 @@ async function createScene(): Promise<Nova3DScene> {
     set(next) {
       state.emotion = next.emotion;
       state.talking = next.talking;
+      state.mouth = next.mouth;
       state.listening = next.listening;
       if (reduced.matches) renderOnce();
     },

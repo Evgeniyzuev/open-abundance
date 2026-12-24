@@ -728,11 +728,16 @@ function LevelUpModal({
  * through a CSS delay, so it shows up even when the page's scripts never started; at once when loading failed.
  */
 function DictionaryWait({ failed, locale }: { failed: boolean; locale: AppLocale }) {
+  // The server renders in English; the browser's language is known only after hydration, so the label switches then
+  // (rendering it in Russian at once broke hydration on «/» for every Russian-speaking guest).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const label = mounted ? RESTART_LABELS[locale] ?? RESTART_LABELS.en : RESTART_LABELS.en;
   return (
     <main aria-busy={!failed} className="startup-recovery-screen">
       <section className="startup-recovery-card" aria-live="polite">
         <span className="startup-recovery-spinner" aria-hidden="true" />
-        <a className={failed ? "startup-recovery-restart shown" : "startup-recovery-restart"} href="/">↻ {RESTART_LABELS[locale] ?? RESTART_LABELS.en}</a>
+        <a className={failed ? "startup-recovery-restart shown" : "startup-recovery-restart"} href="/">↻ {label}</a>
       </section>
     </main>
   );

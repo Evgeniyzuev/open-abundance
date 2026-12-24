@@ -32,6 +32,7 @@ import {
   type LifeStats
 } from "@/lib/lifeChoices";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
+import { hasFinishedPlayGame, readFirstScreenVariant } from "@/lib/firstScreenTest";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
 import DreamFeed from "@/components/DreamFeed";
@@ -424,6 +425,8 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
     try {
       enabled = lifeChoicesEnabled(window.location.search, (key) => window.localStorage.getItem(key), (key, value) => window.localStorage.setItem(key, value));
       if (!enabled || window.localStorage.getItem(LIFE_STORAGE.done) === "1" || window.sessionStorage.getItem(LIFE_STORAGE.closed) === "1") return;
+      // Someone who just played the game (/play) is not asked a second round of questions in a row.
+      if (hasFinishedPlayGame() || readFirstScreenVariant() === "play") return;
     } catch {
       return;
     }

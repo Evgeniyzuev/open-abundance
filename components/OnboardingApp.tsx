@@ -34,7 +34,7 @@ import { FirstStepQuest } from "@/components/QuestScenes";
 import { readLocalGuest } from "@/lib/guestIdentity";
 import { readPendingPayTo, type PendingPayTo } from "@/lib/payToLink";
 import { readAcquisitionContext, rememberAcquisitionCohort } from "@/lib/acquisition";
-import { assignFirstScreenVariant, FIRST_SCREEN_COHORT, hasFinishedPlayGame, type FirstScreenVariant } from "@/lib/firstScreenTest";
+import { assignFirstScreenVariant, FIRST_SCREEN_COHORT, hasFinishedPlayGame, isPlayAfterSignupPending, readFirstScreenVariant, type FirstScreenVariant } from "@/lib/firstScreenTest";
 import {
   clearGuestQuest,
   consumeOpenQuestsAfterAuth,
@@ -166,7 +166,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!authResolved || firstScreen !== undefined || onboardingSeen === null) return;
-    if (user || onboardingSeen !== false || readPendingPayTo() || isAuthScreenRequested()) {
+    if (user) {
+      setFirstScreen(isPlayAfterSignupPending() ? readFirstScreenVariant() : null);
+      return;
+    }
+    if (onboardingSeen !== false || readPendingPayTo() || isAuthScreenRequested()) {
       setFirstScreen(null);
       return;
     }
@@ -175,7 +179,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       pathname: window.location.pathname,
       search: window.location.search,
       acquisition: readAcquisitionContext(),
-      inTelegram: Boolean(telegram?.WebApp?.initData)
+      // Telegram's script may not be loaded yet: its launch data in the URL counts too (TelegramMiniApp decides there).
+      inTelegram: Boolean(telegram?.WebApp?.initData) || window.location.hash.includes("tgWebAppData")
     });
     if (variant) {
       rememberAcquisitionCohort(FIRST_SCREEN_COHORT[variant]);
@@ -184,7 +189,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     setFirstScreen(variant);
   }, [authResolved, firstScreen, onboardingSeen, user]);
 
-  const sendToGame = !user && firstScreen === "play" && !hasFinishedPlayGame();
+  // A guest of the game group, or a new Telegram account of it that left the game before the end.
+  const sendToGame = firstScreen === "play" && !hasFinishedPlayGame() && (!user || isPlayAfterSignupPending());
   useEffect(() => {
     if (sendToGame) window.location.replace("/play?entry=first");
   }, [sendToGame]);

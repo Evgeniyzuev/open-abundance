@@ -24,3 +24,12 @@ assert.ok(quest.note.length <= 200 && quest.note.includes(result.archetype.step.
 assert.equal(quest.wish?.title, result.wishes[0]);
 assert.equal(playGuestQuest(playResult([], "ru"), "ru").wish, undefined, "no liked cards: no wish");
 console.log("first screen test: ok");
+
+const { isEligibleTelegramStart, looksLikeReferralCode } = await import("../lib/firstScreenTest.ts");
+assert.equal(isEligibleTelegramStart(null), true, "plain Mini App open is in the test");
+assert.equal(isEligibleTelegramStart("tgads_dec"), true, "ordinary ad tag is in the test");
+assert.equal(isEligibleTelegramStart("wishmap2027"), false);
+assert.equal(isEligibleTelegramStart("lnk_abc.def"), false);
+assert.equal(isEligibleTelegramStart("aB3_x9Qz"), false, "friend's referral code keeps its entry");
+assert.equal(looksLikeReferralCode("telegram"), false);
+console.log("telegram start rules: ok");

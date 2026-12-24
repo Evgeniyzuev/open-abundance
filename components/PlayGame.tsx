@@ -30,6 +30,7 @@ import {
 import { renderPlayCard } from "@/lib/playShareCard";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { storeGuestQuest } from "@/lib/guestQuest";
+import { consumePlayAfterSignup } from "@/lib/firstScreenTest";
 import s from "./PlayGame.module.css";
 
 const STORAGE_KEY = "oa.playGame";
@@ -312,7 +313,7 @@ export default function PlayGame() {
     trackProductEvent("play_cta", { type: result.type });
     try {
       const { data } = await getBrowserSupabaseClient().auth.getSession();
-      if (!data.session) storeGuestQuest(playGuestQuest(result, locale));
+      if (!data.session || consumePlayAfterSignup()) storeGuestQuest(playGuestQuest(result, locale));
     } catch {
       // without storage or auth client the person simply answers again inside
     }

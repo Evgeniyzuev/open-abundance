@@ -6,6 +6,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import NovaPortrait from "@/components/NovaPortrait";
 import WishMap, { type WishMapStar } from "@/components/WishMap";
+import WishMapShare from "@/components/WishMapShare";
+import { readAcquisitionContext } from "@/lib/acquisition";
 import { DREAM_GOAL, DREAM_OBSTACLES, DREAM_STORAGE, dreamDeck, dreamLevelForCore, dreamLocalDay, dreamObstacleText, dreamRoutePrompt, dreamSphere, dreamUi, parseDreamRound, type DreamCard, type DreamRound } from "@/lib/dreamFeed";
 import { dailyDreamIdeas } from "@/lib/freeDreams";
 import { freeDreamDeck, DREAM_MAP_STORAGE, DREAM_ROUND_PROOF, DREAM_STEP_EVENT, dreamRoundDef, dreamRoundDeck, dreamStepFor, dreamUnlockPrompt, emptyDreamState, roundUi, type DreamTodayStep, sphereOfCategory, type DreamAiCard, type DreamSphere, type DreamState } from "@/lib/dreamRounds";
@@ -13,6 +15,7 @@ import { lifeQuestMotives, LIFE_STORAGE } from "@/lib/lifeChoices";
 import { DEFAULT_CHARACTER, CHARACTER_STORAGE_KEY, characterView, parseCharacterChoice, portraitFor, type CharacterChoice } from "@/lib/novaCharacters";
 import { OPEN_AI_PROMPT_EVENT } from "@/lib/noteAiClient";
 import { trackProductEvent } from "@/lib/productAnalytics";
+import { isWishMapYearCampaign, wishMapYearUi } from "@/lib/wishMapYear";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { playUiSound } from "@/lib/ui/sound";
 
@@ -74,10 +77,14 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
   const [error, setError] = useState<string | null>(null);
   const [character, setCharacter] = useState<CharacterChoice>(DEFAULT_CHARACTER);
   const start = useRef<{ x: number; id: number } | null>(null);
+  // «Карта желаний на 2027»: people who came by a link tagged wishmap2027 see the year and can save the map as a picture.
+  const [year, setYear] = useState(false);
 
   useEffect(() => {
     try { const raw = window.localStorage.getItem(CHARACTER_STORAGE_KEY); if (raw) setCharacter(parseCharacterChoice(JSON.parse(raw))); } catch { /* Nova */ }
-    trackProductEvent("dream_feed_opened", { round });
+    const fromYearLink = isWishMapYearCampaign(readAcquisitionContext());
+    setYear(fromYearLink);
+    trackProductEvent("dream_feed_opened", { round, wishMapYear: fromYearLink });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
   }, []);
 
@@ -454,7 +461,7 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
         <button className="dream-close" type="button" aria-label={dreamUi("close", locale)} onClick={round === 1 ? onClose : onDone}><X size={22} /></button>
         <div className="dream-board-host">{nova("smile")}</div>
         <small className="dream-board-round">{free ? roundUi(liked.length ? "saved" : "free", locale) : roundUi("roundLabel", locale, { n: round })}</small>
-        <h2 className="dream-finale-title">{liked.length ? dreamUi("boardTitle", locale) : dreamUi("empty", locale)}</h2>
+        <h2 className="dream-finale-title">{liked.length ? (year && round === 1 ? wishMapYearUi("boardTitle", locale) : dreamUi("boardTitle", locale)) : dreamUi("empty", locale)}</h2>
         {liked.length ? <p className="dream-finale-say">{dreamUi("boardSay", locale)}</p> : null}
         <div className="dream-finale-list">
           {liked.map((item) => (
@@ -491,8 +498,9 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
         {reward?.claimed ? <div className="dream-reward-burst" aria-hidden="true">✨</div> : null}
         <h2 className="dream-finale-title dream-reward-title">{dreamUi("rewardTitle", locale)}</h2>
         <p className="dream-finale-say">{reward?.claimed ? dreamUi("rewardSay", locale) : `${dreamUi("rewardSay", locale)} ${dreamUi("rewardLater", locale)}`}</p>
-        <h3 className="dream-map-title">{roundUi("map", locale)}</h3>
+        <h3 className="dream-map-title">{year ? wishMapYearUi("mapTitle", locale) : roundUi("map", locale)}</h3>
         <WishMap stars={likedStars} userLevel={userLevel} locale={locale} stepFor={stepFor} onStep={chooseStep} />
+        {year ? <WishMapShare stars={likedStars} mainTitle={mainItem?.card.title ?? null} userLevel={userLevel} locale={locale} /> : null}
         {stepChosen ? <p className="dream-map-say"><b>{roundUi("stepChosen", locale)}</b></p> : null}
         <p className="dream-map-say">{roundUi("mapSay", locale)}</p>
         <div className="dream-task">
@@ -536,7 +544,7 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
             <button className="dream-start" type="button" onClick={() => { onDone(); window.dispatchEvent(new CustomEvent(OPEN_AI_PROMPT_EVENT, { detail: { text: dreamUnlockPrompt(unlocked[0].title, unlocked[0].price, server.level, locale) } })); }}>{roundUi("unlockAsk", locale, { title: unlocked[0].title })}</button>
           </>
         ) : null}
-        <h3 className="dream-map-title">{roundUi(mapOnly ? "myMap" : "map", locale)}</h3>
+        <h3 className="dream-map-title">{year ? wishMapYearUi("mapTitle", locale) : roundUi(mapOnly ? "myMap" : "map", locale)}</h3>
         {mapStatus === "claim" && !reward ? (
           <button type="button" className="dream-start" disabled={saving} onClick={() => void collectPendingReward()}>
             {saving ? dreamUi("saving", locale) : roundUi("claim", locale)}
@@ -546,6 +554,7 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
         {mapStatus === "tomorrow" && def ? <p className="dream-map-say">{roundUi("nextTomorrow", locale, { n: round, title: def.title[locale === "ru" ? "ru" : "en"] })}</p> : null}
         {mapStatus === "done" || mapStatus === "locked" ? <p className="dream-map-say">{roundUi(mapStatus === "done" ? "seriesDone" : "locked", locale)}</p> : null}
         <WishMap stars={stars} userLevel={userLevel} locale={locale} burst={unlockIds} stepFor={stepFor} onStep={chooseStep} />
+        {year ? <WishMapShare stars={stars} mainTitle={mainItem?.card.title ?? null} userLevel={userLevel} locale={locale} /> : null}
         {stepChosen ? <p className="dream-map-say"><b>{roundUi("stepChosen", locale)}</b></p> : null}
         <p className="dream-map-say">{roundUi("mapSay", locale)}</p>
         {!mapOnly && !free ? <p className="dream-finale-say"><b>{nextDef ? roundUi("nextTomorrow", locale, { n: nextDef.round, title: nextDef.title[locale === "ru" ? "ru" : "en"] }) : roundUi("seriesDone", locale)}</b></p> : null}
@@ -606,8 +615,8 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
             <div className="dream-intro">
               <div className="dream-intro-hearts" aria-hidden="true"><Heart size={30} /><Heart size={22} /><Heart size={16} /></div>
               {def ? <small className="dream-intro-round">{roundUi("roundLabel", locale, { n: round })}</small> : null}
-              <h2>{free ? roundUi("free", locale) : def ? def.title[locale === "ru" ? "ru" : "en"] : dreamUi("introTitle", locale)}</h2>
-              <p>{free ? roundUi("freeHint", locale) : def ? say || def.text[locale === "ru" ? "ru" : "en"] : dreamUi("introText", locale)}</p>
+              <h2>{free ? roundUi("free", locale) : def ? def.title[locale === "ru" ? "ru" : "en"] : year ? wishMapYearUi("introTitle", locale) : dreamUi("introTitle", locale)}</h2>
+              <p>{free ? roundUi("freeHint", locale) : def ? say || def.text[locale === "ru" ? "ru" : "en"] : year ? wishMapYearUi("introText", locale) : dreamUi("introText", locale)}</p>
               <div className="dream-intro-hint" aria-hidden="true"><span className="dream-hand">👆</span></div>
               <span className="dream-side dream-side-left" aria-hidden="true"><ArrowLeft size={34} /><small>{dreamUi("left", locale)}</small></span>
               <span className="dream-side dream-side-right" aria-hidden="true"><ArrowRight size={34} /><small>{dreamUi("right", locale)}</small></span>

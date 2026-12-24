@@ -995,6 +995,14 @@
 .dream-map-title { margin: 10px 0 0; font-size: 1.15rem; font-weight: 900; }
 .dream-map-say { max-width: 400px; margin: 0; font-size: 0.85rem; line-height: 1.35; opacity: 0.8; }
 .wish-map { display: grid; justify-items: center; gap: 8px; width: min(100%, 360px); }
+.wish-map-save { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0; }
+.wish-map-share { position: fixed; inset: 0; z-index: 1300; display: grid; justify-items: center; align-content: center; gap: 12px; padding: 56px 18px 24px; background: rgba(10,6,18,0.96); color: #fff; text-align: center; overflow-y: auto; touch-action: auto; }
+.wish-map-share img { width: auto; max-width: min(100%, 360px); max-height: 62vh; border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+.wish-map-share p { margin: 0; max-width: 340px; color: rgba(255,255,255,0.7); font-size: 0.85rem; }
+.wish-map-share-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.wish-map-share-actions button { display: inline-flex; align-items: center; gap: 8px; }
+.wish-map-share .dream-close { position: absolute; top: max(10px, var(--safe-top, 0px)); right: 12px; }
+.wish-map-share img { -webkit-touch-callout: default; user-select: auto; }
 .wish-map svg { width: 100%; height: auto; border-radius: 50%; box-shadow: 0 0 40px rgba(143,124,240,0.35); }
 .wish-map-note { display: grid; gap: 2px; margin: 0; min-height: 40px; text-align: center; }
 .wish-map-note b { font-weight: 800; }

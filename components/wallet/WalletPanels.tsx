@@ -477,7 +477,8 @@ export function BalancePanel({
   amount,
   meta,
   locale,
-  adaptiveAmount = false
+  adaptiveAmount = false,
+  children
 }: {
   title: string;
   label: string;
@@ -485,6 +486,8 @@ export function BalancePanel({
   meta: string;
   locale: AppLocale;
   adaptiveAmount?: boolean;
+  /** Extra lines inside the card, under the date (e.g. what Core income is repaying). */
+  children?: ReactNode;
 }) {
   return (
     <section className="balance-panel">
@@ -492,6 +495,7 @@ export function BalancePanel({
       <small>{label}</small>
       <strong>{adaptiveAmount ? formatAdaptiveMoney(amount, locale) : formatMoney(amount, locale)}</strong>
       <p>{meta}</p>
+      {children}
     </section>
   );
 }

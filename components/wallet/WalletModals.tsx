@@ -458,9 +458,9 @@ export function TonWithdrawalModal({
           idempotencyKey: crypto.randomUUID()
         })
       });
-      const payload = (await response.json()) as { withdrawal?: TonWithdrawal; wallet?: WalletRow; error?: string };
+      const payload = (await response.json().catch(() => ({}))) as { withdrawal?: TonWithdrawal; wallet?: WalletRow; error?: string; code?: string };
       if (!response.ok || payload.error || !payload.withdrawal) {
-        throw new Error(payload.error ?? t("wallet.withdraw.error.create"));
+        throw new Error(payload.code === "first_withdrawal_min" ? t("wallet.withdraw.error.firstMin") : payload.error ?? t("wallet.withdraw.error.create"));
       }
       setWithdrawal(payload.withdrawal);
       if (payload.wallet) await onSuccess(payload.wallet);

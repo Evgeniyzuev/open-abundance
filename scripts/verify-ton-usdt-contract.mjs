@@ -1,5 +1,6 @@
 import fs from "node:fs";
-
+
+
 import { readWalletSource } from "./lib/splitSources.mjs";
 const migration = fs.readFileSync("supabase/migrations/20260802140000_ton_usdt_jetton_rail.sql", "utf8");
 const lib = fs.readFileSync("lib/tonUsdt.ts", "utf8");
@@ -38,10 +39,13 @@ assertIncludes(methodUi, "wallet.cryptoMethod.ton", "TON method selector");
 assertIncludes(methodUi, "wallet.cryptoMethod.usdtTon", "USDT method selector");
 assertIncludes(walletUi, "setDepositMethodOpen(true)", "deposit method selector action");
 assertIncludes(walletUi, "setWithdrawMethodOpen(true)", "withdrawal method selector action");
-const walletActionCount = (walletUi.match(/wallet-action-button/g) ?? []).length;
-// Five actions: transfer, request payment, top up, deposit, withdraw. The "request payment" button
-// (setRequestOpen) was added intentionally in e5a1618 (docs/PILOT_MONEY_FLOWS_PLAN.md section 12),
-// so the grid grew from four to five.
+const walletActionCount = (walletUi.match(/className="wallet-quick-action"/g) ?? []).length;
+// Four round actions (Dec 24 2026 redesign): top up, withdraw, send, request. Core top-up lives in the
+// big Core banner under them and P2P in its own row, so neither is duplicated in the grid.
 assertIncludes(walletUi, "setRequestOpen(true)", "payment request action");
-if (walletActionCount !== 5) throw new Error(`Wallet action grid must keep five actions, found ${walletActionCount}.`);
+assertIncludes(walletUi, "setTransferOpen(true)", "transfer action");
+assertIncludes(walletUi, "wallet.p2pRow.title", "P2P row");
+if (walletActionCount !== 4) throw new Error(`Wallet quick actions must be four, found ${walletActionCount}.`);
+// A refused withdrawal must always be shown: the error renders in the form, not only when the rail is off.
+assertIncludes(ui, 'role="alert">{error}', "USDT withdrawal error is visible in the form");
 console.log("TON USDT rail contract checks passed.");

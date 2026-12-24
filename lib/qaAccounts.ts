@@ -13,6 +13,9 @@ export const QA_USER_IDS: ReadonlySet<string> = new Set([
   "3dbbec5f-2f5a-4004-80cd-210405e24116",
   // qa-claude-5@example.com, created 2026-12-03 for walking the first entry from the dec100 ad link (Test $100).
   "3dbbec5f-2f5a-4004-80cd-210405e24117",
+  // qa-claude-6@example.com, created 2026-12-24 (public sign-up, so a random id) to show fresh-agent newcomers the
+  // screens after sign-in.
+  "69a8368f-d380-42f1-a611-d54f2d6a7f1c",
   // Demo accounts of the AI heroes Mark and Alina (lib/demoHeroes.ts), kept out of boards, nudges and analytics.
   "3dbbec5f-2f5a-4004-80cd-210405e24121",
   "3dbbec5f-2f5a-4004-80cd-210405e24122"

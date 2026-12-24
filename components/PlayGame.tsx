@@ -22,11 +22,14 @@ import {
   insightsFor,
   isRole,
   isTrait,
+  playGuestQuest,
   playResult,
   scoreAnswers,
   sharedWithFriend
 } from "@/lib/playGame";
 import { renderPlayCard } from "@/lib/playShareCard";
+import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
+import { storeGuestQuest } from "@/lib/guestQuest";
 import s from "./PlayGame.module.css";
 
 const STORAGE_KEY = "oa.playGame";
@@ -301,6 +304,21 @@ export default function PlayGame() {
     trackProductEvent("play_rated", { value, type: result?.type ?? null });
   }
 
+  // A guest's result waits on the device and goes to the new account as the first wish and the first step's answer
+  // (lib/guestQuest.ts); someone already signed in keeps their own.
+  async function goSignUp(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!result) return;
+    event.preventDefault();
+    trackProductEvent("play_cta", { type: result.type });
+    try {
+      const { data } = await getBrowserSupabaseClient().auth.getSession();
+      if (!data.session) storeGuestQuest(playGuestQuest(result, locale));
+    } catch {
+      // without storage or auth client the person simply answers again inside
+    }
+    window.location.assign(signUpHref);
+  }
+
   function onPointerDown(event: React.PointerEvent) { start.current = { x: event.clientX, y: event.clientY }; }
   function onPointerMove(event: React.PointerEvent) { if (start.current) setDrag(event.clientX - start.current.x); }
   function onPointerUp(event: React.PointerEvent) {
@@ -315,7 +333,7 @@ export default function PlayGame() {
   const progress = Math.round((Math.min(index, deck.length) / deck.length) * 100);
   const yesLabel = card?.kind === "joke" ? ui.jokeYes : card?.kind === "path" ? ui.pathYes : ui.yes;
   const noLabel = card?.kind === "joke" ? ui.jokeNo : ui.no;
-  const signUpHref = result ? `/?utm_source=play&utm_campaign=${result.type}` : "/?utm_source=play";
+  const signUpHref = result ? `/?auth=signin&utm_source=play&utm_campaign=${result.type}` : "/?auth=signin&utm_source=play";
   const savedType = saved ? playResult(saved.answers, locale, saved.missed, undefined, saved.confirmed) : null;
   const sharedTraits = result && friend.length ? sharedWithFriend([result.type, result.second], friend) : [];
   const friendLine = result && friend.length
@@ -447,7 +465,7 @@ export default function PlayGame() {
             <p>{result.archetype.step[locale]}</p>
             <div className={s.actions}>
               <button type="button" className={s.no} disabled={stepDone} onClick={() => { setStepDone(true); trackProductEvent("play_step_done", { type: result.type }); }}>{stepDone ? "✓" : ui.stepDone}</button>
-              <a className={s.yes} href={signUpHref} onClick={() => trackProductEvent("play_cta", { type: result.type })}>{ui.stepCta}</a>
+              <a className={s.yes} href={signUpHref} onClick={(event) => void goSignUp(event)}>{ui.stepCta}</a>
             </div>
             <small className={s.hint}>{ui.stepCtaHint}</small>
           </div>

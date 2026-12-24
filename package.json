@@ -163,6 +163,7 @@
     "test:core-scene": "node --experimental-strip-types scripts/verify-core-scene.mjs",
     "test:trail-scene": "node --experimental-strip-types scripts/verify-trail-scene.mjs",
     "test:trail-pack": "node --experimental-strip-types scripts/verify-trail-pack.mjs",
+    "test:first-screen": "node --experimental-strip-types scripts/verify-first-screen.mjs",
     "test:google-direct": "node --experimental-strip-types scripts/verify-google-direct.mjs",
     "test:play-game": "node --experimental-strip-types scripts/verify-play-game.mjs"
   },

@@ -291,14 +291,22 @@ export function TonUsdtWithdrawalModal({ locale, t, wallet, onClose, onSuccess }
   const amountValid = Boolean(quote && Number.isFinite(parsedAmount) && parsedAmount >= Number(quote.minAmountUsdt) && parsedAmount <= Number(quote.maxAmountUsdt));
   const balanceValid = total <= wallet.balance;
 
+  // The button stays tappable so a tap always answers: either the reason it cannot go yet, or the server's answer.
   async function createWithdrawal() {
-    if (!enabled || !amountValid || !destination.trim() || !balanceValid) return;
+    if (saving) return;
+    if (!enabled || !quote) { setError(error ?? t("wallet.usdt.withdraw.unavailable.setup")); return; }
+    if (!amount.trim()) { setError(t("wallet.usdt.withdraw.error.enterAmount", { min: quote.minAmountUsdt })); return; }
+    if (!amountValid) { setError(t("wallet.usdt.withdraw.error.amountRange", { min: quote.minAmountUsdt, max: quote.maxAmountUsdt })); return; }
+    if (!destination.trim()) { setError(t("wallet.usdt.withdraw.error.address")); return; }
+    if (!balanceValid) { setError(t("wallet.usdt.withdraw.error.insufficient")); return; }
     setSaving(true); setError(null);
     try {
-      const payload = await loadJson<{ withdrawal?: Withdrawal; wallet?: WalletRow; error?: string }>("/api/wallet/withdrawals/usdt", { method: "POST", body: JSON.stringify({ amountUsdt: amount.replace(",", "."), destinationAddress: destination.trim(), idempotencyKey: crypto.randomUUID() }) });
-      if (!payload.withdrawal) throw new Error(payload.error ?? t("wallet.usdt.withdraw.error.create"));
-      setWithdrawal(payload.withdrawal); if (payload.wallet) await onSuccess(payload.wallet);
-    } catch (createError) { setError(createError instanceof Error ? createError.message : t("wallet.usdt.withdraw.error.create")); } finally { setSaving(false); }
+      const token = await getAccessToken();
+      const response = await fetch(`/api/wallet/withdrawals/usdt?ts=${Date.now()}`, { method: "POST", cache: "no-store", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ amountUsdt: amount.replace(",", "."), destinationAddress: destination.trim(), idempotencyKey: crypto.randomUUID() }) });
+      const payload = (await response.json().catch(() => ({}))) as { withdrawal?: Withdrawal; wallet?: WalletRow; error?: string; code?: string; reason?: string; diagnostics?: { mnemonicWordCount?: number } };
+      if (payload.withdrawal) { setWithdrawal(payload.withdrawal); if (payload.wallet) await onSuccess(payload.wallet); return; }
+      throw new Error(usdtWithdrawalCreateError(response.status, payload, t));
+    } catch (createError) { setError(createError instanceof Error && createError.message ? createError.message : t("wallet.usdt.withdraw.error.create")); } finally { setSaving(false); }
   }
 
   return <Sheet bare className="small" ariaLabel={t("wallet.usdt.withdraw.title")} onClose={onClose}>
@@ -307,19 +315,28 @@ export function TonUsdtWithdrawalModal({ locale, t, wallet, onClose, onSuccess }
     {!loading && !withdrawal && quote ? <div className="ton-withdraw-body">
       <div className="topup-balance-info"><div className="topup-balance-card"><span>{t("wallet.availableBalance")}</span><strong className="wallet-color">{formatUsd(String(wallet.balance), locale)}</strong></div><div className="topup-balance-card"><span>{t("wallet.usdt.withdraw.rate")}</span><strong>{formatUsd(quote.usdtUsdRate, locale)} / USDT</strong></div></div>
       {!enabled ? <p className="topup-error">{error ?? t("wallet.usdt.withdraw.unavailable.setup")}</p> : <>
-        <label className="finance-field"><span>{t("wallet.usdt.withdraw.amount")}</span><input inputMode="decimal" value={amount} onChange={(input) => { setAmount(input.target.value); setError(null); }} placeholder="Например, 10" /></label>
-        <label className="finance-field"><span>{t("wallet.usdt.withdraw.address")}</span><div className="input-with-scan"><input value={destination} onChange={(input) => { setDestination(input.target.value); setError(null); }} placeholder="TON-адрес" autoComplete="off" /><QrScanButton onScan={(text) => { const scanned = parseScanned(text); if (scanned.kind === "ton") { setDestination(scanned.address); setError(null); } else setError(t("scan.wrongAddress")); }} /></div></label>
+        <label className="finance-field"><span>{t("wallet.usdt.withdraw.amount")}</span><input inputMode="decimal" value={amount} onChange={(input) => { setAmount(input.target.value); setError(null); }} placeholder={t("wallet.usdt.withdraw.amountPlaceholder", { min: quote.minAmountUsdt })} /></label>
+        <label className="finance-field"><span>{t("wallet.usdt.withdraw.address")}</span><div className="input-with-scan"><input value={destination} onChange={(input) => { setDestination(input.target.value); setError(null); }} placeholder={t("wallet.usdt.withdraw.addressPlaceholder")} autoComplete="off" /><QrScanButton onScan={(text) => { const scanned = parseScanned(text); if (scanned.kind === "ton") { setDestination(scanned.address); setError(null); } else setError(t("scan.wrongAddress")); }} /></div></label>
         {linkedAddresses.length > 0 ? <div className="usdt-bound-list" aria-label={t("wallet.usdt.deposit.bound.addresses")}>
           {linkedAddresses.map((address) => <button className={destination === address ? "usdt-linked-chip active" : "usdt-linked-chip"} key={address} type="button" onClick={() => { setDestination(address); setError(null); }}>{shortAddress(address)}</button>)}
         </div> : null}
         <div className="ton-withdraw-fees"><div><span>{t("wallet.usdt.withdraw.payout")}</span><strong>{formatUsd(String(payout), locale)}</strong></div><div><span>{t("wallet.usdt.withdraw.serviceFee", { percent: quote.serviceFeePercent })}</span><strong>{formatUsd(String(service), locale)}</strong></div><div><span>{t("wallet.usdt.withdraw.networkFee")}</span><strong>{formatUsd(String(network), locale)}</strong></div><div className="ton-withdraw-total"><span>{t("wallet.usdt.withdraw.total")}</span><strong>{formatUsd(String(total), locale)}</strong></div></div>
-        {!amountValid && amount ? <p className="topup-error">{t("wallet.usdt.withdraw.error.amountRange", { min: quote.minAmountUsdt, max: quote.maxAmountUsdt })}</p> : null}{amountValid && !balanceValid ? <p className="topup-error">{t("wallet.usdt.withdraw.error.insufficient")}</p> : null}
-        <div className="topup-modal-actions"><button className="text-button" type="button" onClick={onClose}>{t("app.common.cancel")}</button><button className="challenge-primary-action" type="button" disabled={!amountValid || !destination.trim() || !balanceValid || saving} onClick={() => void createWithdrawal()}>{saving ? t("app.common.loading") : t("wallet.usdt.withdraw.confirm")}</button></div>
+        {error ? <p className="topup-error" role="alert">{error}</p> : !amountValid && amount ? <p className="topup-error">{t("wallet.usdt.withdraw.error.amountRange", { min: quote.minAmountUsdt, max: quote.maxAmountUsdt })}</p> : amountValid && !balanceValid ? <p className="topup-error">{t("wallet.usdt.withdraw.error.insufficient")}</p> : null}
+        <div className="topup-modal-actions"><button className="text-button" type="button" onClick={onClose}>{t("app.common.cancel")}</button><button className="challenge-primary-action" type="button" disabled={saving} aria-disabled={!amountValid || !destination.trim() || !balanceValid} onClick={() => void createWithdrawal()}>{saving ? t("app.common.loading") : t("wallet.usdt.withdraw.confirm")}</button></div>
       </>}
     </div> : null}
     {!loading && !quote && !withdrawal && error ? <p className="topup-error">{error}</p> : null}
     {withdrawal ? <div className="ton-withdraw-body"><div className="ton-deposit-status"><span>{t("wallet.usdt.withdraw.status")}</span><strong>{usdtWithdrawalStatus(withdrawal.status, t)}</strong></div><ValueRow label={t("wallet.usdt.withdraw.amount")} value={`${withdrawal.amount_usdt ?? "—"} USDT`} /><ValueRow label={t("wallet.usdt.withdraw.address")} value={withdrawal.destination_address} />{withdrawal.message_hash ? <p className="transfer-muted">{withdrawal.message_hash}</p> : null}{withdrawal.error_message ? <p className="topup-error">{withdrawal.error_message}</p> : null}<button className="challenge-primary-action" type="button" onClick={onClose}>{t("app.common.done")}</button></div> : null}
   </Sheet>;
+}
+
+/** A person-readable reason for a refused withdrawal; server texts are English and technical. */
+function usdtWithdrawalCreateError(status: number, payload: { error?: string; code?: string; reason?: string; diagnostics?: { mnemonicWordCount?: number } }, t: TFunction): string {
+  if (payload.code === "first_withdrawal_min") return t("wallet.withdraw.error.firstMin");
+  if (payload.reason) return usdtWithdrawalAvailabilityError(payload.reason, payload.diagnostics, t);
+  if (status === 401) return t("wallet.usdt.withdraw.error.session");
+  if (status === 502 || status === 503) return t("wallet.usdt.withdraw.error.network", { detail: payload.error ?? String(status) });
+  return payload.error ? t("wallet.usdt.withdraw.error.server", { detail: payload.error }) : t("wallet.usdt.withdraw.error.create");
 }
 
 function usdtWithdrawalAvailabilityError(reason: string | undefined, diagnostics: { mnemonicWordCount?: number } | undefined, t: TFunction): string {

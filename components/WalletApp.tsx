@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { ArrowLeft, ArrowLeftRight, Calculator } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowUpRight, Calculator, ChevronRight, Plus, QrCode, Send } from "lucide-react";
 import CoreCtaButton from "@/components/CoreCtaButton";
 import CoreIncomeTicker from "@/components/CoreIncomeTicker";
 import dynamic from "next/dynamic";
@@ -747,65 +747,42 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
             locale={locale}
             meta={wallet ? t("app.common.updated", { date: formatDate(wallet.updated_at, locale) }) : t("app.common.created")}
             adaptiveAmount
-          />
-          <InstallmentLine refreshKey={wallet?.balance} />
+          >
+            <InstallmentLine refreshKey={wallet?.balance} />
+          </BalancePanel>
           {wallet && core ? (
             <>
-              <div className="wallet-action-grid">
-                <button className="wallet-action-button" type="button" onClick={() => setTransferOpen(true)} aria-label={t("wallet.transfer.title")}>
-                  <div className="wallet-action-icon-wrap">
-                    <svg className="wallet-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 5v14M5 12l7-7 7 7" />
-                    </svg>
-                  </div>
-                  <span className="wallet-action-label">{t("wallet.transfer.title")}</span>
+              {/* Money in and out of OA first, then money between members. Each icon points where the money goes. */}
+              <div className="wallet-quick-actions">
+                <button className="wallet-quick-action" type="button" onClick={() => setDepositMethodOpen(true)}>
+                  <span className="wallet-quick-icon" aria-hidden="true"><Plus /></span>
+                  <span className="wallet-quick-label">{t("wallet.action.deposit")}</span>
                 </button>
-                <button className="wallet-action-button" type="button" onClick={() => setRequestOpen(true)} aria-label={t("pay.request.action")}>
-                  <div className="wallet-action-icon-wrap">
-                    <svg className="wallet-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v7h-3" />
-                    </svg>
-                  </div>
-                  <span className="wallet-action-label">{t("pay.request.action")}</span>
+                <button className="wallet-quick-action" type="button" onClick={() => setWithdrawMethodOpen(true)}>
+                  <span className="wallet-quick-icon" aria-hidden="true"><ArrowUpRight /></span>
+                  <span className="wallet-quick-label">{t("wallet.action.withdraw")}</span>
                 </button>
-                <button className="wallet-action-button" type="button" onClick={() => setTopupOpen(true)} aria-label={t("wallet.topup.title")}>
-                  <div className="wallet-action-icon-wrap">
-                    <svg className="wallet-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                    </svg>
-                  </div>
-                  <span className="wallet-action-label">{t("wallet.topup.title")}</span>
+                <button className="wallet-quick-action" type="button" onClick={() => setTransferOpen(true)}>
+                  <span className="wallet-quick-icon" aria-hidden="true"><Send /></span>
+                  <span className="wallet-quick-label">{t("wallet.action.send")}</span>
                 </button>
-                <button className="wallet-action-button" type="button" onClick={() => setDepositMethodOpen(true)} aria-label={t("wallet.deposit.title")}>
-                  <div className="wallet-action-icon-wrap">
-                    <svg className="wallet-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 5v14M5 12l7 7 7-7" />
-                    </svg>
-                  </div>
-                  <span className="wallet-action-label">{t("wallet.deposit.title")}</span>
-                </button>
-                <button className="wallet-action-button" type="button" onClick={() => setWithdrawMethodOpen(true)} aria-label={t("wallet.withdraw.title")}>
-                  <div className="wallet-action-icon-wrap">
-                    <svg className="wallet-action-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 5v14M19 12l-7 7-7-7" />
-                    </svg>
-                  </div>
-                  <span className="wallet-action-label">{t("wallet.withdraw.title")}</span>
-                </button>
-                <button className="wallet-action-button" type="button" onClick={() => onWalletTab("p2p")}>
-                  <div className="wallet-action-icon-wrap">
-                    <ArrowLeftRight className="wallet-action-svg" aria-hidden="true" />
-                  </div>
-                  <span className="wallet-action-label">{t("app.nav.p2p")}</span>
+                <button className="wallet-quick-action" type="button" onClick={() => setRequestOpen(true)}>
+                  <span className="wallet-quick-icon" aria-hidden="true"><QrCode /></span>
+                  <span className="wallet-quick-label">{t("wallet.action.request")}</span>
                 </button>
               </div>
-              <div className="px-4 mb-6" style={{ marginTop: 8 }}>
+              <div className="core-cta-wrap">
                 <CoreCtaButton
                   t={t}
                   hint={wallet && wallet.balance > 0 ? t("wallet.coreCta.available", { amount: formatAdaptiveMoney(wallet.balance, locale) }) : undefined}
                   onClick={() => setTopupOpen(true)}
                 />
               </div>
+              <button className="wallet-link-row" type="button" onClick={() => onWalletTab("p2p")}>
+                <span className="wallet-link-icon" aria-hidden="true"><ArrowLeftRight /></span>
+                <span className="wallet-link-text"><strong>{t("wallet.p2pRow.title")}</strong><small>{t("wallet.p2pRow.description")}</small></span>
+                <ChevronRight className="wallet-link-chevron" aria-hidden="true" />
+              </button>
             </>
           ) : null}
           <EconomyMetricsPanel

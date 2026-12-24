@@ -818,6 +818,7 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   out.push(table(["Показатель", "Значение"], [
     ["Отзывов в приложении за 7 дней (по типам)", countBy(feedbackRows.filter((row) => within(row.created_at, 7)), (row) => row.category).map(([category, value]) => `${category} ${value}`).join(", ") || "нет"],
     ["Экраны с жалобами (problem/confusing, 30 дней)", countBy(feedbackRows.filter((row) => row.category === "problem" || row.category === "confusing"), (row) => row.screen || "?").slice(0, 5).map(([screen, value]) => `${screen} ${value}`).join(", ") || "нет"],
+    ["«Как бы ты объяснил другу?» за 7 дней (ответов, тексты в details.feedback_30d с screen explain_to_friend)", feedbackRows.filter((row) => row.screen === "explain_to_friend" && within(row.created_at, 7)).length],
     ["«Помогло продвинуть желание»", `${satisfaction.wishOutcome.positive} из ${satisfaction.wishOutcome.answered}`],
     ["Полезный чек-ин", `${satisfaction.checkin.positive} из ${satisfaction.checkin.answered}`],
     ["Сообщений Нове за 7 дней / людей", `${(t.ai_usage_events ?? []).filter((row) => row.capability === "chat.general" && row.status === "accepted" && within(row.created_at, 7)).length} / ${new Set((t.ai_usage_events ?? []).filter((row) => within(row.created_at, 7)).map((row) => row.user_id)).size}`],

@@ -1,6 +1,7 @@
 import { mnemonicToPrivateKey } from "@ton/crypto";
-import { Address, Cell, WalletContractV4 } from "@ton/ton";
-import { loadTonWithdrawalConfig } from "@/lib/tonWithdrawals";
+import { Address, Cell } from "@ton/ton";
+import { resolveSignerWallet } from "@/lib/tonSignerWallet";
+import { loadTonWithdrawalConfig, normalizeTonWithdrawalAddress } from "@/lib/tonWithdrawals";
 
 /**
  * Settles crypto withdrawals against the blockchain.
@@ -72,7 +73,9 @@ export async function reconcileWithdrawals(supabase: AnySupabase, notifyOperator
   if (!config.mnemonic) return { ...summary, skippedReason: "signer_not_configured" };
 
   const keyPair = await mnemonicToPrivateKey(config.mnemonic);
-  const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
+  const configuredSource = config.sourceAddress ? normalizeTonWithdrawalAddress(config.sourceAddress, config.network) : null;
+  const wallet = resolveSignerWallet(keyPair.publicKey, config.network, configuredSource?.raw ?? null);
+  if (!wallet) return { ...summary, skippedReason: "signer_source_mismatch" };
   const operatingAddress = wallet.address.toRawString();
 
   const earliest = Math.min(...records.map((record) => record.startedAt));

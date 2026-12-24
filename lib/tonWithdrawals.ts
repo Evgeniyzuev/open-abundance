@@ -2,6 +2,7 @@ import "server-only";
 
 import { mnemonicToPrivateKey } from "@ton/crypto";
 import { Address, internal, SendMode, toNano, TonClient, WalletContractV4 } from "@ton/ton";
+import { resolveSignerWallet, signerAddressHints } from "@/lib/tonSignerWallet";
 import type { OpenedContract } from "@ton/ton";
 import { nanoToTonAmount, tonAmountToNano } from "@/lib/tonAmount";
 import { resolveTonPriceResolution, type TonNetwork } from "@/lib/tonDeposits";
@@ -177,14 +178,11 @@ export async function broadcastTonWithdrawal({
   let contract: OpenedContract<WalletContractV4>;
   try {
     const keyPair = await mnemonicToPrivateKey(config.mnemonic);
-    const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
+    const configuredSource = config.sourceAddress ? normalizeTonWithdrawalAddress(config.sourceAddress, config.network) : null;
+    if (config.sourceAddress && !configuredSource) throw new Error("TON_WITHDRAWAL_SOURCE_ADDRESS is not a valid TON address.");
+    const wallet = resolveSignerWallet(keyPair.publicKey, config.network, configuredSource?.raw ?? null);
+    if (!wallet) throw new Error(`TON withdrawal source address does not match the configured signer. This seed controls ${signerAddressHints(keyPair.publicKey, config.network)}.`);
     sourceAddress = wallet.address.toString({ bounceable: true, testOnly: config.network === "testnet" });
-    if (config.sourceAddress) {
-      const configuredSource = normalizeTonWithdrawalAddress(config.sourceAddress, config.network);
-      if (!configuredSource || configuredSource.raw !== wallet.address.toRawString()) {
-        throw new Error("TON withdrawal source address does not match the configured signer.");
-      }
-    }
 
     const destination = normalizeTonWithdrawalAddress(destinationAddress, config.network);
     if (!destination) throw new Error("Enter a valid TON address.");
@@ -195,7 +193,8 @@ export async function broadcastTonWithdrawal({
       apiKey: config.apiKey,
       timeout: 15_000
     });
-    contract = client.open(wallet);
+    // v4 and v5r1 share getSeqno/createTransfer/send with the same arguments; the cast only merges their typings.
+    contract = client.open(wallet as WalletContractV4);
     seqno = await contract.getSeqno();
     transfer = await contract.createTransfer({
       seqno,

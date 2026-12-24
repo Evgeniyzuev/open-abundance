@@ -948,6 +948,7 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
     : "_оценок пока нет_");
   const line = (label: string, rows: Array<[string, number]>) => out.push(`${label}: ${rows.length ? rows.map(([key, count]) => `${key} ${count}`).join(", ") : "—"}.`);
   line("Причины «Пропустить»", feedback.skipReasons);
+  line("«Непонятно» по квестам", feedback.unclearByQuest.slice(0, 5));
   line("«Как тебе сумма?» в «Сила Core»", feedback.corePowerReactions);
   line("Первое желание", feedback.firstWishes);
   line("Что нужно, чтобы продолжать", feedback.continueAnswers);

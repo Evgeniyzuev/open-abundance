@@ -97,9 +97,12 @@ assert.ok(partial.summary.includes("Не прочитаны таблицы"));
     challenges: [{ id: "q1", title: { ru: "Сила Core" } }],
     product_events: [
       ...[2, 3, 2].map((rating, i) => ev(`u${i}`, "quest_rated", { challenge_id: "q1", rating, reasons: "unclear" })),
-      ...["unreal", "unreal", "nonsense", "impressive", "small"].map((reaction, i) => ev(`u${i}`, "core_power_reaction", { reaction }))
+      ...["unreal", "unreal", "nonsense", "impressive", "small"].map((reaction, i) => ev(`u${i}`, "core_power_reaction", { reaction })),
+      ...[["q1", "unclear"], ["q1", "unclear"], ["q2", "unclear"], ["q1", "later"]].map(([challenge_id, reason], i) => ev(`s${i}`, "quest_skip_reason", { challenge_id, logic: challenge_id === "q2" ? "goal_plan" : null, reason }))
     ]
   }, { now: T });
+  assert.deepEqual(report.unclearByQuest, [["Сила Core", 2], ["goal_plan", 1]]);
+  assert.ok(report.proposals.some((proposal) => proposal.why.includes("«Сила Core» 2")));
   assert.equal(report.ratings[0].quest, "Сила Core");
   assert.equal(report.ratings[0].low, 3);
   assert.ok(report.proposals.some((proposal) => proposal.title.includes("Сила Core")));

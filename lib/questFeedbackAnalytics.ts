@@ -9,6 +9,8 @@ export type QuestRatingRow = { quest: string; ratings: number; average: number; 
 export type QuestFeedbackReport = {
   ratings: QuestRatingRow[];
   skipReasons: Array<[string, number]>;
+  /** Which quests are skipped as «unclear», most first (growth loop GL-002 needs the quest, not only the reason). */
+  unclearByQuest: Array<[string, number]>;
   corePowerReactions: Array<[string, number]>;
   firstWishes: Array<[string, number]>;
   continueAnswers: Array<[string, number]>;
@@ -55,6 +57,10 @@ export function buildQuestFeedbackReport(t: Record<string, Row[] | undefined>, o
   }).sort((a, b) => a.average - b.average);
 
   const skipReasons = tally(named("quest_skip_reason").map((row) => String(row.properties?.reason ?? "")));
+  const unclearByQuest = tally(named("quest_skip_reason").filter((row) => row.properties?.reason === "unclear").map((row) => {
+    const id = String(row.properties?.challenge_id ?? "");
+    return String(titles.get(id) ?? row.properties?.logic ?? id);
+  }));
   const corePowerReactions = tally(named("core_power_reaction").map((row) => String(row.properties?.reaction ?? "")));
   const firstWishes = tally(named("first_wish_chosen").map((row) => String(row.properties?.wish ?? "")));
   const continueAnswers = tally(named("quest_continue_answer").flatMap((row) => split(row.properties?.answers)));
@@ -76,7 +82,10 @@ export function buildQuestFeedbackReport(t: Record<string, Row[] | undefined>, o
   const worst = ratings.find((row) => row.ratings >= 3 && row.average < 3.5);
   if (worst) proposals.push({ title: `Переделать квест «${worst.quest}»`, why: `Средняя оценка ${worst.average} из 5 по ${worst.ratings} ответам${worst.reasons ? `, причины: ${worst.reasons}` : ""}.` });
   const [topSkip] = skipReasons;
-  if (topSkip && topSkip[1] >= 3) proposals.push({ title: `Чаще всего пропускают с причиной «${topSkip[0]}»`, why: `${topSkip[1]} раз за неделю. Стоит упростить или объяснить текст квестов.` });
+  if (topSkip && topSkip[1] >= 3) {
+    const which = topSkip[0] === "unclear" && unclearByQuest.length ? ` Чаще всего: ${unclearByQuest.slice(0, 3).map(([quest, count]) => `«${quest}» ${count}`).join(", ")}.` : "";
+    proposals.push({ title: `Чаще всего пропускают с причиной «${topSkip[0]}»`, why: `${topSkip[1]} раз за неделю. Стоит упростить или объяснить текст квестов.${which}` });
+  }
   const doubt = corePowerReactions.filter(([reaction]) => reaction === "unreal" || reaction === "nonsense").reduce((sum, [, count]) => sum + count, 0);
   const reactionsTotal = corePowerReactions.reduce((sum, [, count]) => sum + count, 0);
   if (reactionsTotal >= 5 && doubt / reactionsTotal > 0.4) proposals.push({ title: "Расчёт на 30 лет вызывает недоверие", why: `${doubt} из ${reactionsTotal} ответили «нереально» или «ерунда». Можно показывать 10 лет по умолчанию и объяснять ставку.` });
@@ -86,6 +95,7 @@ export function buildQuestFeedbackReport(t: Record<string, Row[] | undefined>, o
   return {
     ratings,
     skipReasons,
+    unclearByQuest,
     corePowerReactions,
     firstWishes,
     continueAnswers,

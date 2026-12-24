@@ -1,0 +1,10 @@
+{
+  "id": "COORD-001",
+  "revision": 1,
+  "updated": "2026-12-24T07:40:35.601Z",
+  "owner": "Codex",
+  "state": "handoff",
+  "finding": "Coverage check now exercises card visibility, deduplication and fast skip. The collapsed HomeFold label alone does not count as a view.",
+  "next": "Operator to check eligibility, unprompted discovery and reward retention with five volunteers. Review seven days after implementation is logged.",
+  "evidence": "scripts/verify-wish-outcome-visibility.mjs"
+}

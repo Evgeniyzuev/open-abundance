@@ -15,6 +15,7 @@ import {
 } from "@ton/ton";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadTonWithdrawalConfig } from "@/lib/tonWithdrawals";
+import { resolveSignerWallet, signerAddressHints } from "@/lib/tonSignerWallet";
 import { resolveTonPriceResolution, resolveUsdtPriceSnapshot, type TonNetwork, type TonPriceSnapshot } from "@/lib/tonDeposits";
 
 export const TON_USDT_MASTER_ADDRESS = "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs";
@@ -373,18 +374,17 @@ export async function broadcastTonUsdtWithdrawal({
   const withdrawalConfig = loadTonWithdrawalConfig();
   if (!withdrawalConfig.mnemonic) throw new TonUsdtWithdrawalBroadcastError("TON USDT withdrawal signer is not configured.", "prepare");
   let contract: OpenedContract<WalletContractV4>;
-  let transfer: Awaited<ReturnType<WalletContractV4["createTransfer"]>>;
+  let transfer: Cell;
   let sourceAddress = "";
   let seqno = 0;
   try {
     const keyPair = await mnemonicToPrivateKey(withdrawalConfig.mnemonic);
-    const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
-    sourceAddress = wallet.address.toString({ bounceable: true, testOnly: config.network === "testnet" });
     const configuredSource = configuredEnvValue(process.env.TON_WITHDRAWAL_SOURCE_ADDRESS);
-    if (configuredSource) {
-      const normalized = normalizeTonUsdtAddress(configuredSource, config.network);
-      if (!normalized || normalized.raw !== wallet.address.toRawString()) throw new Error("TON USDT source address does not match the configured signer.");
-    }
+    const normalizedSource = configuredSource ? normalizeTonUsdtAddress(configuredSource, config.network) : null;
+    if (configuredSource && !normalizedSource) throw new Error("TON_WITHDRAWAL_SOURCE_ADDRESS is not a valid TON address.");
+    const wallet = resolveSignerWallet(keyPair.publicKey, config.network, normalizedSource?.raw ?? null);
+    if (!wallet) throw new Error(`TON USDT source address does not match the configured signer. This seed controls ${signerAddressHints(keyPair.publicKey, config.network)}.`);
+    sourceAddress = wallet.address.toString({ bounceable: true, testOnly: config.network === "testnet" });
     const destination = normalizeTonUsdtAddress(destinationAddress, config.network);
     if (!destination) throw new Error("Enter a valid TON address.");
     const destinationAddressObject = Address.parse(destination.raw);
@@ -392,10 +392,14 @@ export async function broadcastTonUsdtWithdrawal({
     const client = new TonClient({ endpoint: config.rpcEndpoint, apiKey: config.apiKey, timeout: 15_000 });
     const master = client.open(JettonMaster.create(Address.parse(config.masterAddress)));
     const jettonWalletAddress = await master.getWalletAddress(wallet.address);
-    if (config.depositJettonWalletAddress && jettonWalletAddress.toRawString() !== normalizeTonAddress(config.depositJettonWalletAddress, config.network)) {
+    // Since Nov 2026 payouts may come from a separate hot wallet; the deposit Jetton wallet is checked only when the
+    // signer is the deposit owner itself (the master derived jettonWalletAddress for the signer above).
+    const signerIsDepositOwner = normalizeTonAddress(config.depositOwnerAddress, config.network) === wallet.address.toRawString();
+    if (signerIsDepositOwner && config.depositJettonWalletAddress && jettonWalletAddress.toRawString() !== normalizeTonAddress(config.depositJettonWalletAddress, config.network)) {
       throw new Error("TON USDT Jetton wallet does not match the configured master and owner.");
     }
-    contract = client.open(wallet);
+    // v4 and v5r1 share getSeqno/createTransfer/send with the same arguments; the cast only merges their typings.
+    contract = client.open(wallet as WalletContractV4);
     seqno = await contract.getSeqno();
     const queryId = BigInt(`0x${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`);
     const forwardPayload = beginCell().storeUint(0, 32).storeStringTail(comment).endCell();

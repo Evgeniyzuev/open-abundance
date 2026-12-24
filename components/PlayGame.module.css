@@ -73,3 +73,10 @@
   .card, .result { animation: none; transition: none; }
   .bar span { transition: none; }
 }
+
+.honest { color: #6b6b85; font-size: 0.85rem; }
+.kindChip { position: absolute; top: 20px; left: 20px; padding: 5px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.22); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em; }
+.backTitle { margin: 0; font-size: 1.7rem; letter-spacing: -0.02em; }
+.evidence { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-weight: 600; color: #3d3d58; }
+.insight { color: #3d3d58; }
+.hint { color: #6b6b85; font-size: 0.82rem; line-height: 1.4; }

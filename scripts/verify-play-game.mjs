@@ -28,7 +28,11 @@ const scores = scoreAnswers(travel);
 assert.equal(rankTraits(scores)[0], "adventure");
 const g = guessFor(scores, "ru");
 assert.equal(g.trait, "adventure");
-assert.match(g.text, /^Похоже, тебе важнее новые впечатления/);
+assert.match(g.text, /^Похоже, для тебя сейчас главное: новые впечатления/);
+assert.notEqual(guessFor(scores, "ru", ["adventure"]).trait, "adventure");
+// A confirmed guess leads the result.
+const warm = playResult(travel, "ru", [], PLAY_CARDS, ["warmth"]);
+assert.equal(warm.type, "warmth");
 assert.notEqual(playResult(travel, "ru", ["adventure"]).type, "adventure");
 
 // All «no» still gives a result, without wishes.

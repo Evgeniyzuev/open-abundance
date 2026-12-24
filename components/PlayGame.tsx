@@ -40,7 +40,7 @@ const UI = {
     wishes: "Чего ты хочешь",
     noWishes: "Ты осторожен с желаниями. Это тоже ответ: начнём с малого.",
     step: "Первый шаг на 2 минуты",
-    stepDone: "Сделал",
+    stepDone: "Готово",
     stepCta: "Сделать с Новой",
     rate: "Насколько точно угадала?",
     thanks: "Спасибо! Это помогает Нове угадывать лучше.",
@@ -92,6 +92,7 @@ export default function PlayGame() {
   const [answers, setAnswers] = useState<PlayAnswer[]>([]);
   const [missed, setMissed] = useState<Trait[]>([]);
   const [hits, setHits] = useState(0);
+  const [confirmed, setConfirmed] = useState<Trait[]>([]);
   const [guess, setGuess] = useState<{ trait: Trait; text: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [from, setFrom] = useState<Trait | null>(null);
@@ -111,7 +112,7 @@ export default function PlayGame() {
   }, []);
 
   const card = PLAY_CARDS[index];
-  const result = useMemo(() => (phase === "result" ? playResult(answers, locale, missed) : null), [phase, answers, locale, missed]);
+  const result = useMemo(() => (phase === "result" ? playResult(answers, locale, missed, PLAY_CARDS, confirmed) : null), [phase, answers, locale, missed, confirmed]);
 
   function begin() {
     setPhase("card");
@@ -130,14 +131,14 @@ export default function PlayGame() {
     }
     setIndex(nextIndex);
     if (nextIndex % GUESS_EVERY === 0) {
-      setGuess(guessFor(scoreAnswers(next, PLAY_CARDS, missed), locale, missed));
+      setGuess(guessFor(scoreAnswers(next, PLAY_CARDS, missed, confirmed), locale, [...missed, ...confirmed]));
       setPhase("guess");
     }
   }
 
   function answerGuess(right: boolean) {
     if (!guess) return;
-    if (right) setHits((value) => value + 1);
+    if (right) { setHits((value) => value + 1); setConfirmed((list) => [...list, guess.trait]); }
     else setMissed((list) => [...list, guess.trait]);
     trackProductEvent("play_guess", { trait: guess.trait, right });
     setToast(right ? ui.guessHit : ui.guessMiss);
@@ -147,14 +148,14 @@ export default function PlayGame() {
   }
 
   function finish(all: PlayAnswer[]) {
-    const final = playResult(all, locale, missed);
+    const final = playResult(all, locale, missed, PLAY_CARDS, confirmed);
     setPhase("result");
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ type: final.type, wishes: final.wishes, at: Date.now() })); } catch { /* private mode */ }
     trackProductEvent("play_finished", { type: final.type, second: final.second, likes: all.filter((a) => a.choice === "yes").length, guess_hits: hits });
   }
 
   function restart() {
-    setAnswers([]); setMissed([]); setHits(0); setIndex(0); setRated(null); setStepDone(false); setPhase("card");
+    setAnswers([]); setMissed([]); setConfirmed([]); setHits(0); setIndex(0); setRated(null); setStepDone(false); setPhase("card");
     trackProductEvent("play_restarted", {});
   }
 

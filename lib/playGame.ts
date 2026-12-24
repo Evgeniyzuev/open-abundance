@@ -47,7 +47,7 @@ export const PLAY_CARDS: PlayCard[] = [
   { key: "freedom-or-salary", kind: "choice", emoji: "⚖️", gradient: "linear-gradient(160deg,#2b4a5f,#86b7d1)",
     title: { ru: "Что важнее?", en: "What matters more?" },
     options: [
-      { label: { ru: "Свобода: сам решаю, когда работать", en: "Freedom: I decide when I work" }, traits: { freedom: 2, create: 1 } },
+      { label: { ru: "Свобода: я решаю, когда работать", en: "Freedom: I decide when I work" }, traits: { freedom: 2, create: 1 } },
       { label: { ru: "Надёжность: зарплата каждое 1-е число", en: "Certainty: a salary on the 1st" }, traits: { calm: 2 } }
     ] },
   { key: "warm-home", kind: "dream", emoji: "🏡", gradient: "linear-gradient(160deg,#c46a1c,#ffd27a)",
@@ -102,7 +102,7 @@ export type Archetype = { name: Text; emoji: string; future: Text; step: Text };
 
 export const ARCHETYPES: Record<Trait, Archetype> = {
   freedom: { emoji: "🕊", name: { ru: "Свободный", en: "Free spirit" },
-    future: { ru: "Ты сам решаешь, когда и откуда работать. Доход приходит не только от одного начальника.", en: "You decide when and where you work. Income no longer comes from one boss only." },
+    future: { ru: "Ты решаешь, когда и откуда работать. Доход приходит не только от одного начальника.", en: "You decide when and where you work. Income no longer comes from one boss only." },
     step: { ru: "Запиши одно дело, за которое тебе уже могли бы заплатить, кроме основной работы", en: "Write down one thing people could already pay you for, besides your main job" } },
   create: { emoji: "🚀", name: { ru: "Создатель", en: "Maker" },
     future: { ru: "У тебя своё маленькое дело: люди знают, к кому идти, и сами приводят друзей.", en: "You run a small thing of your own: people know who to come to and bring their friends." },
@@ -139,7 +139,7 @@ function add(target: TraitScores, traits: Partial<TraitScores> | undefined, fact
 }
 
 /** A «no» counts a little against, so a person who skips everything still gets an honest, mild picture. */
-export function scoreAnswers(answers: PlayAnswer[], cards: PlayCard[] = PLAY_CARDS, missed: Trait[] = []): TraitScores {
+export function scoreAnswers(answers: PlayAnswer[], cards: PlayCard[] = PLAY_CARDS, missed: Trait[] = [], confirmed: Trait[] = []): TraitScores {
   const scores = emptyScores();
   const byKey = new Map(cards.map((card) => [card.key, card]));
   for (const answer of answers) {
@@ -151,6 +151,7 @@ export function scoreAnswers(answers: PlayAnswer[], cards: PlayCard[] = PLAY_CAR
   }
   // A wrong guess is the strongest signal: that trait is not the person's top one.
   for (const trait of missed) scores[trait] = scores[trait] * 0.4 - 1;
+  for (const trait of confirmed) scores[trait] += 2;
   return scores;
 }
 
@@ -158,14 +159,16 @@ export function rankTraits(scores: TraitScores): Trait[] {
   return [...TRAITS].sort((a, b) => scores[b] - scores[a] || TRAITS.indexOf(a) - TRAITS.indexOf(b));
 }
 
-/** Nova's guess on the way: the top trait against the lowest one. */
-export function guessFor(scores: TraitScores, locale: PlayLocale, missed: Trait[] = []): { trait: Trait; text: string } {
-  const ranked = rankTraits(scores).filter((trait) => !missed.includes(trait));
+/**
+ * Nova's guess on the way: the strongest trait not yet asked about, said positively (no «X more than Y»: a parent
+ * read «freedom over close people» as a reproach). A confirmed trait is not asked again.
+ */
+export function guessFor(scores: TraitScores, locale: PlayLocale, asked: Trait[] = []): { trait: Trait; text: string } {
+  const ranked = rankTraits(scores).filter((trait) => !asked.includes(trait));
   const top = ranked[0] ?? "freedom";
-  const low = ranked[ranked.length - 1] ?? "status";
   const text = locale === "ru"
-    ? `Похоже, тебе важнее ${TRAIT_WORDS[top].ru}, чем ${TRAIT_WORDS[low].ru}. Угадала?`
-    : `Looks like ${TRAIT_WORDS[top].en} matters more to you than ${TRAIT_WORDS[low].en}. Did I guess?`;
+    ? `Похоже, для тебя сейчас главное: ${TRAIT_WORDS[top].ru}. Угадала?`
+    : `Looks like what matters most to you now is ${TRAIT_WORDS[top].en}. Did I guess right?`;
   return { trait: top, text };
 }
 
@@ -178,9 +181,13 @@ export type PlayResult = {
 };
 
 /** Final picture: type from the top trait, wishes from the liked dream/flex/story cards closest to the top two. */
-export function playResult(answers: PlayAnswer[], locale: PlayLocale, missed: Trait[] = [], cards: PlayCard[] = PLAY_CARDS): PlayResult {
-  const scores = scoreAnswers(answers, cards, missed);
-  const [type, second] = rankTraits(scores);
+export function playResult(answers: PlayAnswer[], locale: PlayLocale, missed: Trait[] = [], cards: PlayCard[] = PLAY_CARDS, confirmed: Trait[] = []): PlayResult {
+  const scores = scoreAnswers(answers, cards, missed, confirmed);
+  // A guess the person confirmed is their own word, so it names the type.
+  const ranked = rankTraits(scores);
+  const said = confirmed.length ? confirmed[confirmed.length - 1] : null;
+  const type = said ?? ranked[0];
+  const second = ranked.find((trait) => trait !== type) ?? ranked[1];
   const byKey = new Map(cards.map((card) => [card.key, card]));
   const liked = answers
     .filter((answer) => answer.choice === "yes")

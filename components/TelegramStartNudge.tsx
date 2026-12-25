@@ -6,7 +6,8 @@ import { useUserContext } from "@/components/UserProvider";
 import { trackClientEvent } from "@/lib/clientAnalytics";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 
-const SHOW_AFTER_MS = 20_000; // inside the first minute, after the Mini App has signed in
+// 8 s since GL-003 (growth loop, 25.12.2026): 20 s was too long, Evgen's answer «Ждать 20 секунд долго».
+const SHOW_AFTER_MS = 8_000;
 const DAY_KEY = "oa.telegram.startNudgeDay";
 const COUNT_KEY = "oa.telegram.startNudgeCount";
 const MAX_TIMES = 5;

@@ -1,0 +1,10 @@
+{
+  "id": "FORK-001",
+  "revision": 1,
+  "updated": "2026-12-25T10:35:42.522Z",
+  "owner": "Codex",
+  "state": "handoff",
+  "finding": "Fork V1 uses 32 existing illustrations. All eight outcomes pass deterministic checks.",
+  "next": "Check sign-in return and referral QR on a phone.",
+  "evidence": "scripts/verify-fork.mjs"
+}

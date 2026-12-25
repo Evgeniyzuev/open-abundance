@@ -1258,6 +1258,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
           <button type="button" className="nova-new" onClick={startNew} disabled={isLoading || isRestoring}>
             <Plus size={18} />{t("ai.chat.new")}
           </button>
+          {view === "home" && locale === "ru" && <a className="oa-why-link" href="/fork">Развилка · 12 выборов с Алиной</a>}
           {view === "list" && <input className="nova-chat-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
             aria-label={t("ai.chat.hub.search")} placeholder={t("ai.chat.hub.search")} />}
           {(view === "list" || hasCurrent || recent.length > 0) && (

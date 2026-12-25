@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import type { PendingReferral } from "@/lib/guestIdentity";
 import { detectBrowserLocale, normalizeLocale, type AppLocale } from "@/lib/i18n";
+import { startGoogleDirectSignIn } from "@/lib/googleDirectSignIn";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://bsikxrsguwketlloflgi.supabase.co";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -50,7 +51,9 @@ export function getBrowserSupabaseClient(): SupabaseClient<Database> {
   return browserClient;
 }
 
-export async function signInWithGoogle(): Promise<void> {
+export async function signInWithGoogle(options: { legacy?: boolean } = {}): Promise<void> {
+  // Our own domain on Google's screen when NEXT_PUBLIC_GOOGLE_CLIENT_ID is set; otherwise the old flow.
+  if (!options.legacy && (await startGoogleDirectSignIn())) return;
   const supabase = getBrowserSupabaseClient();
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",

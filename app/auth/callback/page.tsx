@@ -10,15 +10,17 @@ import {
   type AuthMethod
 } from "@/lib/supabaseClient";
 import { getOrCreateLocalGuest, markLocalGuestClaimed, markPendingReferralClaimed } from "@/lib/guestIdentity";
-import { translate, type AppLocale } from "@/lib/i18n";
+import { loadMessages, translate, type AppLocale } from "@/lib/i18n";
 import { getOnboardingRegistrationLocale } from "@/lib/onboardingContent";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { readAcquisitionContext } from "@/lib/acquisition";
+import { clearGoogleDirectState, disableGoogleDirectOnThisDevice, readGoogleDirectCallback } from "@/lib/googleDirectSignIn";
 
 export default function AuthCallbackPage() {
   const [locale, setLocale] = useState<AppLocale>("en");
   const [status, setStatus] = useState<"loading" | "error">("loading");
   const [method, setMethod] = useState<AuthMethod>("google");
+  const [, setMessagesReady] = useState(false);
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -26,6 +28,8 @@ export default function AuthCallbackPage() {
     startedRef.current = true;
     const registrationLocale = getOnboardingRegistrationLocale();
     setLocale(registrationLocale);
+    // dictionaries load lazily; without this the error screen showed raw keys
+    void loadMessages(registrationLocale).then(() => setMessagesReady(true)).catch(() => undefined);
 
     async function completeAuth() {
       const supabase = getBrowserSupabaseClient();
@@ -36,6 +40,22 @@ export default function AuthCallbackPage() {
       setMethod(authMethod);
 
       if (oauthError) throw new Error(oauthError);
+
+      const direct = readGoogleDirectCallback();
+      if (direct.kind !== "none") {
+        clearGoogleDirectState();
+        if (direct.kind === "error") {
+          if (direct.message !== "access_denied") disableGoogleDirectOnThisDevice();
+          trackProductEvent("onboarding_auth_failed", { method: "google_direct", reason: direct.message.slice(0, 80) });
+          throw new Error(direct.message);
+        }
+        const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: direct.idToken, nonce: direct.nonce });
+        if (error) {
+          disableGoogleDirectOnThisDevice();
+          trackProductEvent("onboarding_auth_failed", { method: "google_direct", reason: error.message.slice(0, 80) });
+          throw error;
+        }
+      }
 
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -76,7 +96,8 @@ export default function AuthCallbackPage() {
     setStatus("loading");
     try {
       trackProductEvent("onboarding_auth_started", { method: "google", retry: true, version: "first_step_v4" });
-      await signInWithGoogle();
+      // retry always takes the old, proven flow
+      await signInWithGoogle({ legacy: true });
     } catch (error) {
       console.error(error);
       setStatus("error");

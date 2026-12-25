@@ -188,6 +188,7 @@ const en = {
   "profile.levelBadge": "Level {level}",
   "profile.teams.empty": "Teams will appear here later.",
   "profile.registrationRequired": "Sign in with Google to create a profile.",
+  "profile.signIn": "Sign in or create an account",
   "profile.created": "Profile created {date}",
   "profile.language": "Language",
   "profile.language.toggle": "Switch language",

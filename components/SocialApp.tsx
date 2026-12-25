@@ -1450,6 +1450,7 @@ export default function SocialApp({
           </div>
           <strong>{t("social.feed.title")}</strong>
           <p>{t("profile.registrationRequired")}</p>
+          <a className="challenge-primary-action" href="/?auth=signin">{t("profile.signIn")}</a>
         </section>
       ) : null}
 
@@ -1521,6 +1522,7 @@ export default function SocialApp({
           </div>
           <strong>{t("social.people.title")}</strong>
           <p>{t("profile.registrationRequired")}</p>
+          <a className="challenge-primary-action" href="/?auth=signin">{t("profile.signIn")}</a>
         </section>
       ) : null}
 
@@ -1566,6 +1568,7 @@ export default function SocialApp({
           </div>
           <strong>{t("social.blog.title")}</strong>
           <p>{t("profile.registrationRequired")}</p>
+          <a className="challenge-primary-action" href="/?auth=signin">{t("profile.signIn")}</a>
         </section>
       ) : null}
 
@@ -1587,7 +1590,7 @@ export default function SocialApp({
 
       {activeTab === "teams" ? (
         <section className="profile-panel teams-profile-panel">
-          {!user && !loading ? <p>{t("profile.registrationRequired")}</p> : null}
+          {!user && !loading ? <><p>{t("profile.registrationRequired")}</p><a className="challenge-primary-action" href="/?auth=signin">{t("profile.signIn")}</a></> : null}
           {user ? (
             <>
               <LeadWeekCard onMessage={(userId) => { void openDirectMessage(userId); }} />
@@ -1788,6 +1791,7 @@ export default function SocialApp({
           </div>
           <strong>{t("profile.guest")}</strong>
           <p>{t("profile.registrationRequired")}</p>
+          <a className="challenge-primary-action" href="/?auth=signin">{t("profile.signIn")}</a>
         </section>
       ) : null}
 

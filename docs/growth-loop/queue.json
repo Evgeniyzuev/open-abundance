@@ -58,10 +58,10 @@
       "expected": "Показов в 2 раза больше при той же доле разрешений; охват >= 48%",
       "done_when": "Задержка 8 с в main; tsc, lint, build проходят",
       "risk": "auto",
-      "status": "ready",
-      "commit": null,
-      "shipped_on": null,
-      "check_on": null,
+      "status": "shipped",
+      "commit": "20065eb",
+      "shipped_on": "2026-12-25",
+      "check_on": "2027-01-01",
       "result": null
     }
   ]

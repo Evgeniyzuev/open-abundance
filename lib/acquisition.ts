@@ -74,3 +74,15 @@ export function rememberAcquisitionSource(source: string, medium?: string, campa
     // Attribution is best-effort and must never block onboarding.
   }
 }
+
+/** Puts a guest into a test group (cohort) when no link gave one; the group then goes into registration_completed. */
+export function rememberAcquisitionCohort(cohortId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const existing = readAcquisitionContext();
+    if (existing.cohortId) return;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...existing, cohortId: cleanValue(cohortId) }));
+  } catch {
+    // Attribution is best-effort and must never block onboarding.
+  }
+}

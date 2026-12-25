@@ -33,6 +33,8 @@ import { trackProductEvent } from "@/lib/productAnalytics";
 import { FirstStepQuest } from "@/components/QuestScenes";
 import { readLocalGuest } from "@/lib/guestIdentity";
 import { readPendingPayTo, type PendingPayTo } from "@/lib/payToLink";
+import { readAcquisitionContext, rememberAcquisitionCohort } from "@/lib/acquisition";
+import { assignFirstScreenVariant, FIRST_SCREEN_COHORT, hasFinishedPlayGame, isPlayAfterSignupPending, readFirstScreenVariant, type FirstScreenVariant } from "@/lib/firstScreenTest";
 import {
   clearGuestQuest,
   consumeOpenQuestsAfterAuth,
@@ -84,6 +86,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const rewardShownRef = useRef(false);
   rewardShownRef.current = Boolean(registrationReward);
   const userId = user?.id ?? null;
+  // First-screen test for new guests: undefined until decided, null when the guest is not in it.
+  const [firstScreen, setFirstScreen] = useState<FirstScreenVariant | null | undefined>(undefined);
 
   // After sign-in the quests open first: right away, or when the registration reward window closes.
   const openQuestsAfterAuth = useCallback(() => {
@@ -160,6 +164,37 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (!authResolved || firstScreen !== undefined || onboardingSeen === null) return;
+    if (user) {
+      setFirstScreen(isPlayAfterSignupPending() ? readFirstScreenVariant() : null);
+      return;
+    }
+    if (onboardingSeen !== false || readPendingPayTo() || isAuthScreenRequested()) {
+      setFirstScreen(null);
+      return;
+    }
+    const telegram = (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram;
+    const variant = assignFirstScreenVariant({
+      pathname: window.location.pathname,
+      search: window.location.search,
+      acquisition: readAcquisitionContext(),
+      // Telegram's script may not be loaded yet: its launch data in the URL counts too (TelegramMiniApp decides there).
+      inTelegram: Boolean(telegram?.WebApp?.initData) || window.location.hash.includes("tgWebAppData")
+    });
+    if (variant) {
+      rememberAcquisitionCohort(FIRST_SCREEN_COHORT[variant]);
+      trackProductEvent("first_screen_assigned", { variant });
+    }
+    setFirstScreen(variant);
+  }, [authResolved, firstScreen, onboardingSeen, user]);
+
+  // A guest of the game group, or a new Telegram account of it that left the game before the end.
+  const sendToGame = firstScreen === "play" && !hasFinishedPlayGame() && (!user || isPlayAfterSignupPending());
+  useEffect(() => {
+    if (sendToGame) window.location.replace("/play?entry=first");
+  }, [sendToGame]);
+
   const profileCompleted = hasCompletedFirstExperience(profile);
 
   useEffect(() => {
@@ -201,6 +236,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   if (user) return appShell;
 
   if (onboardingLocale === null) return <StartupRecovery />;
+  if (firstScreen === undefined || sendToGame) return <StartupRecovery />;
 
   const payBanner = pendingPay ? (
     <div role="status" style={{ margin: "12px auto 0", maxWidth: 520, padding: "12px 16px", borderRadius: 16, background: "var(--surface)", border: "1px solid var(--line-subtle)", textAlign: "center", fontWeight: 700 }}>
@@ -215,7 +251,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     {payBanner}
     <OnboardingApp
       key={pendingPay ? "pay" : "default"}
-      initialStep={pendingPay || onboardingSeen || authScreenRequested ? "auth" : "quest"}
+      initialStep={pendingPay || onboardingSeen || authScreenRequested || firstScreen === "play" ? "auth" : "quest"}
       locale={onboardingLocale}
       onLocaleChange={async (nextLocale) => {
         storeOnboardingLocalePreference(nextLocale);

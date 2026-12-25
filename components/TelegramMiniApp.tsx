@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { rememberAcquisitionSource } from "@/lib/acquisition";
+import { rememberAcquisitionCohort, rememberAcquisitionSource } from "@/lib/acquisition";
 import { capturePendingReferral, isValidReferralCode } from "@/lib/guestIdentity";
 import { ONBOARDING_SEEN_STORAGE_KEY } from "@/lib/onboardingContent";
 import { getBrowserSupabaseClient, verifyEmailOtp } from "@/lib/supabaseClient";
+import { assignTelegramFirstScreen, FIRST_SCREEN_COHORT, markPlayAfterSignup } from "@/lib/firstScreenTest";
+import { trackProductEvent } from "@/lib/productAnalytics";
 
 const TELEGRAM_SCRIPT = "https://telegram.org/js/telegram-web-app.js";
 // Start parameter of a one-time "link Telegram to my account" link from the profile (lib/telegramInitData.ts).
@@ -41,6 +43,7 @@ export default function TelegramMiniApp() {
   const [message, setMessage] = useState<string | null>(null);
   const [text, setText] = useState<Texts>(TEXTS.en);
   const initDataRef = useRef<string | null>(null);
+  const startParamRef = useRef<string | null>(null);
 
   useEffect(() => {
     const launch = readLaunchData();
@@ -62,6 +65,7 @@ export default function TelegramMiniApp() {
       if (webApp) openFullscreen(webApp);
       const initData = webApp?.initData || launch.initData;
       initDataRef.current = initData;
+      startParamRef.current = launch.startParam;
 
       const linking = Boolean(launch.startParam?.startsWith(LINK_PREFIX));
       if (!linking) rememberAcquisitionSource("telegram", "mini_app", launch.startParam ?? undefined);
@@ -116,7 +120,19 @@ export default function TelegramMiniApp() {
   const createAccount = () => run(async () => {
     const payload = await telegramSignIn(initDataRef.current ?? "", "create");
     if (!payload.tokenHash) throw new Error(text.failed);
+    // First-screen test: the group is set before sign-in, so the registration claim carries it.
+    const variant = assignTelegramFirstScreen(startParamRef.current);
+    if (variant) {
+      rememberAcquisitionCohort(FIRST_SCREEN_COHORT[variant]);
+      trackProductEvent("first_screen_assigned", { variant, telegram: true });
+    }
     await getBrowserSupabaseClient().auth.verifyOtp({ token_hash: payload.tokenHash, type: "magiclink" });
+    if (variant === "play") {
+      // The game instead of the mini path; its result becomes the first step and wish (OnboardingGate).
+      markPlayAfterSignup();
+      window.location.replace("/play?entry=first");
+      return;
+    }
     setStep(null);
   });
 

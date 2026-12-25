@@ -337,3 +337,10 @@ export function insightsFor(answers: PlayAnswer[], locale: PlayLocale, cards: Pl
 export function sharedWithFriend(mine: [Trait, Trait], friend: Trait[]): Trait[] {
   return mine.filter((trait) => friend.includes(trait));
 }
+
+/** The game's result as the guest's first-step answer and first wish, saved to the account after sign-in. */
+export function playGuestQuest(result: PlayResult, locale: PlayLocale): { motives: ["own"]; note: string; wish?: { key: string; title: string } } {
+  const note = `${result.archetype.emoji} ${result.archetype.name[locale]}. ${result.archetype.step[locale]}`.slice(0, 200);
+  const title = result.wishes[0];
+  return { motives: ["own"], note, ...(title ? { wish: { key: `play:${result.type}`, title: title.slice(0, 120) } } : {}) };
+}

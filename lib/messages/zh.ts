@@ -971,6 +971,7 @@ const zh: Record<string, string> = {
   "profile.levelBadge": "等级 {level}",
   "profile.teams.empty": "团队稍后会显示在这里。",
   "profile.registrationRequired": "使用 Google 登录以创建个人资料。",
+  "profile.signIn": "登录或创建账户",
   "profile.created": "资料创建于 {date}",
   "profile.language.ru": "俄语",
   "profile.language.en": "英语",

@@ -88,6 +88,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const userId = user?.id ?? null;
   // First-screen test for new guests: undefined until decided, null when the guest is not in it.
   const [firstScreen, setFirstScreen] = useState<FirstScreenVariant | null | undefined>(undefined);
+  // In the Telegram Mini App the sign-in runs by itself; if it hasn't finished in 8 s, the sign-in screen shows.
+  const [telegramWaitOver, setTelegramWaitOver] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTelegramWaitOver(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // After sign-in the quests open first: right away, or when the registration reward window closes.
   const openQuestsAfterAuth = useCallback(() => {
@@ -231,9 +237,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     </>
   );
 
-  if (onboardingSeen && !authScreenRequested) return appShell;
+  // No guest mode inside the app (Evgen, Dec 25 2026): without an account a person gets the game or the sign-in screen.
+  // A returning account opens at once from its stored session, before the auth check finishes.
+  if (user || (!authResolved && onboardingSeen && !authScreenRequested && hasStoredSession())) return appShell;
   if (!authResolved) return <StartupRecovery />;
-  if (user) return appShell;
+  // The Telegram Mini App signs in by itself (components/TelegramMiniApp.tsx draws its own screen meanwhile).
+  if (!telegramWaitOver && isTelegramLaunch()) return <StartupRecovery />;
 
   if (onboardingLocale === null) return <StartupRecovery />;
   if (firstScreen === undefined || sendToGame) return <StartupRecovery />;
@@ -625,9 +634,9 @@ function OnboardingApp({
                 {onboardingText(onboardingContent.actions.signInEmail, locale)}
               </button>
               {!guestPlayed ? (
-                <button className="onboarding-secondary-action" type="button" onClick={() => goTo("quest")}>
+                <a className="onboarding-secondary-action" href="/play">
                   {onboardingText(onboardingContent.guest.start, locale)}
-                </button>
+                </a>
               ) : null}
               {actionError ? <p className="onboarding-error" role="alert">{actionError}</p> : null}
               <a className="oa-why-link" href="/why" target="_blank" rel="noopener">{t("why.open")}</a>
@@ -828,6 +837,26 @@ function readOnboardingSeen(): boolean {
   if (typeof window === "undefined") return false;
   try {
     return window.localStorage.getItem(ONBOARDING_SEEN_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function hasStoredSession(): boolean {
+  try {
+    return Object.keys(window.localStorage).some((key) => key.startsWith("sb-") && key.endsWith("-auth-token"));
+  } catch {
+    return false;
+  }
+}
+
+function isTelegramLaunch(): boolean {
+  if (typeof window === "undefined") return false;
+  const telegram = (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram;
+  if (telegram?.WebApp?.initData) return true;
+  if (window.location.hash.includes("tgWebAppData")) return true;
+  try {
+    return Boolean(window.sessionStorage.getItem("__telegram__initParams"));
   } catch {
     return false;
   }

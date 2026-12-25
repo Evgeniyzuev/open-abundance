@@ -971,6 +971,7 @@ const hi: Record<string, string> = {
   "profile.levelBadge": "स्तर {level}",
   "profile.teams.empty": "टीमें बाद में यहाँ दिखेंगी।",
   "profile.registrationRequired": "प्रोफ़ाइल बनाने के लिए Google से साइन इन करें।",
+  "profile.signIn": "साइन इन करें या खाता बनाएँ",
   "profile.created": "प्रोफ़ाइल बनी: {date}",
   "profile.language.ru": "रूसी",
   "profile.language.en": "अंग्रेज़ी",

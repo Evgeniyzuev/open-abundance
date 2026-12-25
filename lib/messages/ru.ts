@@ -188,6 +188,7 @@ const ru: Record<string, string> = {
   "profile.levelBadge": "Уровень {level}",
   "profile.teams.empty": "Команды появятся здесь позже.",
   "profile.registrationRequired": "Войдите через Google, чтобы создать профиль.",
+  "profile.signIn": "Войти или создать аккаунт",
   "profile.created": "Профиль создан {date}",
   "profile.language": "Язык",
   "profile.language.toggle": "Переключить язык",

@@ -971,6 +971,7 @@ const ar: Record<string, string> = {
   "profile.levelBadge": "المستوى {level}",
   "profile.teams.empty": "ستظهر الفرق هنا لاحقًا.",
   "profile.registrationRequired": "سجّل الدخول عبر Google لإنشاء ملف شخصي.",
+  "profile.signIn": "سجّل الدخول أو أنشئ حسابًا",
   "profile.created": "أُنشئ الملف في {date}",
   "profile.language.ru": "الروسية",
   "profile.language.en": "الإنجليزية",

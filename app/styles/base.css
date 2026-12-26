@@ -61,7 +61,7 @@
 :root[data-ui-scale="140"] { font-size: 140%; }
 
 :root:is([data-ui-scale="120"], [data-ui-scale="140"]) .challenge-row { height: auto; min-height: 82px; }
-:root:is([data-ui-scale="120"], [data-ui-scale="140"]) .challenge-thumb { height: 100%; min-height: 82px; }
+:root:is([data-ui-scale="120"], [data-ui-scale="140"]) .challenge-row .challenge-thumb { height: 100%; min-height: 82px; }
 :root:is([data-ui-scale="120"], [data-ui-scale="140"]) .challenge-row-title,
 :root:is([data-ui-scale="120"], [data-ui-scale="140"]) .challenge-row-body small,
 :root:is([data-ui-scale="120"], [data-ui-scale="140"]) .task-panel-body small { overflow: visible; text-overflow: clip; white-space: normal; }

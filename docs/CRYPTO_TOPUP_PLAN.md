@@ -119,7 +119,7 @@ Evgen в @CryptoBot → Crypto Pay → My Apps → наше приложение
 |---|---|---|
 | Комиссия | 3% (наш замер), видна в `fee_amount` | от 0,4%, точно после одобрения мерчанта |
 | Кто платит | плательщик (мы поднимаем сумму счёта) | плательщик (`subtract=100`) |
-| Монеты | USDT, TON, BTC, ETH и др. внутри CryptoBot; мы принимаем `USDT,TON` | USDT в TRON/BSC/TON и др., BTC, ETH, SOL, LTC и др. |
+| Монеты | USDT, TON, BTC, ETH, LTC, BNB, TRX, USDC; с 26.12.2026 принимаем все восемь | USDT в TRON/BSC/TON и др., BTC, ETH, SOL, LTC и др. |
 | Нужно плательщику | аккаунт в Telegram и CryptoBot | любой кошелёк или биржа, без регистрации |
 | Срок счёта | любой, ставим 1 час | 5 минут…12 часов, ставим 1 час |
 | Подключение | сразу, приложение в боте | заявка, подтверждение домена, ожидание одобрения |
@@ -152,9 +152,52 @@ Evgen в @CryptoBot → Crypto Pay → My Apps → наше приложение
 - Heleket: оплата $1 USDT в TRON зачисляется сама; недоплата не зачисляется; переплата попадает оператору.
 - Истёкшие счета помечены `expired` в течение 10 минут.
 
+## 9. Все основные криптовалюты без своих кошельков (2026-12-26)
+
+Вопрос Evgen: как принимать все основные монеты самым простым способом, не заводя резервный кошелёк под каждую сеть. Решение Evgen «Делаем»: начинаем с CryptoBot, остальные сервисы только описаны здесь.
+
+### 9.1. Почему не свои кошельки под каждую сеть
+
+Каждая сеть (TRON, BSC, Ethereum, Bitcoin…) требует своего сканера платежей, своей схемы сопоставления (комментарий или точная сумма), запаса монеты на комиссии сети, отдельного ключа и отдельной сверки резерва. Это неделя работы и постоянный риск на каждую сеть. Сервис-посредник берёт это на себя за процент.
+
+### 9.2. Шаг 1, сделан: CryptoBot принимает все свои монеты
+
+- Счёт по-прежнему в долларах (`currency_type=fiat`, `fiat=USD`), на Wallet зачисляется выбранная сумма. Монета оплаты на зачисление не влияет.
+- `accepted_assets` теперь `USDT,TON,BTC,ETH,LTC,BNB,TRX,USDC` (весь список Crypto Pay API 1.5.3). Переопределяется переменной `CRYPTO_PAY_ACCEPTED_ASSETS`.
+- Автообмен: `swap_to=USDT` и `swap_excluded_assets=USDT,USDC,TON`. BTC, ETH, LTC, BNB и TRX после оплаты CryptoBot пытается обменять в USDT, чтобы резерв не зависел от курса. Переменные `CRYPTO_PAY_SWAP_TO` (`off` выключает) и `CRYPTO_PAY_SWAP_EXCLUDED_ASSETS`.
+- Если CryptoBot отклонит поля обмена (документация не говорит, работает ли `swap_to` со счетами в долларах), сервер сразу создаёт тот же счёт без них, так что пополнение не ломается. Итог обмена пишется в `provider_payload` (`is_swapped`, `swapped_to`, `swapped_output`, `swapped_usd_amount`).
+- Код: `lib/cryptoPayCore.ts` (настройки), `lib/cryptoPay.ts` (`createCryptoPayInvoice`).
+
+Что известно из документации CryptoBot ([Crypto Pay API](https://help.cr.bot/en/articles/10279948-crypto-pay-api), [Fees and Limits](https://help.cr.bot/en/articles/9820010-fees-and-limits-crypto-pay)):
+- Комиссия за счёт: 3% при обороте приложения до $10 000 за 30 дней, дальше ступенями до 2,5% от $100 000. Платит пополняющий (сумма счёта поднимается).
+- Обмен «не гарантирован»; цель обмена: USDT, TON, TRX, ETH, SOL, BTC, LTC. Стоимость обмена в документации не указана.
+- Комиссия за вывод с баланса приложения в документации не указана; лимит перевода примерно $1–25 000 на монету.
+
+Минусы и что проверить:
+- Человеку нужен Telegram и монеты на балансе CryptoBot (или перевод в CryptoBot с биржи).
+- Деньги копятся на балансе приложения CryptoBot; их нужно переводить в резерв (пока вручную).
+- Проверить маленьким платежом в BTC или ETH: создаётся ли счёт с `swap_to`, приходит ли `is_swapped=true`, сколько USDT получилось в `swapped_output` (из этого видна реальная цена обмена).
+
+### 9.3. Шаг 2, если нужно платить с любого кошелька без Telegram
+
+Платёжный сервис сам выдаёт адрес под каждый платёж в любой сети и сообщает об оплате webhook-ом. Подключение по образцу этапа 3 (Heleket) выше.
+
+| Сервис | Монеты | Комиссия | Обмен и вывод | Подключение | Источник |
+|---|---|---|---|---|---|
+| Heleket | USDT (TRON/BSC/TON и др.), BTC, ETH, SOL, LTC и др. | «от 0,4%», точно после одобрения | параметр `to_currency` в счёте | заявка, подтверждение домена (уже сделано 25.10, meta-тег) | [heleket.com](https://heleket.com/), [doc.heleket.com](https://doc.heleket.com/host-to-host.md) |
+| NOWPayments | заявлено 300+, включая TON | по разным источникам 0,5% без обмена и около 1% с обменом; собственный гайд пишет «от 1,0%»; не подтверждено | автообмен в массовых выплатах только из кабинета, не через API; выплаты 0% сервисной комиссии + сеть | регистрация мерчанта | [TON на NOWPayments](https://nowpayments.io/supported-coins/ton-payments), [гайд по комиссиям](https://nowpayments.notion.site/A-Full-Guide-on-NOWPayments-Fees-and-Discounts-3b4b318f4ddb8002a402f4cd800bcdf8), [автообмен выплат](https://nowpayments.io/blog/simplify-mass-payouts-with-autoconversion) |
+
+До подключения любого из них: открыть кабинет, записать реальную комиссию за приём и за обмен в USDT, проверить вывод в USDT на наш TON-кошелёк одним платежом $1–5, прочитать правила о запрещённых видах деятельности (см. раздел 6).
+
+### 9.4. Что остаётся как есть
+
+- Прямое пополнение USDT и Gram (TON) на наш адрес без посредника: без комиссии сервиса, один экран с QR (PR 27, 26.12.2026).
+- Свои кошельки в других сетях (TRON, BSC) не заводим; план на случай большого спроса в [DIRECT_DEPOSIT_NETWORKS_PLAN.md](DIRECT_DEPOSIT_NETWORKS_PLAN.md).
+
 ## Источники
 
-- Crypto Pay API: https://help.send.tg/en/articles/10279948-crypto-pay-api
+- Crypto Pay API: https://help.send.tg/en/articles/10279948-crypto-pay-api (зеркало https://help.cr.bot/en/articles/10279948-crypto-pay-api)
+- CryptoBot, комиссии: https://help.cr.bot/en/articles/9820010-fees-and-limits-crypto-pay
 - Heleket, формат запросов: https://doc.heleket.com/general/request-format.md
 - Heleket, создание счёта и H2H: https://doc.heleket.com/host-to-host.md
 - Heleket, webhook: https://doc.heleket.com/methods/payments/webhook.md

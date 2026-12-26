@@ -53,6 +53,12 @@ assert.equal(live.baseUrl, "https://pay.crypt.bot/api");
 assert.equal(live.maxUsd, 20);
 assert.equal(readCryptoPayConfig({ CRYPTO_PAY_ENABLED: "true", CRYPTO_PAY_TOKEN: "x" }).baseUrl, "https://testnet-pay.crypt.bot/api");
 assert.equal(readCryptoPayConfig({ CRYPTO_PAY_NETWORK: "prod" }).network, "testnet", "anything but mainnet is the test network");
+// --- Coins: all Crypto Pay assets by default, volatile ones swapped into USDT (Dec 26 2026) ---
+assert.equal(readCryptoPayConfig({}).acceptedAssets, "USDT,TON,BTC,ETH,LTC,BNB,TRX,USDC");
+assert.equal(readCryptoPayConfig({ CRYPTO_PAY_ACCEPTED_ASSETS: "usdt, ton, doge" }).acceptedAssets, "USDT,TON", "unknown coins are dropped");
+assert.equal(readCryptoPayConfig({}).swapTo, "USDT");
+assert.equal(readCryptoPayConfig({}).swapExcludedAssets, "USDT,USDC,TON");
+assert.equal(readCryptoPayConfig({ CRYPTO_PAY_SWAP_TO: "off" }).swapTo, "", "off turns the swap off");
 
 // --- Amounts ---
 assert.equal(parseUsdAmount("10", 1, 50), 10);

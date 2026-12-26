@@ -84,6 +84,7 @@
     "test:feed-quests": "node --experimental-strip-types scripts/verify-feed-quests-contract.mjs",
     "test:external-image-copy": "node --experimental-strip-types scripts/verify-external-image-copy-contract.mjs",
     "test:noticed": "node --experimental-strip-types scripts/verify-noticed-contract.mjs",
+    "test:nova-finds": "node --experimental-strip-types scripts/verify-nova-finds-contract.mjs",
     "test:video-invite": "node --experimental-strip-types scripts/verify-video-invite-contract.mjs",
     "test:life-choices": "node --experimental-strip-types scripts/verify-life-choices-contract.mjs",
     "test:creator-challenges": "node --experimental-strip-types scripts/verify-creator-challenges-contract.mjs",

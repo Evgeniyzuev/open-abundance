@@ -13,6 +13,7 @@ export const AI_TOOL_LIMITS = {
   "tools.organize": { dayLimit: 30, monthLimit: 300 },
   "tools.watch": { dayLimit: WATCH_AI_DAY_LIMIT, monthLimit: WATCH_AI_MONTH_LIMIT },
   "tools.noticed": { dayLimit: 15, monthLimit: 200 },
+  "tools.finds": { dayLimit: 3, monthLimit: 40 },
   "tools.calls": { dayLimit: 10, monthLimit: 100 },
   "tools.dreams.free": { dayLimit: 1, monthLimit: 31 },
   "tools.dreams": { dayLimit: 6, monthLimit: 40 },

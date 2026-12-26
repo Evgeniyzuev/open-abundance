@@ -2323,3 +2323,26 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .topup-claim { display: grid; gap: 10px; }
 .topup-claim h3 { margin: 0; font-size: 1rem; }
 .topup-success { margin: 0; color: var(--success, #1a7f37); font-size: 0.875rem; font-weight: 700; }
+
+/* «Найди мне лучше» (components/NovaFindCard.tsx) */
+.nova-find p { margin: 0; }
+.nova-find-form { display: grid; gap: 8px; }
+.nova-find-form textarea { width: 100%; min-height: 56px; resize: vertical; border-radius: 12px; border: 1px solid var(--line, rgba(0,0,0,0.12)); padding: 10px 12px; font: inherit; background: var(--surface, #fff); color: inherit; }
+.nova-find-examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.nova-find-chip { border: 1px solid var(--line, rgba(0,0,0,0.12)); background: transparent; color: inherit; border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 0.82rem; cursor: pointer; }
+.nova-find-waiting { display: grid; gap: 4px; }
+.nova-find-waiting small, .nova-find small { color: var(--muted); }
+.nova-find-result { display: grid; gap: 8px; }
+.nova-find-request { font-size: 1rem; }
+.nova-find-say { color: var(--muted); }
+.nova-find-variants { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
+.nova-find-variants li { display: grid; gap: 2px; }
+.nova-find-variants em { font-style: normal; font-weight: 700; color: var(--green, #1f8a4c); font-size: 0.85rem; }
+.nova-find-members { display: grid; gap: 4px; font-size: 0.88rem; }
+.nova-find-members span { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.nova-find-rate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nova-find-amount { display: flex; gap: 8px; align-items: flex-end; }
+.nova-find-amount label { display: grid; gap: 4px; flex: 1; font-size: 0.85rem; }
+.nova-find-amount input { border-radius: 10px; border: 1px solid var(--line, rgba(0,0,0,0.12)); padding: 8px 10px; font: inherit; }
+.nova-find-thanks { font-weight: 600; }
+.nova-find-total { font-weight: 700; color: var(--green, #1f8a4c) !important; }

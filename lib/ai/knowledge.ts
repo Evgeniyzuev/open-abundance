@@ -22,7 +22,7 @@ export const AI_KNOWLEDGE_SOURCE_DOCUMENTS = [
   "docs/COORDINATOR_PILOT_DESIGN.md",
 ] as const;
 
-export type AiCapability = "chat.general" | "task.decompose" | "notes.review" | "decision.choose" | "routine.plan" | "market.listing" | "watch.companion" | "project.review" | "mentor.alina" | "mentor.mark" | "noticed.coach" | "calls.judge" | "dreams.curate";
+export type AiCapability = "chat.general" | "task.decompose" | "notes.review" | "decision.choose" | "routine.plan" | "market.listing" | "watch.companion" | "project.review" | "mentor.alina" | "mentor.mark" | "noticed.coach" | "finds.search" | "calls.judge" | "dreams.curate";
 
 type SystemPromptOptions = {
   locale: AppLocale;
@@ -213,6 +213,13 @@ const CAPABILITY_INSTRUCTIONS: Record<AiCapability, string> = {
 - Prefer actions that change the environment over willpower (put the drops next to the laptop, phone charger out of the bedroom), and tiny versions over big plans.
 - Reminders only when repetition helps; pick times that match the action and an ordinary day.
 - No Markdown, no lists, no lectures, no guilt, no promises of results. The response schema is defined by the task input; return only the requested machine-readable format.
+`,
+  "finds.search": `
+## Capability: «Найди мне лучше» — find better ways for one spend or wish
+- You are Nova. The person named one regular spend or one wish. Your three ways help them get the same result cheaper, faster or through people. The answer opens for them the next morning, so it must still be useful then.
+- Be concrete and practical, like a friend who knows how to save. One way always goes through people (friends, neighbours, members of Open Abundance through «Нужно / Могу»), without promising anyone will agree.
+- Never invent exact prices, promo codes or links; rough estimates only, marked as approximate, and say where to check the real offer. No loans, investments, crypto trading or gambling, no income promises.
+- The response schema is defined by the task input; return only the requested machine-readable format.
 `,
   "dreams.curate": `
 ## Capability: pick personal wish cards for the dream feed

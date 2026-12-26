@@ -1,4 +1,5 @@
 import { dayTwo, mentorGroup, PILOT_START } from "./novaPath.ts";
+import { FINDS_START, summarizeFinds } from "./novaFinds.ts";
 // Daily analytics for the operator and Claude: one Markdown summary plus detail files on request.
 // Read-only. Imports are relative so `scripts/daily-analytics.mjs` and the internal route share it.
 //
@@ -108,6 +109,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "word_pledges", select: "user_id,amount,bonus_amount,status,created_at,settled_at", since: "created_at" },
   { table: "lead_week_checkins", select: "user_id,week_start,practice_key,goal,midweek_status,review_status,created_at", since: "created_at" },
   { table: "telegram_accounts", select: "user_id" },
+  { table: "nova_finds", select: "user_id,rating,saved_amount,ready_at,created_at", since: "created_at" },
   { table: "notification_events", select: "idempotency_key,created_at", since: "created_at", eq: ["event_type", "coach.next_step"] },
   { table: "coordinator_recommendations", select: "kind,status,source,created_at,decided_at,dedupe_key,strategy_key,reviewed:payload->review->>at", since: "created_at" }
 ];
@@ -878,6 +880,25 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
         out.push("Хочу задания с Wallet — " + n("wallet") + ". Сейчас важнее желание — " + n("wish") + ". Пропустили — " + n("skip") + ".");
       }
     }
+  }
+
+  // «Найди мне лучше» (docs/LIFE_LOOP_PLAN.md 4.1): test half vs control, counts only, never the asks' text.
+  if (now >= FINDS_START) {
+    const finds = summarizeFinds(participants, (t.nova_finds ?? []) as Parameters<typeof summarizeFinds>[1], now);
+    const share = (value: { returned: number; eligible: number }) =>
+      value.eligible >= minGroup ? `${value.returned} из ${value.eligible}` : value.eligible ? `рано (${value.returned} из ${value.eligible})` : "рано";
+    out.push("\n**Утренняя находка «Найди мне лучше».** Половина новых аккаунтов с 26.12 видит карточку на Пути. Возврат — открытие через 24–48 часов после регистрации.");
+    out.push(table(["Группа", "Людей", "Вернулись на 2-й день"], [
+      ["С находкой", finds.groupPeople, share(finds.groupDay2)],
+      ["из них оставили просьбу", finds.askedPeople, share(finds.askedDay2)],
+      ["Без находки", finds.controlPeople, share(finds.controlDay2)]
+    ]));
+    out.push(`Просьб ${finds.asks}, открылось утром ${finds.opened}. Подошло ${finds.rated.fit}, сэкономили ${finds.rated.saved}, не то ${finds.rated.not}. Экономия по словам людей $${finds.savedTotal}.`);
+    metrics.finds_asks = finds.asks;
+    metrics.finds_people = finds.askedPeople;
+    metrics.finds_fit = finds.rated.fit + finds.rated.saved;
+    metrics.finds_saved_usd = finds.savedTotal;
+    details.nova_finds = finds;
   }
 
   // 14. Proposals for the approval queue

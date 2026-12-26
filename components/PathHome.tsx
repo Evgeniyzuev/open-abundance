@@ -14,6 +14,7 @@ import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
 import FocusToday from "@/components/FocusToday";
 import FirstMoneyRoute from "@/components/FirstMoneyRoute";
+import NovaFindCard from "@/components/NovaFindCard";
 import ExplainToFriendCard from "@/components/ExplainToFriendCard";
 import CoordinatorAskCard from "@/components/CoordinatorAskCard";
 import FirstStepQuickCard from "@/components/FirstStepQuickCard";
@@ -385,6 +386,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
       <CoordinatorAskCard active={active} />
       {firstStep ? <FirstStepQuickCard challengeId={firstStep.id} onDone={() => void reloadRows()} /> : null}
       <ExplainToFriendCard ready={rows !== null && rows !== undefined && !firstStep} />
+      <NovaFindCard active={active} />
       <FirstMoneyRoute active={active} refreshNonce={refreshNonce} onOpenScreen={onOpenScreen} onOpenWishes={onOpenWishes} />
       <div className="path-pills">
         <FocusToday

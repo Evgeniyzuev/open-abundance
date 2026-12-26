@@ -211,6 +211,7 @@ export default function Secretary() {
             unoptimized
           />
         </div>
+        <a className="oa-why-link" href={ui === "ru" ? "/secretary/live" : "/secretary/live?lang=en"}>{l("Свободный разговор · Поручить Алине →", "Live conversation · Ask Alina →")}</a>
         <div className={s.scenes}>
           {scenes.map((item, i) => {
             const Icon = icons[i];

@@ -1,10 +1,10 @@
 {
   "id": "WORLD-006",
-  "revision": 3,
-  "updated": "2026-12-26T00:41:44.847Z",
+  "revision": 4,
+  "updated": "2026-12-26T01:33:38.189Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "Six English portrait reactions with timed mouth movement and six secretary clips. Existing site microphone policy restricts live input.",
-  "next": "Check iOS playback and plan opt-in conversation turns on the secretary route.",
+  "finding": "Live secretary uses scoped mic access, manual review, existing AI quota and local speech. No external actions.",
+  "next": "Check Safari and Telegram microphone access and two-person translation with consent.",
   "evidence": "docs/NOVA_SECRETARY.md"
 }

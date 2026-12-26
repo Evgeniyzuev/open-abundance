@@ -1,0 +1,70 @@
+.live {
+  max-width: 560px;
+  margin: auto;
+  padding: 28px 16px 70px;
+  background: #f4f3ff;
+  color: #28224e;
+  min-height: 100dvh;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.live section {
+  background: white;
+  border-radius: 22px;
+  padding: 18px;
+  margin: 12px 0;
+}
+.live div,
+.live section > label:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.live h1 {
+  font-size: 28px;
+  margin-bottom: 0;
+}
+.live a {
+  color: #523db7;
+  display: block;
+  margin: 10px 0;
+}
+.live p {
+  font-size: 15px;
+  color: #514e68;
+}
+.live label {
+  font-weight: 700;
+}
+.live textarea,
+.live select,
+.live button {
+  font: inherit;
+  font-size: 1rem;
+  color: #28224e;
+  background: #f7f7ff;
+  border: 1px solid #dedbf3;
+  border-radius: 14px;
+  padding: 10px;
+}
+.live textarea {
+  width: 100%;
+  display: block;
+}
+.live button {
+  cursor: pointer;
+  background: #edeaff;
+  color: #463398;
+  margin: 4px 4px 4px 0;
+  font-weight: 600;
+}
+.live button:disabled {
+  opacity: 0.55;
+}
+.live .primary {
+  background: #5940c6;
+  color: white;
+  width: 100%;
+  padding: 14px;
+}

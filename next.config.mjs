@@ -27,6 +27,10 @@ const nextConfig = {
         ]
       },
       {
+        source: "/secretary/live",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }]
+      },
+      {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },

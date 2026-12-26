@@ -19,6 +19,7 @@ const COPY = {
     opensAt: (time: string) => `Открою утром, ${time}. Пришлю уведомление.`,
     members: "Что есть у участников",
     where: "Где проверить:",
+    saving: "Экономия:",
     fit: "Подошло",
     saved: "Сэкономил",
     not: "Не то",
@@ -42,6 +43,7 @@ const COPY = {
     opensAt: (time: string) => `Opens in the morning, ${time}. I'll send a notice.`,
     members: "What members offer",
     where: "Where to check:",
+    saving: "Saves:",
     fit: "Fits",
     saved: "Saved money",
     not: "Not it",
@@ -194,7 +196,7 @@ export default function NovaFindCard({ active }: { active: boolean }) {
                 <b>{variant.title}</b>
                 <span>{variant.how}</span>
                 {variant.where ? <small>{copy.where} {variant.where}</small> : null}
-                {variant.saving ? <em>{variant.saving}</em> : null}
+                {variant.saving ? <em>{copy.saving} {variant.saving}</em> : null}
               </li>
             ))}
           </ol>

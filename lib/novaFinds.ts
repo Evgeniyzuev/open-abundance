@@ -147,9 +147,9 @@ ${JSON.stringify(request)}
 Rules:
 - Each way is concrete and doable this week by an ordinary person: a cheaper plan or service type, a free or used alternative, a group purchase, a swap, borrowing, doing it together, a smarter time to buy.
 - Exactly one way goes through people: friends, neighbours, a local group, or members of Open Abundance through «Нужно / Могу» (ask, swap, borrow, buy from a member). Never promise that someone will agree.
-- You may name well-known kinds of services or shops when it helps, but never invent exact current prices, promo codes or links. "saving" is an honest rough estimate with «примерно» / "about" (for example «примерно $10 в месяц»), or empty if you cannot estimate. "where" says where to check the real price or offer.
+- You may name well-known kinds of services or shops when it helps, but never invent exact current prices, promo codes or links. "saving" is how much this way saves compared with now (not the new price), an honest rough estimate with «примерно» / "about" and the period (for example «примерно $10 в месяц»), or empty if you cannot estimate. "where" says where to check the real price or offer.
 - Legal and safe only. No loans, no investments, no crypto trading, no gambling, no income promises. For health, legal or debt matters add that a professional should confirm.
-- "say" is one short warm sentence from Nova about the ask, no lecture.
+- "say" is one short warm sentence from Nova about the ask, no greeting, no lecture.
 Return JSON only: {"say":"…","variants":[{"title":"under 60 characters","how":"one or two sentences, what exactly to do","where":"where to check","saving":"…"}]}. Write in ${locale === "ru" ? "Russian, addressing the person as «ты»" : "English"}.`;
 }
 

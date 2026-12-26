@@ -6,6 +6,7 @@
 // Pure functions only, so scripts/verify-nova-finds-contract.mjs runs them directly.
 
 import { matchRoots } from "./sharedResources.ts";
+import { matchFindOffers, type FindOfferView } from "./findOffers.ts";
 
 export const FINDS_START = Date.parse("2026-12-26T12:00:00Z");
 export const FIND_REQUEST_MIN = 3;
@@ -32,6 +33,8 @@ export type NovaFind = {
   say: string;
   variants: FindVariant[];
   listings: FindListing[];
+  /** Checked offers from lib/findOffers.ts, after Nova's own ways. */
+  offers: FindOfferView[];
   rating: FindRating | null;
   savedAmount: number | null;
 };
@@ -202,4 +205,22 @@ export function summarizeFinds(
     rated,
     savedTotal: Math.round(savedTotal * 100) / 100
   };
+}
+
+/**
+ * The last 7 days of asks for Claude's daily review (docs/DAILY_PROCEDURE.md, 1б): the ask's text without any person id,
+ * and which checked offers fit it, so Claude can see what has no good offer yet.
+ */
+export function findRequestsForReview(
+  finds: Array<{ request?: string | null; locale?: string | null; created_at: string }>,
+  now: number
+): Array<{ day: string; text: string; offers: string[] }> {
+  const since = now - 7 * 24 * 60 * 60 * 1000;
+  return finds
+    .filter((row) => row.request && Date.parse(row.created_at) >= since)
+    .map((row) => ({
+      day: row.created_at.slice(0, 10),
+      text: String(row.request).slice(0, FIND_REQUEST_MAX),
+      offers: matchFindOffers(String(row.request), row.locale ?? "ru").map((offer) => offer.key)
+    }));
 }

@@ -20,6 +20,7 @@ import {
   type FindVariant,
   type NovaFind
 } from "@/lib/novaFinds";
+import { matchFindOffers } from "@/lib/findOffers";
 import { isPublicForGuests } from "@/lib/marketplaceGuestVisibility";
 import { isQaUser } from "@/lib/qaAccounts";
 import { createServiceSupabaseClient, getAuthenticatedUser } from "@/lib/serverSupabase";
@@ -29,6 +30,7 @@ export const dynamic = "force-dynamic";
 type Row = {
   id: string;
   request: string;
+  locale: string | null;
   say: string | null;
   variants: FindVariant[] | null;
   listings: FindListing[] | null;
@@ -41,7 +43,7 @@ type Row = {
 // nova_finds is newer than lib/database.types.ts, so the client is used untyped here.
 type Db = { from: (table: string) => any };
 const serviceDb = () => createServiceSupabaseClient() as unknown as Db;
-const SELECT = "id,request,say,variants,listings,ready_at,rating,saved_amount,created_at";
+const SELECT = "id,request,locale,say,variants,listings,ready_at,rating,saved_amount,created_at";
 
 function missingTable(error: { code?: string; message?: string } | null): boolean {
   return Boolean(error && (error.code === "42P01" || error.code === "PGRST205" || /nova_finds/.test(error.message ?? "")));
@@ -58,6 +60,7 @@ function toFind(row: Row, now: number): NovaFind {
     say: ready ? row.say ?? "" : "",
     variants: ready ? row.variants ?? [] : [],
     listings: ready ? row.listings ?? [] : [],
+    offers: ready ? matchFindOffers(row.request, row.locale ?? "ru") : [],
     rating: row.rating,
     savedAmount: row.saved_amount === null ? null : Number(row.saved_amount)
   };

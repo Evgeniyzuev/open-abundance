@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, Store, Sunrise } from "lucide-react";
+import { BadgeCheck, Search, Store, Sunrise } from "lucide-react";
 import { useUserContext } from "@/components/UserProvider";
 import { FIND_REQUEST_MAX, type FindRating, type NovaFind } from "@/lib/novaFinds";
 import { trackProductEvent } from "@/lib/productAnalytics";
@@ -18,6 +18,8 @@ const COPY = {
     waiting: (request: string) => `Ищу для «${request}».`,
     opensAt: (time: string) => `Открою утром, ${time}. Пришлю уведомление.`,
     members: "Что есть у участников",
+    offers: "Проверенные сервисы",
+    partner: "партнёрская ссылка",
     where: "Где проверить:",
     saving: "Экономия:",
     fit: "Подошло",
@@ -42,6 +44,8 @@ const COPY = {
     waiting: (request: string) => `Looking for «${request}».`,
     opensAt: (time: string) => `Opens in the morning, ${time}. I'll send a notice.`,
     members: "What members offer",
+    offers: "Checked services",
+    partner: "partner link",
     where: "Where to check:",
     saving: "Saves:",
     fit: "Fits",
@@ -205,6 +209,17 @@ export default function NovaFindCard({ active }: { active: boolean }) {
               <span><Store size={13} aria-hidden="true" /> {copy.members}</span>
               {find.listings.map((listing) => (
                 <a key={listing.id} href={`/m/${listing.id}`}>{listing.title} · {listing.price} {listing.currency}</a>
+              ))}
+            </div>
+          ) : null}
+          {find.offers?.length ? (
+            <div className="nova-find-members">
+              <span><BadgeCheck size={13} aria-hidden="true" /> {copy.offers}</span>
+              {find.offers.map((offer) => (
+                <a key={offer.key} href={offer.url} target="_blank" rel={offer.partner ? "sponsored noopener" : "noopener noreferrer"}
+                  onClick={() => trackProductEvent("nova_find_offer_opened", { offer: offer.key, partner: offer.partner })}>
+                  <b>{offer.title}</b> · {offer.text}{offer.partner ? <small> ({copy.partner})</small> : null}
+                </a>
               ))}
             </div>
           ) : null}

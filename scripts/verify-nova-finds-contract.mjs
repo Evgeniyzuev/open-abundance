@@ -95,4 +95,23 @@ assert.equal(summary.opened, 1);
 assert.equal(summary.rated.saved, 1);
 assert.equal(summary.savedTotal, 12.5);
 
+// Checked offers.
+const { matchFindOffers, FIND_OFFERS } = await import("../lib/findOffers.ts");
+const { findRequestsForReview } = await import("../lib/novaFinds.ts");
+assert.deepEqual(matchFindOffers("Хочу поехать в отпуск в Японию, нужны билеты", "ru").map((o) => o.key), ["aviasales", "ostrovok"]);
+assert.deepEqual(matchFindOffers("Хочу пробежать марафон", "ru").map((o) => o.key), ["5verst"]);
+assert.deepEqual(matchFindOffers("I want to run a marathon", "en").map((o) => o.key), ["parkrun"]);
+assert.deepEqual(matchFindOffers("Плачу $40 в месяц за связь", "ru"), [], "domestic phone plan gets no travel eSIM");
+assert.deepEqual(matchFindOffers("Дорогой роуминг за границей", "ru").map((o) => o.key), ["airalo"]);
+for (const offer of FIND_OFFERS) {
+  assert.match(offer.url, /^https:\/\//, offer.key);
+  assert.ok(offer.checked.length > 10, `${offer.key} says who checked it`);
+  assert.equal(offer.partner, false, "no partner links until the founder's own accounts exist");
+}
+const review = findRequestsForReview([
+  { request: "Хочу пробежать марафон", locale: "ru", created_at: new Date(now - 86_400_000).toISOString() },
+  { request: "старое", locale: "ru", created_at: new Date(now - 9 * 86_400_000).toISOString() }
+], now);
+assert.deepEqual(review, [{ day: new Date(now - 86_400_000).toISOString().slice(0, 10), text: "Хочу пробежать марафон", offers: ["5verst"] }]);
+
 console.log("nova finds contract ok");

@@ -1,5 +1,5 @@
 import { dayTwo, mentorGroup, PILOT_START } from "./novaPath.ts";
-import { FINDS_START, summarizeFinds } from "./novaFinds.ts";
+import { FINDS_START, findRequestsForReview, summarizeFinds } from "./novaFinds.ts";
 // Daily analytics for the operator and Claude: one Markdown summary plus detail files on request.
 // Read-only. Imports are relative so `scripts/daily-analytics.mjs` and the internal route share it.
 //
@@ -109,7 +109,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "word_pledges", select: "user_id,amount,bonus_amount,status,created_at,settled_at", since: "created_at" },
   { table: "lead_week_checkins", select: "user_id,week_start,practice_key,goal,midweek_status,review_status,created_at", since: "created_at" },
   { table: "telegram_accounts", select: "user_id" },
-  { table: "nova_finds", select: "user_id,rating,saved_amount,ready_at,created_at", since: "created_at" },
+  { table: "nova_finds", select: "user_id,request,locale,rating,saved_amount,ready_at,created_at", since: "created_at" },
   { table: "notification_events", select: "idempotency_key,created_at", since: "created_at", eq: ["event_type", "coach.next_step"] },
   { table: "coordinator_recommendations", select: "kind,status,source,created_at,decided_at,dedupe_key,strategy_key,reviewed:payload->review->>at", since: "created_at" }
 ];
@@ -899,6 +899,10 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
     metrics.finds_fit = finds.rated.fit + finds.rated.saved;
     metrics.finds_saved_usd = finds.savedTotal;
     details.nova_finds = finds;
+    const asks = findRequestsForReview((t.nova_finds ?? []) as Parameters<typeof findRequestsForReview>[0], now);
+    const unmatched = asks.filter((ask) => !ask.offers.length).length;
+    out.push(`Просьб за 7 дней ${asks.length}, без проверенного предложения ${unmatched}. Тексты без имён: details/nova_find_requests.json (для шага 1б процедуры).`);
+    details.nova_find_requests = asks;
   }
 
   // 14. Proposals for the approval queue

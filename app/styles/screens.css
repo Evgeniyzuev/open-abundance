@@ -2313,3 +2313,13 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .stay-options button { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px; min-height:46px; text-align:start; font-weight:650; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:14px; }
 .stay-options button[aria-pressed=true] { border-color:var(--blue); background:var(--accent-soft); color:var(--blue); }
 .stay-options b { white-space:nowrap; }
+
+/* Crypto top-up: one payment screen (Dec 2026) */
+.topup-pay-main { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
+.topup-pay-hint { margin: 6px 2px 12px; text-align: center; }
+.topup-qr-caption { margin: 4px 0 8px; text-align: center; }
+.topup-pay-subtitle { margin: 16px 0 6px; font-size: 0.9375rem; font-weight: 800; }
+.topup-pay-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 8px; }
+.topup-claim { display: grid; gap: 10px; }
+.topup-claim h3 { margin: 0; font-size: 1rem; }
+.topup-success { margin: 0; color: var(--success, #1a7f37); font-size: 0.875rem; font-weight: 700; }

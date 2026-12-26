@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bot, Building2, ChevronRight, CircleHelp, Coins, Send, Wallet } from "lucide-react";
+import { ArrowLeft, Bot, ChevronRight, CircleHelp, QrCode } from "lucide-react";
 import { useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import type { MessageKey } from "@/lib/i18n";
@@ -8,8 +8,11 @@ import type { WalletFees } from "@/lib/useWalletFees";
 
 type TFunction = (key: MessageKey, values?: Record<string, string | number>) => string;
 
-/** Where the person pays from; each source has its own short path. */
-export type CryptoTopUpSource = "cryptoBot" | "telegramWallet" | "tonWallet" | "exchange" | "other";
+/**
+ * How the person pays. Since Dec 26 2026 every USDT wallet and exchange goes through one screen ("pay": QR with
+ * address, amount and comment, plus copyable details); CryptoBot stays separate because it is an invoice in a bot.
+ */
+export type CryptoTopUpSource = "pay" | "cryptoBot";
 
 const PRESETS = [5, 10, 25, 50];
 const MAX_USD = 100_000;
@@ -21,14 +24,6 @@ export function parseTopUpAmount(value: string): string | null {
   const numeric = Number(text);
   return numeric >= 0.01 && numeric <= MAX_USD ? text : null;
 }
-
-const SOURCES: Array<{ key: CryptoTopUpSource; icon: typeof Wallet }> = [
-  { key: "cryptoBot", icon: Bot },
-  { key: "telegramWallet", icon: Send },
-  { key: "tonWallet", icon: Wallet },
-  { key: "exchange", icon: Building2 },
-  { key: "other", icon: Coins }
-];
 
 const FAQ: Array<{ q: MessageKey; a: MessageKey }> = [
   { q: "wallet.crypto.faq.which.q", a: "wallet.crypto.faq.which.a" },
@@ -45,8 +40,8 @@ const FAQ: Array<{ q: MessageKey; a: MessageKey }> = [
 ];
 
 /**
- * The first screen of a crypto top-up: how much, then where the person pays from. Each source leads to its own short
- * screen. The (?) button opens a step-by-step guide and answers to common questions.
+ * The first screen of a crypto top-up: how much, then one button to the payment screen (QR + details) or the CryptoBot
+ * invoice. The (?) button opens a step-by-step guide and answers to common questions.
  */
 export default function CryptoTopUpSheet({ cryptoPayEnabled, fees, initialAmount, t, onClose, onSelect, onToncoin }: {
   cryptoPayEnabled: boolean;
@@ -62,12 +57,6 @@ export default function CryptoTopUpSheet({ cryptoPayEnabled, fees, initialAmount
   const [amount, setAmount] = useState(initialAmount && parseTopUpAmount(initialAmount) ? initialAmount : "10");
   const [help, setHelp] = useState(false);
   const valid = parseTopUpAmount(amount);
-
-  function feeLine(source: CryptoTopUpSource): string | null {
-    if (!fees) return null;
-    if (source === "cryptoBot") return t("fees.deposit.cryptoPay", { percent: fees.deposit.cryptoPayPercent });
-    return fees.deposit.usdtTonPercent > 0 ? t("wallet.crypto.feeChain", { percent: fees.deposit.usdtTonPercent }) : null;
-  }
 
   return (
     <Sheet bare className="small" ariaLabel={t("wallet.deposit.title")} onClose={onClose}>
@@ -96,21 +85,19 @@ export default function CryptoTopUpSheet({ cryptoPayEnabled, fees, initialAmount
           {amount.trim() && !valid ? <p className="topup-error">{t("wallet.usdt.deposit.amountWantedInvalid")}</p> : null}
         </div>
 
-        <h3 className="topup-source-title">{t("wallet.crypto.sourceTitle")}</h3>
-        <div className="wallet-crypto-method-list topup-source-list">
-          {SOURCES.filter(({ key }) => key !== "cryptoBot" || cryptoPayEnabled).map(({ key, icon: Icon }) => {
-            const fee = feeLine(key);
-            return <button className="wallet-crypto-method-card topup-source-card" key={key} type="button" disabled={!valid} onClick={() => valid && onSelect(key, valid)}>
-              <i aria-hidden="true"><Icon size={20} /></i>
-              <div>
-                <strong>{t(`wallet.crypto.source.${key}` as MessageKey)}</strong>
-                <span>{t(`wallet.crypto.source.${key}.hint` as MessageKey)}</span>
-                {fee ? <em className="wallet-fee-line">{fee}</em> : null}
-              </div>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>;
-          })}
-        </div>
+        <button className="challenge-primary-action topup-pay-main" type="button" disabled={!valid} onClick={() => valid && onSelect("pay", valid)}>
+          <QrCode size={18} aria-hidden="true" />{t("wallet.crypto.pay.cta")}
+        </button>
+        <p className="transfer-muted topup-pay-hint">{t("wallet.crypto.pay.ctaHint")}</p>
+        {cryptoPayEnabled ? <div className="wallet-crypto-method-list topup-source-list"><button className="wallet-crypto-method-card topup-source-card" type="button" disabled={!valid} onClick={() => valid && onSelect("cryptoBot", valid)}>
+          <i aria-hidden="true"><Bot size={20} /></i>
+          <div>
+            <strong>{t("wallet.crypto.source.cryptoBot")}</strong>
+            <span>{t("wallet.crypto.source.cryptoBot.hint")}</span>
+            {fees ? <em className="wallet-fee-line">{t("fees.deposit.cryptoPay", { percent: fees.deposit.cryptoPayPercent })}</em> : null}
+          </div>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button></div> : null}
         <p className="transfer-muted topup-network-note">{t("wallet.crypto.networkNote")}</p>
         <button className="text-button topup-toncoin" type="button" onClick={onToncoin}>{t("wallet.crypto.toncoin")}</button>
       </div>}

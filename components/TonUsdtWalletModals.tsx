@@ -36,10 +36,14 @@ const IN_PROGRESS_STATUSES = ["waiting", "detected", "finalizing", "confirmed_pe
 const CREDITED_STATUSES = ["credited", "credited_late", "credited_amount_mismatch"];
 const BIND_NOTE_RESULTS = ["busy", "taken", "unknown", "error", "invalid"];
 
-/** How the person pays: from a TON wallet through TON Connect, from Telegram Wallet or an exchange with the comment, or the exact amount. */
-export type UsdtDepositView = "tonWallet" | "telegramWallet" | "exchange" | "other";
+/**
+ * How the person pays. "pay" is the one screen everybody starts on (Dec 26 2026): QR with address, exact amount and
+ * comment, TON Connect, copyable details for exchanges and Telegram Wallet. "other" is the exact amount for senders
+ * that cannot add a comment; the older per-source views stay reachable from it.
+ */
+export type UsdtDepositView = "pay" | "tonWallet" | "telegramWallet" | "exchange" | "other";
 
-export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "tonWallet", initialAmount = "10" }: { locale: AppLocale; t: TFunction; onClose: () => void; onRefresh: () => Promise<void>; source?: UsdtDepositView; initialAmount?: string }) {
+export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "pay", initialAmount = "10" }: { locale: AppLocale; t: TFunction; onClose: () => void; onRefresh: () => Promise<void>; source?: UsdtDepositView; initialAmount?: string }) {
   const [data, setData] = useState<DepositPayload | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +54,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "t
   // The amount the person wants to send: the exact amount for wallets without a comment is this amount plus a short tag.
   const [amount, setAmount] = useState(initialAmount);
   const [view, setView] = useState<UsdtDepositView>(source);
+  const [claimOpen, setClaimOpen] = useState(false);
   // Exchanges and wallets without TON Connect always pay against the invoice (comment or exact amount).
   const invoiceOnly = view !== "tonWallet";
   const amountUnits = personAmountUnits(amount);
@@ -93,7 +98,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "t
       }
       // The exact amount must be for the amount chosen on the first screen and still within its 10 minutes.
       const open = payload.invoice;
-      if (source === "other" && open?.status === "waiting") {
+      if ((source === "other" || source === "pay") && open?.status === "waiting") {
         const started = open.amount_window_started_at ? Date.parse(open.amount_window_started_at) : 0;
         const fresh = started + AMOUNT_WINDOW_MS > Date.now() + 60_000;
         const wanted = personAmountUnits(initialAmount);
@@ -142,7 +147,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "t
     : null;
 
   return <Sheet bare className="small" ariaLabel={t("wallet.usdt.deposit.title")} onClose={onClose}>
-      <div className="modal-header"><button className="text-button" type="button" onClick={onClose}>{t("app.common.cancel")}</button><h2>{t(`wallet.crypto.view.${view}` as MessageKey)}</h2><span /></div>
+      <div className="modal-header"><button className="text-button" type="button" onClick={onClose}>{t("app.common.cancel")}</button><h2>{view === "pay" ? t("wallet.crypto.pay.title", { amount }) : t(`wallet.crypto.view.${view}` as MessageKey)}</h2><span /></div>
       {!data && !error ? <p className="transfer-muted">{t("app.common.loading")}</p> : null}
       {error ? <p className="topup-error">{error}</p> : null}
 
@@ -167,6 +172,26 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "t
           {bindingPending ? <p>{t("wallet.usdt.deposit.bindChecking")}</p> : null}
           {bindNote ? <p>{bindNote}</p> : null}
         </div> : null}
+        {inProgress && view === "pay" && !claimOpen ? <>
+          {invoice.status === "waiting" && invoice.expected_amount_units && exactMatchesTyped ? <>
+            <div className="ton-deposit-qr"><QRCodeSVG value={invoice.transferLink} size={188} includeMargin /></div>
+            <p className="transfer-muted topup-qr-caption">{t("wallet.crypto.pay.qrCaption")}</p>
+            <TonConnectPay asset="USDT" invoiceId={invoice.id} fixedAmount={amount.trim()} locale={locale} t={t} />
+            <a className="text-button topup-switch" href={invoice.transferLink}>{t("wallet.crypto.pay.openLink")}</a>
+            <h3 className="topup-pay-subtitle">{t("wallet.crypto.pay.manualTitle")}</h3>
+            <CopyField label={t("wallet.crypto.exchange.address")} value={invoice.deposit_owner_address} copied={copied === "address"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.deposit_owner_address, "address")} />
+            <CopyField label={t("wallet.crypto.pay.commentRequired")} value={invoice.comment} emphasized copied={copied === "comment"} copyLabel={t("wallet.usdt.deposit.copy")} onCopy={() => void copy(invoice.comment, "comment")} />
+            <p className="transfer-muted">{t("wallet.crypto.pay.manualNote", { amount })}</p>
+          </> : <>
+            <p className="transfer-muted">{t("wallet.usdt.deposit.amountExpired")}</p>
+            <button className="challenge-primary-action" type="button" disabled={creating || !amountUnits} onClick={() => void createInvoice(true, amount)}>{creating ? t("app.common.loading") : t("wallet.usdt.deposit.amountRefreshFor", { amount: amountUnits ? amount.trim() : "…" })}</button>
+          </>}
+          <div className="topup-pay-links">
+            <button className="text-button topup-switch" type="button" onClick={() => setView("other")}>{t("wallet.crypto.switch.noComment")}</button>
+            <button className="text-button topup-switch" type="button" onClick={() => setClaimOpen(true)}>{t("wallet.crypto.claim.open")}</button>
+          </div>
+        </> : null}
+        {claimOpen ? <DepositClaimForm t={t} initialAmount={amount} onBack={() => setClaimOpen(false)} /> : null}
         {inProgress && view === "tonWallet" ? <>
           {invoice.status === "waiting" ? <>
             <label className="finance-field">
@@ -190,6 +215,7 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "t
           <button className="text-button topup-switch" type="button" onClick={() => setView("other")}>{t("wallet.crypto.switch.noComment")}</button>
         </> : null}
         {inProgress && view === "other" ? <>
+          {source === "pay" ? <button className="text-button topup-switch" type="button" onClick={() => setView("pay")}>{t("wallet.crypto.pay.back")}</button> : null}
           {invoice.status === "waiting" ? <label className="finance-field">
             <span>{t("wallet.usdt.deposit.amountWanted")}</span>
             <input inputMode="decimal" value={amount} onChange={(input) => setAmount(input.target.value)} />
@@ -217,6 +243,42 @@ export function TonUsdtDepositModal({ locale, t, onClose, onRefresh, source = "t
 
       {data && !showBoundView && !invoice && creating ? <p className="transfer-muted">{t("app.common.loading")}</p> : null}
   </Sheet>;
+}
+
+/**
+ * «Отправил, но не пришло»: the amount and, if known, the sending address go to the operators, who match it with an
+ * unattributed transfer and credit it by hand. Nothing is credited automatically: an amount alone would let anyone
+ * claim a stranger's transfer.
+ */
+function DepositClaimForm({ t, initialAmount, onBack }: { t: TFunction; initialAmount: string; onBack: () => void }) {
+  const [amount, setAmount] = useState(initialAmount);
+  const [sender, setSender] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  async function submit() {
+    if (saving) return;
+    if (!personAmountUnits(amount)) { setResult({ kind: "error", text: t("wallet.usdt.deposit.amountWantedInvalid") }); return; }
+    setSaving(true); setResult(null);
+    try {
+      const payload = await loadJson<{ matches?: number }>("/api/wallet/deposits/usdt/claim", { method: "POST", body: JSON.stringify({ amountUsdt: amount.trim().replace(",", "."), senderAddress: sender.trim() || undefined, note: note.trim() || undefined }) });
+      setResult({ kind: "ok", text: t(payload.matches ? "wallet.crypto.claim.sentFound" : "wallet.crypto.claim.sent") });
+    } catch (claimError) {
+      setResult({ kind: "error", text: claimError instanceof Error ? claimError.message : t("wallet.crypto.claim.error") });
+    } finally { setSaving(false); }
+  }
+  return <div className="topup-claim">
+    <h3>{t("wallet.crypto.claim.title")}</h3>
+    <p className="transfer-muted">{t("wallet.crypto.claim.lead")}</p>
+    <label className="finance-field"><span>{t("wallet.crypto.claim.amount")}</span><input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+    <label className="finance-field"><span>{t("wallet.crypto.claim.sender")}</span><input value={sender} onChange={(event) => setSender(event.target.value)} placeholder="UQ…" autoComplete="off" /></label>
+    <label className="finance-field"><span>{t("wallet.crypto.claim.note")}</span><input value={note} onChange={(event) => setNote(event.target.value)} placeholder={t("wallet.crypto.claim.notePlaceholder")} maxLength={300} /></label>
+    {result ? <p className={result.kind === "ok" ? "topup-success" : "topup-error"} role="status">{result.text}</p> : null}
+    <div className="topup-modal-actions">
+      <button className="text-button" type="button" onClick={onBack}>{t("wallet.crypto.back")}</button>
+      {result?.kind === "ok" ? null : <button className="challenge-primary-action" type="button" disabled={saving} onClick={() => void submit()}>{saving ? t("app.common.loading") : t("wallet.crypto.claim.submit")}</button>}
+    </div>
+  </div>;
 }
 
 function CopyField({ label, value, copied, copyLabel, emphasized, onCopy }: { label: string; value: string; copied: boolean; copyLabel: string; emphasized?: boolean; onCopy: () => void }) {

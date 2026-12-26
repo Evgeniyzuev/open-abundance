@@ -140,3 +140,15 @@ export const recordingUi = {
   ru: { title: "Алина · ИИ", error: "Не удалось воспроизвести запись. Проверь подключение." },
   en: { title: "Alina · AI", error: "Could not play the recording. Check your connection." },
 };
+
+export const englishGreetings = {
+  hello: { clip: "en-meet", text: "Hi! I’m Alina." },
+  join: { clip: "en-join", text: "Hey, I’m Alina. Mind if we join you?" },
+  ask: { clip: "en-cup", text: "Hi, I’m Alina. Someone here would love to grab coffee with you. Interested?" },
+} as const;
+
+export const englishHelpers = [
+  { clip: "en-slower", text: "Sorry, could you say that a little more slowly?", ru: "Повторите, пожалуйста, чуть медленнее." },
+  { clip: "en-moment", text: "Give me a second. I want to get this right.", ru: "Секунду, хочу правильно всё понять." },
+  { clip: "en-haircut", text: "Hi! Do you have any openings for a haircut tomorrow afternoon?", ru: "Здравствуйте! Есть свободное время на стрижку завтра после обеда?" },
+] as const;

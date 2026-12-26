@@ -121,7 +121,7 @@ console.log("Nova voice smoke test passed");
 {
   const { existsSync } = await import("node:fs");
   const { DEFAULT_CHARACTER, parseCharacterChoice } = load("lib/novaCharacters.ts");
-  const { alinaGreetings } = load("lib/secretary.ts");
+  const { alinaGreetings, englishGreetings, englishHelpers } = load("lib/secretary.ts");
   assert.equal(DEFAULT_CHARACTER.key, "alina");
   for (const key of ["nova", "mark", "alina"]) assert.equal(parseCharacterChoice({ key }).key, key);
   let media;
@@ -139,7 +139,8 @@ console.log("Nova voice smoke test passed");
   };
   try {
     const { playAlinaClip } = load("lib/alinaVoice.ts", { "./ui/sound": sound });
-    for (const name of ["hello1","hello2","hello3","tease1","tease2","tease3"]) {
+    const reactions = ["hello1","hello2","hello3","tease1","tease2","tease3"];
+    for (const name of reactions.flatMap(key => [key, "en-" + key])) {
       const results = [];
       const clip = playAlinaClip(name, failed => results.push(failed));
       let peak = 0;
@@ -155,13 +156,13 @@ console.log("Nova voice smoke test passed");
       assert.equal(clip.mouth(), 0);
       assert.deepEqual(results, []);
     }
-    for (const greeting of Object.values(alinaGreetings)) {
+    for (const greeting of [...Object.values(alinaGreetings), ...Object.values(englishGreetings), ...englishHelpers]) {
       const results = [];
       playAlinaClip(greeting.clip, failed => results.push(failed));
       media.onended();
       assert.deepEqual(results, [false]);
     }
-    assert.equal(clips.size, 9);
+    assert.equal(clips.size, 21);
   } finally { globalThis.Audio = original; }
   console.log("Alina default, explicit choices, clip files, playback clock and interruption verified");
 }

@@ -1,7 +1,7 @@
 "use client";
 import { playLocalSpeech, preferredVoice, rememberVoice, watchVoices } from "@/lib/localSpeech";
 import { testTrailSound } from "@/lib/ui/sound";
-import { playAlinaClip } from "@/lib/alinaVoice";
+import { playAlinaClip, type Clip } from "@/lib/alinaVoice";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import {
-  alinaGreetings, recordingUi, audioTest,
+  alinaGreetings, englishGreetings, englishHelpers, recordingUi, audioTest,
   availableVoices,
   lines,
   readScene,
@@ -41,6 +41,8 @@ export default function Secretary() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceId, setVoiceId] = useState("");
   const [recording, setRecording] = useState<"idle" | "playing" | "failed">("idle");
+  const [selected, setSelected] = useState<Clip>();
+  const greeting = (lang === "en" ? englishGreetings : alinaGreetings)[scene];
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState<string>("");
@@ -64,14 +66,18 @@ export default function Secretary() {
     setSpeaking(false);
     setRecording("idle");
   }
-  function playGreeting() {
-    if (live.current) return stop();
+  function playGreeting(clip: Clip) {
+    if (live.current) {
+      stop();
+      if (selected === clip) return;
+    }
+    setSelected(clip);
     setError(false);
     const session = { cancel: () => {} };
     live.current = session;
     setRecording("playing");
     try {
-      session.cancel = playAlinaClip(alinaGreetings[scene].clip, failed => {
+      session.cancel = playAlinaClip(clip, failed => {
         if (live.current !== session) return;
         live.current = null;
         setRecording(failed ? "failed" : "idle");
@@ -144,6 +150,19 @@ export default function Secretary() {
       setCopied("failed-copy");
     }
   }
+  function audioButton(item: { clip: Clip; text: string; ru?: string }) {
+    const playing = recording === "playing" && selected === item.clip;
+    return (
+      <button key={item.clip} type="button" className={s.recording} onClick={() => playGreeting(item.clip)} disabled={speaking}>
+        {playing ? <Square size={18} fill="currentColor" /> : <AudioLines size={22} />}
+        <span>
+          <strong>{playing ? l("Стоп", "Stop") : recordingUi[ui].title}</strong>
+          <span lang={lang}>{item.text}</span>
+          {ui === "ru" && item.ru && <small>{item.ru}</small>}
+        </span>
+      </button>
+    );
+  }
   const icons = [Hand, Users, Coffee];
   const names = [
     l("Знакомство", "Meet"),
@@ -211,14 +230,16 @@ export default function Secretary() {
           })}
         </div>
         <section className={s.card}>
-          {lang === "ru" && !reply && <>
-            <button type="button" className={s.recording} onClick={playGreeting} disabled={speaking}>
-              {recording === "playing" ? <Square size={18} fill="currentColor" /> : <AudioLines size={22} />}
-              <span><strong>{recording === "playing" ? l("Стоп", "Stop") : recordingUi[ui].title}</strong>
-                <span lang="ru">{alinaGreetings[scene].text}</span></span>
-            </button>
-            {recording === "failed" && <p role="alert">{recordingUi[ui].error}</p>}
-          </>}
+          {!reply && audioButton(greeting)}
+          {lang === "en" && (
+            <details className={s.extras} onToggle={event => {
+              if (!event.currentTarget.open && selected !== greeting.clip && recording === "playing") stop();
+            }}>
+              <summary>{l("Ещё 3 реплики Алины", "3 more phrases from Alina")}</summary>
+              {englishHelpers.map(item => audioButton(item))}
+            </details>
+          )}
+          {recording === "failed" && <p role="alert">{recordingUi[ui].error}</p>}
           <div className={s.tones}>
             {tones.map((name, i) => (
               <button

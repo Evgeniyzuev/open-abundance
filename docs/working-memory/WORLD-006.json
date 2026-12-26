@@ -1,10 +1,10 @@
 {
   "id": "WORLD-006",
-  "revision": 2,
-  "updated": "2026-12-24T09:53:21.531Z",
+  "revision": 3,
+  "updated": "2026-12-26T00:41:44.847Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "Alina default, explicit presets retained. Six Russian voice reactions in 2D/VRM with media-time mouth envelopes. Component test confirmed own persona save and reload.",
-  "next": "Verify mouth motion, mute and persona changes on iOS and Android. Browser test timed out.",
-  "evidence": "scripts/verify-nova-voice.mjs"
+  "finding": "Six English portrait reactions with timed mouth movement and six secretary clips. Existing site microphone policy restricts live input.",
+  "next": "Check iOS playback and plan opt-in conversation turns on the secretary route.",
+  "evidence": "docs/NOVA_SECRETARY.md"
 }

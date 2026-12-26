@@ -36,7 +36,7 @@ export default function AlinaActions({ locale, clip, onGesture }: Props) {
   }, [clip, locale]);
   function play(action: Gesture) {
     onGesture(action);
-    if (!enabled || locale !== "ru") return;
+    if (!enabled || (locale !== "ru" && locale !== "en")) return;
     clip.current?.stop();
     setFailed(false);
     const now = performance.now();
@@ -46,7 +46,7 @@ export default function AlinaActions({ locale, clip, onGesture }: Props) {
     last.current[action] = index;
     if (action === "hello") last.current.time = now;
     try {
-      clip.current = playAlinaClip((action + index) as ReactionClip, error => {
+      clip.current = playAlinaClip(((locale === "en" ? "en-" : "") + action + index) as ReactionClip, error => {
         clip.current = null;
         setFailed(error);
       });
@@ -56,7 +56,7 @@ export default function AlinaActions({ locale, clip, onGesture }: Props) {
     {failed && <span role="alert">{labels.audioError}</span>}
     <button type="button" onClick={() => play("hello")}>{labels.hello} 👋</button>
     <button type="button" onClick={() => play("tease")}>{labels.tease} 😜</button>
-    {locale === "ru" && <button type="button" aria-label={labels.sound} aria-pressed={enabled} onClick={() => {
+    {(locale === "ru" || locale === "en") && <button type="button" aria-label={labels.sound} aria-pressed={enabled} onClick={() => {
       clip.current?.stop();
       clip.current = null;
       setFailed(false);

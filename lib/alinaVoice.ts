@@ -3,6 +3,12 @@ import { enablePlaybackAudioSession } from "./ui/sound";
 // Log-scaled speech energy in 50 ms windows, sampled against media time (including pauses).
 const levels =
 {
+  "en-hello1": "000029999989888600000000000594484238888864000000",
+  "en-hello2": "00389987877788740000000000994895888089988654000000",
+  "en-hello3": "000398898751000000002995855762077667784998457863000000",
+  "en-tease1": "00089998888778745399777760000099616442788750000000",
+  "en-tease2": "0003788898860000000009954585897347788730000000",
+  "en-tease3": "0007963688762000000698358850000003773999347750000000",
   "hello1": "000257745793000000000000047993740437754452340000",
   "hello2": "000779853000000000000257758885753898888978745421000000",
   "hello3": "00058786351699600760427721676567774000000",
@@ -12,7 +18,7 @@ const levels =
 };
 
 export type ReactionClip = keyof typeof levels;
-export type Clip = ReactionClip | "meet" | "join" | "cup";
+export type Clip = ReactionClip | "meet" | "join" | "cup" | "en-meet" | "en-join" | "en-cup" | "en-haircut" | "en-slower" | "en-moment";
 export type PlayingClip = { stop(): void; mouth(): number };
 
 export function playAlinaClip(name: Clip, finish: (failed: boolean) => void): PlayingClip {

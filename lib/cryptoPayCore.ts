@@ -11,6 +11,11 @@ export type CryptoPayInvoice = {
   amount: string;
   payload?: string;
   paid_asset?: string;
+  swap_to?: string;
+  is_swapped?: boolean | string;
+  swapped_to?: string;
+  swapped_output?: string;
+  swapped_usd_amount?: string;
   paid_amount?: string;
   fee_amount?: string | number;
   bot_invoice_url?: string;
@@ -64,7 +69,23 @@ export type CryptoPayConfig = {
   dailyUsd: number;
   /** The share the provider keeps; added to the invoice so the project bears no cost. */
   feePercent: number;
+  /** Coins a person may pay a USD invoice with (Crypto Pay accepted_assets). */
+  acceptedAssets: string;
+  /** Coin CryptoBot tries to swap a payment into, so the reserve does not ride the price of BTC or ETH; "" turns it off. */
+  swapTo: string;
+  /** Coins credited as they are, without a swap (stable or already held). */
+  swapExcludedAssets: string;
 };
+
+/** Every coin Crypto Pay accepts on fiat invoices (API 1.5.3, Oct 2026). */
+export const CRYPTO_PAY_ALL_ASSETS = ["USDT", "TON", "BTC", "ETH", "LTC", "BNB", "TRX", "USDC"] as const;
+/** Coins Crypto Pay can swap into (swap_to). */
+const CRYPTO_PAY_SWAP_TARGETS = ["USDT", "TON", "TRX", "ETH", "SOL", "BTC", "LTC"];
+
+function assetList(value: string, allowed: readonly string[], fallback: string): string {
+  const items = value.split(",").map((item) => item.trim().toUpperCase()).filter((item) => allowed.includes(item));
+  return items.length ? Array.from(new Set(items)).join(",") : fallback;
+}
 
 const clean = (value: string | undefined) => (value ?? "").trim().replace(/^["']|["']$/g, "").trim();
 
@@ -87,7 +108,10 @@ export function readCryptoPayConfig(env: Record<string, string | undefined>): Cr
     maxUsd: number(env.CRYPTO_PAY_MAX_USD, 50),
     dailyUsd: number(env.CRYPTO_PAY_DAILY_USD, 100),
     // Measured on the test network: 0.150 of 5.005 paid, 3.0%.
-    feePercent: Math.min(number(env.CRYPTO_PAY_FEE_PERCENT, 3), 20)
+    feePercent: Math.min(number(env.CRYPTO_PAY_FEE_PERCENT, 3), 20),
+    acceptedAssets: assetList(clean(env.CRYPTO_PAY_ACCEPTED_ASSETS), CRYPTO_PAY_ALL_ASSETS, CRYPTO_PAY_ALL_ASSETS.join(",")),
+    swapTo: clean(env.CRYPTO_PAY_SWAP_TO).toLowerCase() === "off" ? "" : assetList(clean(env.CRYPTO_PAY_SWAP_TO), CRYPTO_PAY_SWAP_TARGETS, "USDT").split(",")[0],
+    swapExcludedAssets: assetList(clean(env.CRYPTO_PAY_SWAP_EXCLUDED_ASSETS), CRYPTO_PAY_ALL_ASSETS, "USDT,USDC,TON")
   };
 }
 

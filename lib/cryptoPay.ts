@@ -27,12 +27,17 @@ async function call<T>(config: CryptoPayConfig, method: string, params: Record<s
   }
 }
 
-/** A USD invoice that the person pays in USDT or TON; the provider converts, we credit the USD amount. */
-export function createCryptoPayInvoice(config: CryptoPayConfig, input: { invoiceId: string; usdAmount: number; expiresInSeconds: number; description: string; returnUrl?: string | null }): Promise<CryptoPayInvoice> {
-  return call<CryptoPayInvoice>(config, "createInvoice", {
+/**
+ * A USD invoice that the person pays in any coin of config.acceptedAssets; the provider converts, we credit the USD
+ * amount. Volatile coins are swapped into config.swapTo after payment (not guaranteed by CryptoBot; an unswapped
+ * payment simply stays in that coin on the app balance). If CryptoBot refuses the swap fields, the invoice is created
+ * again without them, so a top-up never fails because of the swap.
+ */
+export async function createCryptoPayInvoice(config: CryptoPayConfig, input: { invoiceId: string; usdAmount: number; expiresInSeconds: number; description: string; returnUrl?: string | null }): Promise<CryptoPayInvoice> {
+  const base = {
     currency_type: "fiat",
     fiat: "USD",
-    accepted_assets: "USDT,TON",
+    accepted_assets: config.acceptedAssets,
     amount: input.usdAmount.toFixed(2),
     description: input.description,
     payload: input.invoiceId,
@@ -41,7 +46,13 @@ export function createCryptoPayInvoice(config: CryptoPayConfig, input: { invoice
     expires_in: input.expiresInSeconds,
     // After paying, CryptoBot shows an "Open Bot" button back to our Mini App.
     ...(input.returnUrl ? { paid_btn_name: "openBot", paid_btn_url: input.returnUrl } : {})
-  });
+  };
+  if (!config.swapTo) return call<CryptoPayInvoice>(config, "createInvoice", base);
+  try {
+    return await call<CryptoPayInvoice>(config, "createInvoice", { ...base, swap_to: config.swapTo, ...(config.swapExcludedAssets ? { swap_excluded_assets: config.swapExcludedAssets } : {}) });
+  } catch {
+    return call<CryptoPayInvoice>(config, "createInvoice", base);
+  }
 }
 
 export async function getCryptoPayInvoice(config: CryptoPayConfig, providerInvoiceId: string): Promise<CryptoPayInvoice | null> {
@@ -77,7 +88,7 @@ export async function confirmAndSettle(db: any, config: CryptoPayConfig, row: { 
     p_paid_asset: remote?.paid_asset ?? null,
     p_provider_fee: fee !== null && Number.isFinite(fee) ? fee : null,
     // Only the fields needed to audit the payment are kept.
-    p_provider_payload: { invoice_id: remote?.invoice_id, status: remote?.status, amount: remote?.amount, fiat: remote?.fiat, paid_asset: remote?.paid_asset, paid_amount: remote?.paid_amount, fee_amount: remote?.fee_amount }
+    p_provider_payload: { invoice_id: remote?.invoice_id, status: remote?.status, amount: remote?.amount, fiat: remote?.fiat, paid_asset: remote?.paid_asset, paid_amount: remote?.paid_amount, fee_amount: remote?.fee_amount, swap_to: remote?.swap_to, is_swapped: remote?.is_swapped, swapped_to: remote?.swapped_to, swapped_output: remote?.swapped_output, swapped_usd_amount: remote?.swapped_usd_amount }
   });
   if (error) return { settled: false, reason: "settle_failed" };
   const result = Array.isArray(data) ? data[0] : data;

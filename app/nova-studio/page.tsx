@@ -36,13 +36,13 @@ export default function NovaStudio() {
     [moving, setMoving] = useState(true);
   const [track, setTrack] = useState(""),
     [tempo, setTempo] = useState(120);
-  // Recorded dances (motion capture) are a preview for now: ?mocap=1 shows them.
-  const [mocap, setMocap] = useState(false);
+  // Recorded dances (motion capture) are shown by default; ?mocap=0 hides them.
+  const [mocap, setMocap] = useState(true);
   const [failed, setFailed] = useState(false),
     [error, setError] = useState(false);
   useEffect(() => {
     setEn(new URLSearchParams(location.search).get("lang") === "en");
-    setMocap(new URLSearchParams(location.search).get("mocap") === "1");
+    setMocap(new URLSearchParams(location.search).get("mocap") !== "0");
     setMoving(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     try {
       scene.current = studio(mount.current!, audio.current!, () =>

@@ -16,7 +16,7 @@ export type Nova3DSize = "hero" | "strip" | "call" | "studio";
 export type Nova3DPerformance = {
   beat: number;
   dancing: boolean;
-  routine: "portrait" | "groove" | "wave" | "robot";
+  routine: "portrait" | "groove" | "wave" | "robot" | MocapName;
   open: number;
   round: number;
   mood?: "smile" | "wink" | "wow" | "focus" | "laugh";
@@ -247,6 +247,37 @@ export function canRunNova3D(): boolean {
     return false;
   }
 }
+
+/**
+ * Recorded dances (AIST++ by Google, CC BY 4.0): real dancers' motion capture, converted offline to
+ * VRM normalized-bone quaternions at 30 fps (scripts in docs/CHARACTERS_AND_AVATARS.md). Both SMPL and VRM 1.0
+ * use a T-pose rest with world-aligned joint frames, y up, facing +Z, so rotations apply directly.
+ */
+export const MOCAP_CLIPS = { popping: "/motions/popping.json", locking: "/motions/locking.json", house: "/motions/house.json" } as const;
+export type MocapName = keyof typeof MOCAP_CLIPS;
+export const MOCAP_CREDIT = "AIST++ (Google), CC BY 4.0";
+type MocapClip = { fps: number; frames: number; bpm: number; bones: VRMHumanBoneName[]; q: Int16Array; t: Int16Array };
+const clipCache = new Map<MocapName, Promise<MocapClip>>();
+const decode = (b64: string) => {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Int16Array(bytes.buffer);
+};
+export function loadMocap(name: MocapName): Promise<MocapClip> {
+  let clip = clipCache.get(name);
+  if (!clip) {
+    clip = fetch(MOCAP_CLIPS[name]).then((r) => {
+      if (!r.ok) throw new Error("mocap " + r.status);
+      return r.json();
+    }).then((raw: { fps: number; frames: number; bpm: number; bones: VRMHumanBoneName[]; q: string; t: string }) =>
+      ({ ...raw, q: decode(raw.q), t: decode(raw.t) }));
+    clip.catch(() => clipCache.delete(name));
+    clipCache.set(name, clip);
+  }
+  return clip;
+}
+const isMocap = (r: string): r is MocapName => r in MOCAP_CLIPS;
 
 export function loadNova3D(): Promise<Nova3DScene> {
   scenePromise ??= createScene().catch((error) => {
@@ -506,8 +537,36 @@ async function createScene(): Promise<Nova3DScene> {
   }
 
   /** Two routines from the old studio: «Кач» (groove: knees, hips, alternating shoulders) and «Волна» (arms up). */
+  const clips = new Map<MocapName, MocapClip>();
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  /** Plays a recorded dance in time with the studio beat: one studio beat = one beat of the original music. */
+  function mocap(name: MocapName, beat: number): boolean {
+    const clip = clips.get(name);
+    if (!clip) {
+      void loadMocap(name).then((c) => { clips.set(name, c); schedule(); }).catch(() => undefined);
+      return false;
+    }
+    const f = ((beat * 60 / clip.bpm) * clip.fps) % clip.frames;
+    const i = Math.floor(f), k = (i + 1) % clip.frames, w = f - i;
+    const n = clip.bones.length;
+    for (let j = 0; j < n; j++) {
+      const node = bone(clip.bones[j]);
+      if (!node) continue;
+      const a = (i * n + j) * 4, b = (k * n + j) * 4;
+      qa.set(clip.q[a] / 32767, clip.q[a + 1] / 32767, clip.q[a + 2] / 32767, clip.q[a + 3] / 32767).normalize();
+      qb.set(clip.q[b] / 32767, clip.q[b + 1] / 32767, clip.q[b + 2] / 32767, clip.q[b + 3] / 32767).normalize();
+      node.quaternion.slerpQuaternions(qa, qb, w);
+    }
+    if (hips) {
+      const a = i * 3, b = k * 3, lerp = (o: number) => (clip.t[a + o] + (clip.t[b + o] - clip.t[a + o]) * w) / 10000;
+      hips.position.set(hipsRest.x + lerp(0), hipsRest.y + lerp(1), hipsRest.z + lerp(2));
+    }
+    return true;
+  }
+
   function dance(d: Nova3DPerformance, dt: number) {
     if (d.routine === "robot") { robot(d.beat); return; }
+    if (isMocap(d.routine)) { if (mocap(d.routine, d.beat)) return; }
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
     const a = d.beat * Math.PI;
     const sway = Math.sin(a / 2);

@@ -36,10 +36,13 @@ export default function NovaStudio() {
     [moving, setMoving] = useState(true);
   const [track, setTrack] = useState(""),
     [tempo, setTempo] = useState(120);
+  // Recorded dances (motion capture) are a preview for now: ?mocap=1 shows them.
+  const [mocap, setMocap] = useState(false);
   const [failed, setFailed] = useState(false),
     [error, setError] = useState(false);
   useEffect(() => {
     setEn(new URLSearchParams(location.search).get("lang") === "en");
+    setMocap(new URLSearchParams(location.search).get("mocap") === "1");
     setMoving(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     try {
       scene.current = studio(mount.current!, audio.current!, () =>
@@ -163,6 +166,23 @@ export default function NovaStudio() {
             </button>
           ))}
         </div>
+        {mocap ? (
+          <div className="ns-modes ns-mocap">
+            {(
+              [
+                ["popping", "Поппинг", "Popping"],
+                ["locking", "Локинг", "Locking"],
+                ["house", "Хаус", "House"],
+              ] as const
+            ).map(([m, ru, eng]) => (
+              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
+                <Music2 size={17} />
+                {t(ru, eng)}
+              </button>
+            ))}
+            <small>{t("Живая запись движений", "Recorded motion")}: AIST++ (Google), CC BY 4.0</small>
+          </div>
+        ) : null}
         <audio
           loop
           ref={audio}

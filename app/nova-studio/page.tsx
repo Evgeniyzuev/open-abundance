@@ -11,6 +11,7 @@ import {
   PersonStanding,
   ScanFace,
   Waves,
+  Bot,
   Heart,
   Smile,
   Zap,
@@ -149,6 +150,7 @@ export default function NovaStudio() {
               ["portrait", ScanFace, "Липсинк", "Lip sync"],
               ["groove", PersonStanding, "Кач", "Groove"],
               ["wave", Waves, "Волна", "Wave"],
+              ["robot", Bot, "Робот", "Robot"],
             ] as const
           ).map(([m, I, ru, eng]) => (
             <button

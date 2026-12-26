@@ -1,6 +1,6 @@
 // One transport for animation and audio. Times are seconds, choreography is measured in beats.
 export type Mood = "smile" | "wink" | "wow" | "focus" | "laugh";
-export type Routine = "groove" | "wave" | "portrait";
+export type Routine = "groove" | "wave" | "robot" | "portrait";
 export const score = [
   [0, 0.68, 0, 0],
   [0.75, 0.4, 2, 4],

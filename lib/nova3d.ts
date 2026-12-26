@@ -16,7 +16,7 @@ export type Nova3DSize = "hero" | "strip" | "call" | "studio";
 export type Nova3DPerformance = {
   beat: number;
   dancing: boolean;
-  routine: "portrait" | "groove" | "wave";
+  routine: "portrait" | "groove" | "wave" | "robot";
   open: number;
   round: number;
   mood?: "smile" | "wink" | "wow" | "focus" | "laugh";
@@ -158,6 +158,82 @@ function matureLook(vrm: VRM) {
   }
 }
 
+type Pose = Partial<Record<VRMHumanBoneName | "drop", [number, number, number]>>;
+const ZERO: [number, number, number] = [0, 0, 0];
+const backOut = (x: number) => 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
+// Robot stance: knees soft, elbows at a right angle forward, hands flat.
+const STANCE: Pose = {
+  leftUpperArm: [0, 0, -1.2], rightUpperArm: [0, 0, 1.2],
+  leftLowerArm: [0, -1.57, 0], rightLowerArm: [0, 1.57, 0],
+  leftUpperLeg: [-0.12, 0, 0.06], rightUpperLeg: [-0.12, 0, -0.06],
+  leftLowerLeg: [0.24, 0, 0], rightLowerLeg: [0.24, 0, 0],
+  leftFoot: [-0.12, 0, -0.06], rightFoot: [-0.12, 0, 0.06], drop: [0, 0.02, 0],
+};
+const pose = (extra: Pose): Pose => ({ ...STANCE, ...extra });
+const ROBOT_POSES: Pose[] = [
+  pose({}),
+  pose({ head: [0, -0.45, 0] }),                                                   // head clicks right
+  pose({ head: [0, 0.45, 0] }),                                                    // and left
+  pose({ head: [0, 0, 0], chest: [-0.12, 0, 0] }),                                 // chest pop
+  pose({ rightUpperArm: [0, 0, 0], rightLowerArm: [0, 0, -1.57], head: [0, -0.3, 0] }), // right arm L-shape up
+  pose({ leftUpperArm: [0, 0, 0], leftLowerArm: [0, 0, 1.57], rightUpperArm: [0, 0, 0], rightLowerArm: [0, 0, -1.57], head: [0, 0.3, 0] }),
+  pose({ leftUpperArm: [0, -1.5, 0], rightUpperArm: [0, 1.5, 0], leftLowerArm: [0, 0, 0], rightLowerArm: [0, 0, 0] }), // arms forward
+  pose({ leftUpperArm: [0, -1.5, 0], rightUpperArm: [0, 1.5, 0], leftLowerArm: [0, 0, 0], rightLowerArm: [0, 0, 0], leftHand: [0, 0, -0.9], rightHand: [0, 0, 0.9] }), // wrists drop
+  pose({ spine: [0, 0.5, 0], head: [0, -0.5, 0] }),                                // torso turns, head stays
+  pose({ spine: [0, -0.5, 0], head: [0, 0.5, 0] }),
+  pose({ leftUpperLeg: [-0.45, 0, 0.06], leftLowerLeg: [0.9, 0, 0], leftFoot: [-0.45, 0, 0], drop: [0.03, 0.06, 0], head: [0, 0, 0.15] }), // knee pop
+  pose({ rightUpperLeg: [-0.45, 0, -0.06], rightLowerLeg: [0.9, 0, 0], rightFoot: [-0.45, 0, 0], drop: [-0.03, 0.06, 0], head: [0, 0, -0.15] }),
+  pose({ leftUpperArm: [0, 0, 0], rightUpperArm: [0, 0, 0], leftLowerArm: [0, 0, 0], rightLowerArm: [0, 0, 0] }), // arm wave (see robot())
+  pose({ leftUpperArm: [0, 0, 0], rightUpperArm: [0, 0, 0], leftLowerArm: [0, 0, 0], rightLowerArm: [0, 0, 0] }),
+  pose({ leftUpperArm: [0, 0, 0], rightUpperArm: [0, 0, 0], leftLowerArm: [0, 0, 0], rightLowerArm: [0, 0, 0] }),
+  pose({ leftUpperArm: [0, 0, 0], rightUpperArm: [0, 0, 0], leftLowerArm: [0, 0, 0], rightLowerArm: [0, 0, 0] }),
+];
+const ROBOT_BONES: VRMHumanBoneName[] = ["spine", "chest", "head", "neck", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm",
+  "leftHand", "rightHand", "leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"];
+
+/**
+ * Less flat, more volumetric toon shading: a wider light-to-shadow gradient, warm fresnel rim on skin
+ * and hair, and slightly stronger hair highlights. Works on any MToon model, so it survives a model swap.
+ */
+function softenShading(vrm: VRM) {
+  vrm.scene.traverse((obj: THREE.Object3D) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+      const m = mat as THREE.Material & Partial<{
+        isMToonMaterial: boolean; shadingToonyFactor: number; shadingShiftFactor: number; giEqualizationFactor: number;
+        parametricRimColorFactor: THREE.Color; parametricRimFresnelPowerFactor: number; parametricRimLiftFactor: number;
+        rimLightingMixFactor: number;
+      }>;
+      if (!m.isMToonMaterial) continue;
+      const skin = /SKIN|FACE/.test(m.name), hair = /HAIR/.test(m.name), eye = /EYE/.test(m.name);
+      if (eye) continue;
+      m.shadingToonyFactor = hair ? 0.6 : skin ? 0.5 : 0.55;
+      m.shadingShiftFactor = (m.shadingShiftFactor ?? 0) - 0.05;
+      m.giEqualizationFactor = 0.75;
+      m.parametricRimColorFactor?.set(hair ? 0x5a3a2c : skin ? 0x6b3d2e : 0x3a3430);
+      m.parametricRimFresnelPowerFactor = hair ? 3.2 : 4;
+      m.parametricRimLiftFactor = 0.02;
+      m.rimLightingMixFactor = 0.8;
+      m.needsUpdate = true;
+    }
+  });
+}
+
+function contactShadow(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  r.addColorStop(0, "rgba(60,35,30,0.42)");
+  r.addColorStop(0.5, "rgba(60,35,30,0.18)");
+  r.addColorStop(1, "rgba(60,35,30,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 /** Rough device gate: weak phones keep the drawn portrait. */
 export function canRunNova3D(): boolean {
   if (typeof window === "undefined") return false;
@@ -190,13 +266,26 @@ async function createScene(): Promise<Nova3DScene> {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-  const key = new THREE.DirectionalLight(0xfff1e0, 2.1);
-  key.position.set(0.6, 1.6, 1.4);
+  // Three-point light: warm key high on the right, cool fill on the left, a bright back rim that
+  // separates hair and shoulders from the background. Ambient stays low so the shading reads as volume.
+  scene.add(new THREE.HemisphereLight(0xfff4ea, 0x8a7268, 0.75));
+  const key = new THREE.DirectionalLight(0xffe9d6, 2.3);
+  key.position.set(0.9, 1.9, 1.5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xc9dcff, 0.7);
-  rim.position.set(-1, 1.4, -1);
+  const fill = new THREE.DirectionalLight(0xd6e2ff, 0.55);
+  fill.position.set(-1.4, 1.2, 1.1);
+  scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffd7c2, 1.5);
+  rim.position.set(-0.6, 1.8, -1.6);
   scene.add(rim);
+  // Soft contact shadow under the feet for the full-body studio view.
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.55, 40), new THREE.MeshBasicMaterial({
+    map: contactShadow(), transparent: true, depthWrite: false,
+  }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.002;
+  floor.visible = false;
+  scene.add(floor);
 
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -207,6 +296,7 @@ async function createScene(): Promise<Nova3DScene> {
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
   matureLook(vrm);
+  softenShading(vrm);
   vrm.scene.traverse((object: THREE.Object3D) => { object.frustumCulled = false; });
   scene.add(vrm.scene);
 
@@ -247,6 +337,8 @@ async function createScene(): Promise<Nova3DScene> {
   let nextVowel = 0;
   let clock = 0;
   let drive: Nova3DPerformance | null = null;
+  const saccade = new THREE.Vector2();
+  let nextSaccade = 1;
   let focus = 1;
 
   const resizeObserver = new ResizeObserver(() => fit());
@@ -269,6 +361,7 @@ async function createScene(): Promise<Nova3DScene> {
 
   function placeCamera() {
     // Hero: waist-up portrait. Strip: a wide, low band, so the camera frames only the face.
+    floor.visible = size === "studio";
     if (size === "studio") {
       // Full body while dancing, close-up for lip sync; focus eases between them.
       const far = { y: 0.86, dist: 4.4, look: 0.82 };
@@ -329,7 +422,7 @@ async function createScene(): Promise<Nova3DScene> {
       ease("ou", drive.open * drive.round, 30, dt);
       for (const v of ["ih", "ee", "oh"]) ease(v, 0, 30, dt);
       const m = drive.mood;
-      ease("happy", m === "smile" || m === "laugh" || m === "wink" ? (m === "laugh" ? 1 : 0.6) : drive.dancing ? 0.35 : 0, 8, dt);
+      ease("happy", m === "smile" || m === "laugh" || m === "wink" ? (m === "laugh" ? 1 : 0.6) : drive.dancing ? (drive.routine === "robot" ? 0.1 : 0.35) : 0, 8, dt);
       ease("surprised", m === "wow" ? 0.8 : 0, 8, dt);
       ease("angry", m === "focus" ? 0.35 : 0, 8, dt);
       vrm!.expressionManager?.setValue("blinkLeft", m === "wink" ? 1 : 0);
@@ -374,26 +467,47 @@ async function createScene(): Promise<Nova3DScene> {
     }
 
     if (drive?.dancing && !still) dance(drive, dt);
-    else resetLegs();
+    else idleLegs(t, still);
 
     // Gaze: at the person, drifting toward the pointer; when thinking she glances up and aside.
     const think = state.emotion === "think";
+    // Small eye darts (saccades) between the person's eyes and face, like a real gaze.
+    if (!still && t >= nextSaccade) {
+      saccade.set((Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.04);
+      nextSaccade = t + 0.6 + Math.random() * 1.8;
+    }
     gaze.position.set(
-      camera.position.x + (think ? 0.35 : look.x * 0.25),
-      camera.position.y + (think ? 0.3 : -look.y * 0.18),
+      camera.position.x + (think ? 0.35 : look.x * 0.25 + saccade.x),
+      camera.position.y + (think ? 0.3 : -look.y * 0.18 + saccade.y),
       camera.position.z,
     );
   }
 
   const hips = bone("hips");
   const hipsRest = hips ? hips.position.clone() : new THREE.Vector3();
-  function resetLegs() {
-    if (hips) { hips.position.copy(hipsRest); hips.rotation.set(0, 0, 0); }
-    for (const name of ["leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"] as const) bone(name)?.rotation.set(0, 0, 0);
+  /** Standing is never perfectly still: weight drifts from one leg to the other every few seconds. */
+  function idleLegs(t: number, still: boolean) {
+    const w = still ? 0 : Math.sin(t * 0.42) * 0.7 + Math.sin(t * 0.17) * 0.3;
+    if (hips) {
+      hips.position.set(hipsRest.x + 0.014 * w, hipsRest.y - 0.003 * Math.abs(w), hipsRest.z);
+      hips.rotation.set(0, 0.03 * w, 0.025 * w);
+    }
+    // Legs counter the hip roll so the feet stay put; the unloaded knee softens.
+    const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
+    set("leftUpperLeg", -0.04 * Math.max(0, -w), 0, -0.025 * w - 0.012 * w);
+    set("rightUpperLeg", -0.04 * Math.max(0, w), 0, -0.025 * w - 0.012 * w);
+    set("leftLowerLeg", 0.08 * Math.max(0, -w), 0, 0);
+    set("rightLowerLeg", 0.08 * Math.max(0, w), 0, 0);
+    set("leftFoot", -0.04 * Math.max(0, -w), 0, 0.025 * w);
+    set("rightFoot", -0.04 * Math.max(0, w), 0, 0.025 * w);
+    // The spine leans back over the hips so the head stays level.
+    const spine = bone("spine");
+    if (spine) spine.rotation.z -= 0.03 * w;
   }
 
   /** Two routines from the old studio: «Кач» (groove: knees, hips, alternating shoulders) and «Волна» (arms up). */
   function dance(d: Nova3DPerformance, dt: number) {
+    if (d.routine === "robot") { robot(d.beat); return; }
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
     const a = d.beat * Math.PI;
     const sway = Math.sin(a / 2);
@@ -423,6 +537,40 @@ async function createScene(): Promise<Nova3DScene> {
       set("leftLowerArm", 0, -1.4 - 0.4 * bounce, 0); set("rightLowerArm", 0, 1.4 + 0.4 * bounce, 0);
     }
     void dt;
+  }
+
+  /**
+   * «Робот»: our own popping routine on a 16-count loop. Each count snaps into a pose in the first fifth of the
+   * beat and freezes (a «hit» with a tiny shake), counts 12-15 are a fluid arm wave for contrast.
+   */
+  function robot(beat: number) {
+    const count = Math.floor(beat) % 16;
+    const p = beat - Math.floor(beat);
+    const from = ROBOT_POSES[(count + 15) % 16], to = ROBOT_POSES[count];
+    const snap = p < 0.2 ? backOut(p / 0.2) : 1;
+    const hit = p < 0.35 ? Math.sin(p * 90) * (0.35 - p) * 0.05 : 0;
+    for (const name of ROBOT_BONES) {
+      const a = from[name] ?? ZERO, b = to[name] ?? ZERO;
+      bone(name)?.rotation.set(a[0] + (b[0] - a[0]) * snap, a[1] + (b[1] - a[1]) * snap, a[2] + (b[2] - a[2]) * snap);
+    }
+    const chest = bone("chest");
+    if (chest) chest.rotation.x += hit;
+    if (count >= 12) {
+      // Arm wave: the ripple travels shoulder → elbow → wrist → other wrist → elbow → shoulder.
+      const phase = ((count - 12) + p) / 4 * Math.PI * 2;
+      const ripple = (lag: number) => 0.45 * Math.sin(phase * 2 - lag);
+      bone("leftUpperArm")?.rotation.set(0, 0, 0.0 + ripple(0) * 0.5);
+      bone("leftLowerArm")?.rotation.set(0, 0, ripple(0.9));
+      bone("leftHand")?.rotation.set(0, 0, ripple(1.8));
+      bone("rightHand")?.rotation.set(0, 0, ripple(2.7));
+      bone("rightLowerArm")?.rotation.set(0, 0, ripple(3.6));
+      bone("rightUpperArm")?.rotation.set(0, 0, ripple(4.5) * 0.5);
+    }
+    if (hips) {
+      const drop = to.drop?.[1] ?? 0, before = from.drop?.[1] ?? 0;
+      hips.position.set(hipsRest.x + (to.drop?.[0] ?? 0) * snap, hipsRest.y - (before + (drop - before) * snap), hipsRest.z);
+      hips.rotation.set(0, 0, 0);
+    }
   }
 
   function tick(now: number) {

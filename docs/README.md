@@ -11,6 +11,7 @@
 | Зачем система и как она устроена против неравенства? | [Архитектура свободы и равенства](SYSTEM_ARCHITECTURE_FREEDOM_EQUALITY.md), затем [лор](OPEN_ABUNDANCE_LORE.md), [стратегия в числах](STRATEGY_GOALS.md), [справедливая экономика](FAIR_ECONOMY_DECISIONS.md), [план против неравенства](INEQUALITY_ACTION_PLAN.md) |
 | Какие правила нельзя нарушать? | [Мастер-план](OPEN_ABUNDANCE_MASTER_PLAN.md) §2–8 (Core, Wallet, казна, anti-abuse) и [конституция ИИ](AI_CONSTITUTION.md) |
 | Как человек идёт от первого «вау» до вклада? | [Путь участника](USER_JOURNEY.md), главный вход новичка [«Первые деньги с ИИ за 14 дней»](FIRST_MONEY_ROUTE.md), затем механики: [простая ключевая механика и мини-путь](SIMPLE_CORE_LOOP_PLAN.md), [путь заданий](QUEST_PATH_PLAN.md), [Путь и острова](PATH_EXPERIENCE.md), [лента дел](TASK_FEED_PLAN.md) |
+| Почему новичок возвращается? | [Петля «про мою жизнь»](LIFE_LOOP_PLAN.md): одна петля из игр, «Найди мне лучше», портрета и вопроса дня |
 | Как связаны история, желание и действие? | [Путь желания](WISH_JOURNEY_CORE_LOOP_PLAN.md), [план желаний](WISHES_IMPLEMENTATION_PLAN.md) |
 | Как делать короткие видео? | [Короткие видео OA](VIDEO_SHORTS.md): формат, голос, шаблон `tools/shorts`, порядок от сценария до публикации; промпты для ИИ-генераторов в [SHORTS_SCRIPTS.md](SHORTS_SCRIPTS.md) |
 | Чьё это реалити? | [Сезон ИИ и наставничество](mentors/README.md), [личный день участника](GROWTH_REALITY_PLAN.md), [системная серия Abundance](REALITY_FEED_SYSTEM_STORIES_PLAN.md) |

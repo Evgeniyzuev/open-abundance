@@ -43,6 +43,13 @@ export default function NovaStudio() {
   useEffect(() => {
     setEn(new URLSearchParams(location.search).get("lang") === "en");
     setMocap(new URLSearchParams(location.search).get("mocap") !== "0");
+    // Harness only (scripts/nova-shots.mjs): ?shots=1 frame-by-frame capture, ?model= a candidate from /models/.
+    const query = new URLSearchParams(location.search);
+    if (query.get("shots") === "1") {
+      const hooks = globalThis as { __novaShots?: boolean; __novaModel?: string };
+      hooks.__novaShots = true;
+      if (query.get("model")) hooks.__novaModel = query.get("model")!;
+    }
     setMoving(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     try {
       scene.current = studio(mount.current!, audio.current!, () =>

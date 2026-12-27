@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import type { PortraitEmotion } from "./novaCharacters";
 
@@ -11,6 +13,29 @@ import type { PortraitEmotion } from "./novaCharacters";
  */
 
 export const NOVA_MODEL_URL = "/models/nova.vrm";
+/**
+ * Dev harness hooks (scripts/nova-shots.mjs): globalThis.__novaModel swaps in a candidate model from /models/,
+ * globalThis.__novaShots exposes frame-by-frame rendering as globalThis.__novaScene.shots. Off for everyone else.
+ */
+type DevHooks = { __novaModel?: string; __novaShots?: boolean; __novaScene?: Nova3DScene };
+const dev = () => globalThis as DevHooks;
+function modelUrl(): string {
+  const url = dev().__novaModel;
+  return typeof url === "string" && /^\/models\/[\w.-]+\.vrm$/.test(url) ? url : NOVA_MODEL_URL;
+}
+export type Nova3DCamera = "face" | "bust" | "full" | null;
+export type Nova3DShots = {
+  /** Stop the live loop; frames are then drawn only by frame(). */
+  pause(): void;
+  /** Fixed canvas size in CSS pixels at pixel ratio 1, or null to follow the host again. */
+  resize(size: { width: number; height: number } | null): void;
+  camera(preset: Nova3DCamera): void;
+  /** Opaque backdrop colour for captures (JPEG has no transparency), or null for the page's own background. */
+  background(color: number | null): void;
+  /** Pose and draw the scene at time t (seconds) and return the frame as a data URL. */
+  frame(t: number, dt: number, type?: string, quality?: number): string;
+  model: string;
+};
 export type Nova3DSize = "hero" | "strip" | "call" | "studio";
 /** Studio drive (Nova Studio page): beat clock, mouth shape from the music, routine and a short reaction. */
 export type Nova3DPerformance = {
@@ -42,6 +67,7 @@ export type Nova3DScene = {
   set(state: { emotion: PortraitEmotion; talking: boolean; mouth?: () => number; listening?: boolean }): void;
   gesture(kind: Exclude<Nova3DGesture, null>): void;
   perform(drive: Nova3DPerformance | null): void;
+  shots?: Nova3DShots;
 };
 
 let scenePromise: Promise<Nova3DScene> | null = null;
@@ -319,15 +345,33 @@ async function createScene(): Promise<Nova3DScene> {
   scene.add(floor);
 
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   loader.register((parser) => new VRMLoaderPlugin(parser));
-  const gltf = await loader.loadAsync(NOVA_MODEL_URL);
+  const url = modelUrl();
+  const gltf = await loader.loadAsync(url);
   const vrm = gltf.userData.vrm as VRM | undefined;
   if (!vrm) throw new Error("nova3d: not a VRM");
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(vrm);
-  matureLook(vrm);
+  // Realistic (PBR) models need image-based light and filmic tone mapping; the toon look keeps neither.
+  // Checked before matureLook, whose gold jewellery is PBR on the toon model.
+  let pbr = false;
+  vrm.scene.traverse((obj: THREE.Object3D) => {
+    if (obj instanceof THREE.Mesh) for (const m of Array.isArray(obj.material) ? obj.material : [obj.material])
+      if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) pbr = true;
+  });
+  // The grown-up Alina tweaks are fitted to the pixiv sample; a candidate model is shown as it is.
+  if (url === NOVA_MODEL_URL) matureLook(vrm);
   softenShading(vrm);
+  if (pbr) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    scene.environmentIntensity = 0.55;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+  }
   vrm.scene.traverse((object: THREE.Object3D) => { object.frustumCulled = false; });
   scene.add(vrm.scene);
 
@@ -371,6 +415,9 @@ async function createScene(): Promise<Nova3DScene> {
   const saccade = new THREE.Vector2();
   let nextSaccade = 1;
   let focus = 1;
+  let paused = false;
+  let fixed: { width: number; height: number } | null = null;
+  let preset: Nova3DCamera = null;
 
   const resizeObserver = new ResizeObserver(() => fit());
   const visibilityObserver = new IntersectionObserver((entries) => {
@@ -381,9 +428,9 @@ async function createScene(): Promise<Nova3DScene> {
 
   function fit() {
     if (!host) return;
-    const width = Math.max(1, host.clientWidth);
-    const height = Math.max(1, host.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, size === "strip" ? 2 : 1.75));
+    const width = fixed?.width ?? Math.max(1, host.clientWidth);
+    const height = fixed?.height ?? Math.max(1, host.clientHeight);
+    renderer.setPixelRatio(fixed ? 1 : Math.min(window.devicePixelRatio || 1, size === "strip" ? 2 : 1.75));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     placeCamera();
@@ -392,8 +439,16 @@ async function createScene(): Promise<Nova3DScene> {
 
   function placeCamera() {
     // Hero: waist-up portrait. Strip: a wide, low band, so the camera frames only the face.
-    floor.visible = size === "studio";
-    if (size === "studio") {
+    floor.visible = size === "studio" || preset === "full";
+    if (preset) {
+      // Harness views: face close-up, head and shoulders, whole body.
+      const view = { face: { y: headY + 0.01, dist: 0.85, look: headY - 0.02, fov: 22 },
+        bust: { y: headY - 0.05, dist: 1.7, look: headY - 0.14, fov: 24 },
+        full: { y: 0.9, dist: 4.6, look: 0.84, fov: 26 } }[preset];
+      camera.fov = view.fov;
+      camera.position.set(0, view.y, view.dist);
+      camera.lookAt(0, view.look, 0);
+    } else if (size === "studio") {
       // Full body while dancing, close-up for lip sync; focus eases between them.
       const far = { y: 0.86, dist: 4.4, look: 0.82 };
       const near = { y: headY + 0.02, dist: 1.9, look: headY - 0.05 };
@@ -637,7 +692,7 @@ async function createScene(): Promise<Nova3DScene> {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     clock += dt;
-    if (size === "studio") {
+    if (size === "studio" && !preset) {
       const target = !drive || drive.routine === "portrait" || !drive.dancing ? 1 : 0;
       if (Math.abs(target - focus) > 0.001) { focus += (target - focus) * Math.min(1, dt * 3); placeCamera(); }
     }
@@ -648,7 +703,7 @@ async function createScene(): Promise<Nova3DScene> {
   }
 
   function schedule() {
-    const running = host && visible && document.visibilityState === "visible" && (!reduced.matches || state.gesture || drive?.mood);
+    const running = !paused && host && visible && document.visibilityState === "visible" && (!reduced.matches || state.gesture || drive?.mood);
     if (running && !frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     if (!running && frame) { cancelAnimationFrame(frame); frame = 0; }
   }
@@ -660,7 +715,21 @@ async function createScene(): Promise<Nova3DScene> {
     renderer.render(scene, camera);
   }
 
-  return {
+  const shots: Nova3DShots = {
+    model: url,
+    pause() { paused = true; schedule(); },
+    resize(next) { fixed = next; fit(); },
+    camera(next) { preset = next; placeCamera(); },
+    background(color) { renderer.setClearColor(color ?? 0x000000, color === null ? 0 : 1); },
+    frame(t, dt, type = "image/png", quality) {
+      clock = t;
+      pose(t, dt);
+      vrm!.update(dt);
+      renderer.render(scene, camera);
+      return canvas.toDataURL(type, quality);
+    },
+  };
+  const api: Nova3DScene = {
     attach(next, nextSize) {
       if (host) { resizeObserver.unobserve(host); visibilityObserver.unobserve(host); }
       host = next;
@@ -698,4 +767,9 @@ async function createScene(): Promise<Nova3DScene> {
       schedule();
     },
   };
+  if (dev().__novaShots) {
+    api.shots = shots;
+    dev().__novaScene = api;
+  }
+  return api;
 }

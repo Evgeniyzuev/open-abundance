@@ -8,7 +8,7 @@
 export const NOVA_PRIVATE_BUCKET = "nova-models";
 
 export const NOVA_PRIVATE_MODELS = {
-  riya: { file: "riya/riya-v1.bin", key: "riya/riya-v1.key" }
+  riya: { file: "riya/riya-v2.bin", key: "riya/riya-v2.key" }
 } as const;
 
 export type NovaPrivateModel = keyof typeof NOVA_PRIVATE_MODELS;

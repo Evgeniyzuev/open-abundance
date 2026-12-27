@@ -371,6 +371,13 @@ async function createScene(): Promise<Nova3DScene> {
     scene.environmentIntensity = 0.55;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
+    // Hair cards: soft alpha edges through MSAA instead of hard jagged cut-outs.
+    vrm.scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+        if (m.alphaTest > 0) m.alphaToCoverage = true;
+      }
+    });
   }
   vrm.scene.traverse((object: THREE.Object3D) => { object.frustumCulled = false; });
   scene.add(vrm.scene);

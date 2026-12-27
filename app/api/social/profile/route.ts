@@ -9,6 +9,7 @@ import {
   profileVisibilitySettingsToJson,
   type ProfileLinkDraft
 } from "@/lib/socialProfile";
+import { SOCIAL_LINK_PREFIX, platformOfLinkType } from "@/lib/socialAccounts";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -97,10 +98,22 @@ export async function PUT(request: NextRequest) {
     if (profileResult.error) return NextResponse.json({ error: profileResult.error.message }, { status: 500, headers: NO_STORE_HEADERS });
     if (settingsResult.error) return NextResponse.json({ error: settingsResult.error.message }, { status: 500, headers: NO_STORE_HEADERS });
 
-    const { error: deleteLinksError } = await supabase.from("user_profile_links").delete().eq("user_id", user.id);
+    const { error: deleteLinksError } = await supabase
+      .from("user_profile_links")
+      .delete()
+      .eq("user_id", user.id)
+      .not("link_type", "like", `${SOCIAL_LINK_PREFIX}%`);
     if (deleteLinksError) return NextResponse.json({ error: deleteLinksError.message }, { status: 500, headers: NO_STORE_HEADERS });
 
-    const insertedLinks = links.length ? await insertLinks(supabase, links) : [];
+    if (links.length) await insertLinks(supabase, links);
+    // All links, social accounts included, so the profile on screen keeps them after a save.
+    const { data: allLinks } = await supabase
+      .from("user_profile_links")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    const insertedLinks = allLinks ?? [];
 
     return NextResponse.json(
       {
@@ -167,7 +180,8 @@ function normalizeLink(value: unknown, userId: string, sortOrder: number): Table
 
   return {
     user_id: userId,
-    link_type: normalizePlainText(draft.linkType, 30) ?? "website",
+    // Social accounts have their own route (accounts/route.ts); an ordinary link can't pose as one.
+    link_type: platformOfLinkType(draft.linkType) ? "website" : normalizePlainText(draft.linkType, 30) ?? "website",
     label: normalizePlainText(draft.label, 40),
     url,
     visibility: normalizeProfileVisibility(draft.visibility, "public"),

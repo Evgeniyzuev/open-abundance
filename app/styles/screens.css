@@ -2352,3 +2352,18 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .nova-find-amount input { border-radius: 10px; border: 1px solid var(--line, rgba(0,0,0,0.12)); padding: 8px 10px; font: inherit; }
 .nova-find-thanks { font-weight: 600; }
 .nova-find-total { font-weight: 700; color: var(--green, #1f8a4c) !important; }
+
+/* «Мои соцсети» in the owner's profile (components/SocialAccountsCard.tsx). */
+.social-accounts-card .section-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.social-link-button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 0; color: var(--blue); font: inherit; font-size: 0.8125rem; font-weight: 800; cursor: pointer; }
+.social-accounts-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.social-accounts-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.social-accounts-list li > a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.social-account-verified { display: inline-flex; align-items: center; gap: 4px; color: var(--green, #1a8f4a); font-size: 0.8125rem; font-weight: 800; }
+.social-account-proof { flex-basis: 100%; display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--accent-soft); }
+.social-account-proof p { margin: 0; font-size: 0.875rem; }
+.social-accounts-editor { display: grid; gap: 8px; margin-top: 6px; }
+.social-account-row { display: grid; grid-template-columns: minmax(96px, auto) 1fr auto; gap: 6px; align-items: center; }
+.social-account-row select, .social-account-row input { min-height: 40px; min-width: 0; border-radius: 10px; border: 1px solid var(--line, #d8dde6); padding: 0 10px; font: inherit; background: var(--surface, #fff); color: inherit; }
+.social-icon-button { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--accent-soft); color: inherit; cursor: pointer; }
+.social-accounts-error { color: var(--red, #c0392b); }

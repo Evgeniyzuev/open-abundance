@@ -2707,6 +2707,8 @@ export type Database = {
           updated_at: string
           url: string
           user_id: string
+          verified_at: string | null
+          verified_proof_url: string | null
           visibility: string
         }
         Insert: {
@@ -2718,6 +2720,8 @@ export type Database = {
           updated_at?: string
           url: string
           user_id: string
+          verified_at?: string | null
+          verified_proof_url?: string | null
           visibility?: string
         }
         Update: {
@@ -2729,6 +2733,8 @@ export type Database = {
           updated_at?: string
           url?: string
           user_id?: string
+          verified_at?: string | null
+          verified_proof_url?: string | null
           visibility?: string
         }
         Relationships: []

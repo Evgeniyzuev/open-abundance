@@ -37,6 +37,8 @@ import { useUserContext, type UserProfile } from "@/components/UserProvider";
 import AddLoginEmail from "@/components/social/AddLoginEmail";
 import ReminderToggle from "@/components/ReminderToggle";
 import { LOCALES } from "@/lib/locales";
+import SocialAccountsCard, { ProfileLinkChips } from "@/components/SocialAccountsCard";
+import { platformOfLinkType } from "@/lib/socialAccounts";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
 import { formatAdaptiveMoney as formatMoney } from "@/lib/moneyFormat";
 import type { FeedMedia, FeedPayload, FeedPost, FeedWish as PublicWish } from "@/lib/socialFeed";
@@ -1836,12 +1838,9 @@ export default function SocialApp({
           <section className="public-profile-box owner-profile-summary">
             <div className="section-heading-row"><span>{t("profile.public.title")}</span></div>
             {socialProfile?.profile?.bio ? <p>{socialProfile.profile.bio}</p> : <p>{t("profile.public.emptyBio")}</p>}
-            {socialProfile?.links.length ? (
-              <div className="profile-links">
-                {socialProfile.links.map((item) => <a href={item.url} target="_blank" rel="noreferrer" key={item.id}><ExternalLink size={15} />{item.label ?? readableHost(item.url)}</a>)}
-              </div>
-            ) : null}
+            <ProfileLinkChips links={(socialProfile?.links ?? []).filter((item) => !platformOfLinkType(item.link_type))} fallback={readableHost} />
           </section>
+          <SocialAccountsCard locale={locale} onChanged={() => void loadSocialProfile().catch(() => undefined)} />
           <ReputationCard active={active} />
           <div className="referral-box referral-box-compact">
             <div className="referral-box-copy"><span><Link size={15} />{t("profile.referral.appTitle")}</span><small>{t("profile.referral.appHint")}</small></div>

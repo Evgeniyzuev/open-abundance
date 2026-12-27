@@ -4,7 +4,7 @@ import type { PublicProfilePayload as ProfileData } from "./social/socialTypes";
 import { ProfilePortrait, MentorPortrait } from "./ProfilePortrait";
 import { MentorGrowth } from "./ProfileGrowth";
 import { MENTORS } from "@/lib/mentors";
-import { ExternalLink } from "lucide-react";
+import { ProfileLinkChips } from "@/components/SocialAccountsCard";
 import RealityView from "@/components/RealityView";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
 import { formatAdaptiveMoney } from "@/lib/moneyFormat";
@@ -74,16 +74,7 @@ export function PublicProfileView({
       ) : null}
       {payload.profile.bio ? <p className="public-user-bio">{payload.profile.bio}</p> : null}
       {!payload.mentorEpisodes && <RealityView userId={payload.profile.user_id} locale={locale} t={t} isOwner={payload.relation.isSelf} />}
-      {payload.links.length ? (
-        <div className="profile-links">
-          {payload.links.map((link) => (
-            <a href={link.url} target="_blank" rel="noreferrer" key={link.id}>
-              <ExternalLink size={15} />
-              {link.label ?? readableHost(link.url)}
-            </a>
-          ))}
-        </div>
-      ) : null}
+      <ProfileLinkChips links={payload.links} fallback={readableHost} />
       {!payload.mentorEpisodes && payload.economyMetrics?.length ? (
         <details className="oa-profile-more">
           <summary>{t("wallet.economy.title")}</summary>

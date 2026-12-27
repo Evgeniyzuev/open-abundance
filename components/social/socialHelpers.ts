@@ -9,6 +9,7 @@ import { formatAdaptiveMoney as formatMoney } from "@/lib/moneyFormat";
 import { readValue } from "@/lib/realityDayFormat";
 import type { FeedPayload, FeedPost, FeedStatBlock, FeedWish as PublicWish } from "@/lib/socialFeed";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
+import { platformOfLinkType } from "@/lib/socialAccounts";
 import { DEFAULT_PROFILE_VISIBILITY_SETTINGS, type ProfileVisibility, type ProfileVisibilityKey } from "@/lib/socialProfile";
 
 export async function getAccessToken(): Promise<string> {
@@ -191,7 +192,7 @@ export function localizedSystemBio(value: unknown, locale: AppLocale): string {
 }
 
 export function createProfileEditorState(payload: SocialProfilePayload | null, fallbackProfile: UserProfile | null = null): ProfileEditorState {
-  const firstLink = payload?.links[0];
+  const firstLink = payload?.links.find((link) => !platformOfLinkType(link.link_type));
   return {
     displayName: payload?.profile?.display_name ?? fallbackProfile?.display_name ?? "",
     bio: payload?.profile?.bio ?? "",

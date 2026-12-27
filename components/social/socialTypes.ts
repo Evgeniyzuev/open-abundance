@@ -142,6 +142,7 @@ export type ProfileLinkRow = {
   url: string;
   visibility: string;
   sort_order: number;
+  verified_at?: string | null;
 };
 export type ContactRow = {
   owner_user_id: string;

@@ -1,3 +1,4 @@
+import { studioShorts } from "./novaStudioShorts";
 import { footSupport, prepareDance } from "./novaDance";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -552,6 +553,8 @@ async function createScene(): Promise<Nova3DScene> {
   // A pencil skirt (Riya) is skinned to both thighs, so knees far apart stretch it into a bell. While she dances, a
   // thigh swung out past about 12° is eased back toward the body (the rest of the swing at a third), and the foot keeps
   // its angle to the floor.
+  const outfit = licensed && location.pathname.startsWith("/nova-studio") &&
+    new URLSearchParams(location.search).get("outfit") !== "skirt" ? studioShorts(vrm) : null;
   const skirt = Boolean(licensed) || /riya/i.test(url);
   const outward = (["left", "right"] as const).map((side) => {
     const leg = restAt(`${side}UpperLeg`), root = restAt("hips");
@@ -782,7 +785,7 @@ async function createScene(): Promise<Nova3DScene> {
     if (dancing) dance(drive!, dt);
     else idleLegs(t, still);
     for (const f of legFix) bone(f.name)?.quaternion.premultiply(f.parent).multiply(f.own);
-    if (dancing && skirt) closeKnees();
+    if (dancing && skirt && !(size === "studio" && outfit)) closeKnees();
     // Starting, stopping or switching a dance eases over from the pose last shown instead of jumping.
     if (!dancing) motion = "idle";
     if (motion !== shownMotion) { support.reset(); shownMotion = motion; blend = 0; }
@@ -1029,6 +1032,7 @@ async function createScene(): Promise<Nova3DScene> {
       if (host) { resizeObserver.unobserve(host); visibilityObserver.unobserve(host); }
       host = next;
       size = nextSize;
+      outfit?.(size === "studio");
       state.gesture = null;
       visible = true;
       next.appendChild(canvas);

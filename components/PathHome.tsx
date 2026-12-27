@@ -14,6 +14,7 @@ import type { LucideIcon } from "lucide-react";
 import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChests";
 import FocusToday from "@/components/FocusToday";
 import FirstMoneyRoute from "@/components/FirstMoneyRoute";
+import WishOutcomeCheck from "@/components/WishOutcomeCheck";
 import NovaFindCard from "@/components/NovaFindCard";
 import ExplainToFriendCard from "@/components/ExplainToFriendCard";
 import CoordinatorAskCard from "@/components/CoordinatorAskCard";
@@ -422,6 +423,8 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
           </>
         ) : null}
       </button>
+
+      {!(guided && firstWeek) && <WishOutcomeCheck active={active} />}
 
       {userId && rows?.length ? (
         <NovaSeason key={userId} owner={userId} rows={rows} locale={locale} onOpen={onOpenChallenge} onNova={onOpenNova} />

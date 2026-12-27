@@ -1,10 +1,10 @@
 {
   "id": "COORD-001",
-  "revision": 1,
-  "updated": "2026-12-24T07:40:35.601Z",
+  "revision": 2,
+  "updated": "2026-12-27T07:58:05.178Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "Coverage check now exercises card visibility, deduplication and fast skip. The collapsed HomeFold label alone does not count as a view.",
-  "next": "Operator to check eligibility, unprompted discovery and reward retention with five volunteers. Review seven days after implementation is logged.",
+  "finding": "The outcome card now sits below the wish on Path, outside both folds. Eligibility, cooldown and skip remain unchanged.",
+  "next": "Check discovery with five volunteers on production and compare seven days after the operator records implementation.",
   "evidence": "scripts/verify-wish-outcome-visibility.mjs"
 }

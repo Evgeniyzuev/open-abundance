@@ -1747,7 +1747,7 @@ const hi: Record<string, string> = {
   "help.save": "सहेजें",
   "help.saved": "सहेजा गया",
   "help.error": "सहेजा नहीं जा सका। कृपया फिर कोशिश करें।",
-  "outcome.title": "क्या इससे आप अपनी इच्छा “{title}” के क़रीब आए?",
+  "outcome.title": "क्या OA में उठाए गए कदमों से आप “{title}” के करीब आए?",
   "outcome.helped": "हाँ, आए",
   "outcome.notYet": "अभी नहीं",
   "outcome.notRelevant": "इच्छा अब प्रासंगिक नहीं है",

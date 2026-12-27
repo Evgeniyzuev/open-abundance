@@ -1747,7 +1747,7 @@ const ar: Record<string, string> = {
   "help.save": "حفظ",
   "help.saved": "تم الحفظ",
   "help.error": "تعذّر الحفظ. حاول مرة أخرى.",
-  "outcome.title": "هل قرّبك هذا من أمنيتك «{title}»؟",
+  "outcome.title": "هل قرّبتك خطواتك في OA من تحقيق «{title}»؟",
   "outcome.helped": "نعم، قرّبني",
   "outcome.notYet": "ليس بعد",
   "outcome.notRelevant": "لم تعد الأمنية ذات صلة",

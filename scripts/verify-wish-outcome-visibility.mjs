@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 
+const path = readFileSync("components/PathHome.tsx", "utf8");
+const nav = readFileSync("components/AppNavigation.tsx", "utf8");
+assert.match(path, /className="path-destination"[\s\S]*?<\/button>\s*\{!\(guided && firstWeek\) && <WishOutcomeCheck active=\{active\} \/>\}/);
+assert.equal(nav.match(/<WishOutcomeCheck/g)?.length, 1);
+assert.ok(nav.includes("!pathHome && <WishOutcomeCheck active={showHome} />"), "legacy home only");
 const source = readFileSync("components/WishOutcomeCheck.tsx", "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX
@@ -44,10 +49,15 @@ function mount() {
   // Run only the observer effect. The data loader is outside this test.
   const dispose = effects.find(fn => fn.toString().includes("IntersectionObserver"))();
   const buttons = card.props.children.flatMap(child =>
-    child.type === "div" ? child.props.children : [child]).filter(child => child.type === "button");
+    child.type === "div" ? child.props.children.flat() : [child]).filter(child => child.type === "button");
   return {
     events, ratio: value => observe(value),
     foreground() { document.visibilityState = "visible"; visibility(); },
+    answer(index) {
+      buttons[index].props.onClick();
+      assert.equal(dismissed, true);
+      assert.deepEqual(writes, ["openAbundanceWishOutcome.v1.test"]);
+    },
     skip() {
       buttons.find(b => b.props.children === "experiment.checkin.skip").props.onClick();
       assert.equal(dismissed, true);
@@ -78,4 +88,11 @@ fast.close();
 for (const sample of [card, fast]) {
   assert.deepEqual(sample.events, [["wish_outcome_shown"], ["wish_outcome_skipped"]]);
 }
-console.log("Wish outcome visibility and skip verified");
+for (const [index, answer] of ["helped", "not_yet", "not_relevant"].entries()) {
+  const sample = mount();
+  sample.foreground();
+  sample.answer(index);
+  sample.close();
+  assert.deepEqual(sample.events, [["wish_outcome_shown"], ["wish_outcome_answered", { answer, wish_id: "focus" }]]);
+}
+console.log("Wish outcome placement, visibility, answers and skip verified");

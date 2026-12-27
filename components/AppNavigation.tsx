@@ -9,7 +9,7 @@ import HumanityCard from "@/components/HumanityCard";
 import PayRequestEntry from "@/components/PayRequestEntry";
 import ArtifactWatcher from "@/components/ArtifactWatcher";
 import ReferralRewardNotice from "@/components/ReferralRewardNotice";
-import { Backpack, BookOpen, CheckSquare, CircleUserRound, Compass, FileText, Hammer, Flame, Heart, HelpCircle, House, Map, MoreHorizontal, MessageCircle, Newspaper, Rocket, Route, ShoppingBag, Sparkles, Trophy, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
+import { Backpack, BookOpen, CheckSquare, CircleUserRound, Compass, FileText, Hammer, Flame, Heart, House, Map, MoreHorizontal, MessageCircle, Newspaper, Rocket, Route, ShoppingBag, Sparkles, Trophy, TrendingUp, UserRound, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ChallengeTab as ChallengeListTab } from "@/components/ChallengesApp";
 
@@ -823,9 +823,7 @@ export default function AppNavigation() {
       <NicknameNotice active={showHome} />
       {!mentorWeek && <SelfServeCheckIn active={showHome} />}
       <HumanityCard active={showHome} />
-      {!mentorWeek && <HomeFold icon={<HelpCircle size={17} />} label={t("home.fold.outcome")} hint={t("home.fold.outcomeHint")}>
-        <WishOutcomeCheck active={showHome} />
-      </HomeFold>}
+      {!pathHome && <WishOutcomeCheck active={showHome} />}
     </>
   );
 

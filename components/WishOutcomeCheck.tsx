@@ -96,7 +96,7 @@ export default function WishOutcomeCheck({ active }: { active: boolean }) {
   }
 
   return (
-    <section ref={card} className="home-card self-serve-checkin" aria-labelledby="wish-outcome-title">
+    <section ref={card} className="home-card self-serve-checkin wish-outcome" aria-labelledby="wish-outcome-title">
       <h2 id="wish-outcome-title">{t("outcome.title", { title: wish.title })}</h2>
       <div className="self-serve-checkin-actions">
         {ANSWERS.map(([value, key]) => (
@@ -104,15 +104,15 @@ export default function WishOutcomeCheck({ active }: { active: boolean }) {
             {t(key)}
           </button>
         ))}
+        <button className="text-button self-serve-checkin-skip" type="button" onClick={() => {
+          recordShown(wish);
+          void trackClientEvent("wish_outcome_skipped");
+          writeLastAsked(user.id);
+          setWish(null);
+        }}>
+          {t("experiment.checkin.skip")}
+        </button>
       </div>
-      <button className="text-button self-serve-checkin-skip" type="button" onClick={() => {
-        recordShown(wish);
-        void trackClientEvent("wish_outcome_skipped");
-        writeLastAsked(user.id);
-        setWish(null);
-      }}>
-        {t("experiment.checkin.skip")}
-      </button>
     </section>
   );
 }

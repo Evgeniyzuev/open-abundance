@@ -1747,7 +1747,7 @@ const zh: Record<string, string> = {
   "help.save": "保存",
   "help.saved": "已保存",
   "help.error": "无法保存。请重试。",
-  "outcome.title": "这是否让你离愿望“{title}”更近了？",
+  "outcome.title": "在 OA 中采取的行动让你离“{title}”更近了吗？",
   "outcome.helped": "是的，更近了",
   "outcome.notYet": "还没有",
   "outcome.notRelevant": "这个愿望已不再重要",

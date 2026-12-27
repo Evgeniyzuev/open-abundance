@@ -1,9 +1,11 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import type { PortraitEmotion } from "./novaCharacters";
+import { isNovaPrivateModel, type NovaPrivateModel } from "./novaPrivateModels";
+import { fetchWithSupabaseAuth } from "./supabaseAuthFetch";
 
 /**
  * Trial 3D Nova (docs/CHARACTERS_AND_AVATARS.md, «3D-Нова»). One renderer and one loaded model for the whole page:
@@ -23,6 +25,42 @@ function modelUrl(): string {
   const url = dev().__novaModel;
   return typeof url === "string" && /^\/models\/[\w.-]+\.vrm$/.test(url) ? url : NOVA_MODEL_URL;
 }
+
+const NOVA_MODEL_KEY = "oa.nova.model";
+/**
+ * A licensed model (lib/novaPrivateModels.ts) picked with ?novaModel=riya and remembered on this device;
+ * ?novaModel=default goes back. It loads only for people the server allows: anyone else, or any failure, gets the usual Nova.
+ */
+function privateChoice(): NovaPrivateModel | null {
+  try {
+    const flag = new URLSearchParams(window.location.search).get("novaModel");
+    if (flag !== null) {
+      if (isNovaPrivateModel(flag)) window.localStorage.setItem(NOVA_MODEL_KEY, flag);
+      else window.localStorage.removeItem(NOVA_MODEL_KEY);
+    }
+    const saved = window.localStorage.getItem(NOVA_MODEL_KEY);
+    return isNovaPrivateModel(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Key and a short link from the server, then the encrypted file (12-byte IV + AES-GCM ciphertext) decrypted in memory. */
+async function loadPrivate(loader: GLTFLoader, name: NovaPrivateModel): Promise<GLTF> {
+  const grant = await fetchWithSupabaseAuth(`/api/nova/model?name=${name}`, { cache: "no-store" }, { authRequired: true });
+  if (grant.status === 403 || grant.status === 404) {
+    try { window.localStorage.removeItem(NOVA_MODEL_KEY); } catch { /* ignore */ }
+  }
+  if (!grant.ok) throw new Error(`nova3d: ${name} not granted`);
+  const { url, key } = (await grant.json()) as { url: string; key: string };
+  const sealed = await fetch(url, { cache: "no-store" }).then((r) => {
+    if (!r.ok) throw new Error(`nova3d: ${name} file ${r.status}`);
+    return r.arrayBuffer();
+  });
+  const secret = await crypto.subtle.importKey("raw", Uint8Array.from(atob(key), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed, 0, 12) }, secret, new Uint8Array(sealed, 12));
+  return loader.parseAsync(plain, "");
+}
 export type Nova3DCamera = "face" | "bust" | "full" | null;
 export type Nova3DShots = {
   /** Stop the live loop; frames are then drawn only by frame(). */
@@ -32,6 +70,8 @@ export type Nova3DShots = {
   camera(preset: Nova3DCamera): void;
   /** Opaque backdrop colour for captures (JPEG has no transparency), or null for the page's own background. */
   background(color: number | null): void;
+  /** Pose and step physics at time t without drawing (sub-steps between captured frames). */
+  step(t: number, dt: number): void;
   /** Pose and draw the scene at time t (seconds) and return the frame as a data URL. */
   frame(t: number, dt: number, type?: string, quality?: number): string;
   model: string;
@@ -348,7 +388,9 @@ async function createScene(): Promise<Nova3DScene> {
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.register((parser) => new VRMLoaderPlugin(parser));
   const url = modelUrl();
-  const gltf = await loader.loadAsync(url);
+  const choice = url === NOVA_MODEL_URL ? privateChoice() : null;
+  const licensed = choice ? await loadPrivate(loader, choice).catch(() => null) : null;
+  const gltf = licensed ?? await loader.loadAsync(url);
   const vrm = gltf.userData.vrm as VRM | undefined;
   if (!vrm) throw new Error("nova3d: not a VRM");
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -362,7 +404,7 @@ async function createScene(): Promise<Nova3DScene> {
       if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) pbr = true;
   });
   // The grown-up Alina tweaks are fitted to the pixiv sample; a candidate model is shown as it is.
-  if (url === NOVA_MODEL_URL) matureLook(vrm);
+  if (!licensed && url === NOVA_MODEL_URL) matureLook(vrm);
   softenShading(vrm);
   if (pbr) {
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -749,6 +791,11 @@ async function createScene(): Promise<Nova3DScene> {
     resize(next) { fixed = next; fit(); },
     camera(next) { preset = next; placeCamera(); },
     background(color) { renderer.setClearColor(color ?? 0x000000, color === null ? 0 : 1); },
+    step(t, dt) {
+      clock = t;
+      pose(t, dt);
+      vrm!.update(dt);
+    },
     frame(t, dt, type = "image/png", quality) {
       clock = t;
       pose(t, dt);

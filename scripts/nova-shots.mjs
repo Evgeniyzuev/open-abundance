@@ -31,6 +31,7 @@ const models = (args.models ?? "/models/nova.vrm").split(",");
 const routines = (args.routines ?? "robot,popping,locking,house").split(",").filter(Boolean);
 const seconds = Number(args.seconds ?? 4);
 const fps = Number(args.fps ?? 24);
+const sub = Math.max(1, Math.ceil(60 / fps));
 const [width, height] = (args.size ?? "540x720").split("x").map(Number);
 const EMOTIONS = ["calm", "smile", "laugh", "wow", "sad", "think"];
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
@@ -133,11 +134,16 @@ for (const model of models) {
     const strip = [];
     const total = Math.round(seconds * fps);
     for (let k = 0; k < total; k++) {
-      const url = await page.evaluate(({ routine, k, fps, t }) => {
+      // Physics (hair, cloth springs) steps at about 60 Hz like on a phone, frames are drawn at --fps.
+      const url = await page.evaluate(({ routine, k, fps, t, sub }) => {
         const s = globalThis.__novaScene;
-        s.perform({ beat: (k / fps) * 2, dancing: true, routine, open: 0, round: 0 });
-        return s.shots.frame(t + k / fps, 1 / fps, "image/jpeg", 0.9);
-      }, { routine, k, fps, t });
+        for (let j = 1; j <= sub; j++) {
+          const kk = Math.max(0, k - 1 + j / sub);
+          s.perform({ beat: (kk / fps) * 2, dancing: true, routine, open: 0, round: 0 });
+          if (j < sub) s.shots.step(t + kk / fps, 1 / (fps * sub));
+        }
+        return s.shots.frame(t + k / fps, 1 / (fps * sub), "image/jpeg", 0.9);
+      }, { routine, k, fps, t, sub });
       save(path.join(frames, `${String(k).padStart(4, "0")}.jpg`), url);
       if (k % Math.max(1, Math.floor(total / 8)) === 0 && strip.length < 8) strip.push(url);
     }

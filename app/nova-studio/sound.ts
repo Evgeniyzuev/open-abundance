@@ -29,24 +29,46 @@ export function demoAudio(bpm = 120) {
   ])
     view.setUint16(i, n, true);
   const tau = 2 * Math.PI;
-  let seed = 42;
+  // Syncopated 16th-note kick, offbeat bass and short keyboard replies.
+  const kicks = [0, 6, 10, 14, 16, 19, 24, 27, 32, 38, 42, 46, 48, 51, 56, 58];
+  const untilKick = Array.from({length: 64}, (_, i) => (kicks.find(step => step > i) ?? 64) / 4);
+  const roots = [-3, -5, 0, -7];
+  const stabs = [2, 7, 11, 18, 22, 29, 34, 39, 43, 50, 54, 59];
+  const chords = [[0, 4, 7, 11], [0, 5, 9, 12], [0, 4, 7, 9], [2, 5, 9, 12]];
+  let seed = 42, lastNoise = 0, kickAt = 0, stabAt = -2;
   for (let i = 0; i < samples; i++) {
     const beat = (i * 2) / (rate * slow),
       b = beat % 1,
       note = syllable(beat);
-    const bass = 65.41 * 2 ** ([0, -3, 5, -5][Math.floor(beat / 4)] / 12);
-    const p = (tau * bass * (beat % 2) * slow) / 2;
+    const step = Math.floor(beat * 4);
+    const bar = Math.floor(beat / 4);
+    const unit = slow / 2;
+    if (kicks.includes(step)) kickAt = step / 4;
+    if (stabs.includes(step)) stabAt = step / 4;
+    const k = (beat - kickAt) * unit, h = (beat % 0.5) * unit;
     seed = (Math.imul(1664525, seed) + 1013904223) | 0;
     const noise = seed / 2147483648;
-    let v =
-      0.38 *
-      Math.sin(165 * b * slow + 9 * (1 - Math.exp(-27 * b * slow))) *
-      Math.exp(-8 * b * slow);
-    v +=
-      noise *
-      (0.08 * Math.exp(-52 * (beat % 0.5) * slow) +
-        0.16 * (Math.floor(beat) % 2) * Math.exp(-17 * b * slow));
-    v += 0.19 * (Math.sin(p) + 0.36 * Math.sin(2 * p)) * Math.sin(Math.PI * b);
+    const bright = noise - lastNoise;
+    lastNoise = noise;
+    let v = 0.62 * Math.sin(tau * (52 * k + 1.75 * (1 - Math.exp(-65 * k)))) * Math.exp(-13 * k);
+    v += 0.086 * bright * Math.exp(-h * (b < 0.5 ? 115 : 56));
+    if (Math.floor(beat) % 2) {
+      const t = b * unit;
+      v += (noise * 0.19 + bright * 0.09) * Math.exp(-t * 21)
+        + 0.13 * Math.sin(tau * 192 * t) * Math.exp(-t * 32);
+    }
+    const bass = 65.41 * 2 ** (roots[bar] / 12);
+    const p = tau * bass * k;
+    const envelope = Math.min(1, k * 36, (untilKick[step] - beat) * unit * 160) * Math.exp(-4.5 * k);
+    v += 0.42 * envelope * (Math.sin(p) + 0.38 * Math.sin(2 * p) + 0.18 * Math.sin(3 * p));
+    const reply = (beat - stabAt) * unit;
+    if (reply < 0.35) {
+      const attack = Math.min(1, 200 * reply) * Math.exp(-15 * reply);
+      for (const pitch of chords[bar]) {
+        const phase = tau * 261.63 * 2 ** (pitch / 12) * reply;
+        v += 0.072 * attack * Math.sin(phase + 0.6 * Math.sin(phase * 2));
+      }
+    }
     if (note.open) {
       const f = 261.63 * 2 ** (note.pitch / 12);
       const phase =
@@ -60,9 +82,9 @@ export function demoAudio(bpm = 120) {
         Math.sin(Math.max(1, Math.round(freq / f)) * phase);
       v +=
         note.open *
-        (0.15 * Math.sin(phase) + 0.095 * tone(a) + 0.045 * tone(e));
+        (0.15 * Math.sin(phase) + 0.035 * tone(a) + 0.018 * tone(e));
     }
-    view.setInt16(44 + 2 * i, Math.tanh(v) * 28700, true);
+    view.setInt16(44 + 2 * i, Math.tanh(v * 1.3) * Math.min(1, (samples - 1 - i) / 160, i / 32) * 30200, true);
   }
   return new Blob([bytes], { type: "audio/wav" });
 }

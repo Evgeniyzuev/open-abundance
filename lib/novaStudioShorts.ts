@@ -7,7 +7,7 @@ export function studioShorts(vrm: VRM) {
   const left = vrm.humanoid.getRawBoneNode("leftUpperLeg");
   const right = vrm.humanoid.getRawBoneNode("rightUpperLeg");
   const knee = vrm.humanoid.getRawBoneNode("leftLowerLeg");
-  if (!hips || !left || !right || !knee) return null;
+  if (!(hips instanceof THREE.Bone) || !(left instanceof THREE.Bone) || !(right instanceof THREE.Bone) || !knee) return null;
   vrm.scene.updateMatrixWorld(true);
   const position = (bone: THREE.Object3D) => bone.getWorldPosition(new THREE.Vector3());
   const l = position(left), r = position(right), length = l.distanceTo(position(knee));

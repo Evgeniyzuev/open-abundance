@@ -452,6 +452,52 @@ async function createScene(): Promise<Nova3DScene> {
   head?.getWorldPosition(headPos);
   const headY = headPos.y || 1.35;
 
+  // Retarget fixes measured once on the rest pose (normalized bones are world-aligned at rest).
+  vrm.scene.updateMatrixWorld(true);
+  const restAt = (name: VRMHumanBoneName) => vrm.humanoid.getRawBoneNode(name)?.getWorldPosition(new THREE.Vector3()) ?? null;
+  const down = new THREE.Vector3(0, -1, 0);
+  const none = new THREE.Quaternion();
+  // Poses assume straight legs; some models stand with the legs a little apart (Riya: thighs splay about 6°), and every
+  // dance step then opens them wider still. Each leg bone gets L = C(parent)⁻¹ · pose · C(own), with C turning the
+  // model's rest direction straight down; the foot keeps its modelled angle (a heel stays a heel).
+  const legFix: { name: VRMHumanBoneName; parent: THREE.Quaternion; own: THREE.Quaternion }[] = [];
+  for (const side of ["left", "right"] as const) {
+    const hip = restAt(`${side}UpperLeg`), knee = restAt(`${side}LowerLeg`), ankle = restAt(`${side}Foot`);
+    if (!hip || !knee || !ankle) continue;
+    const thigh = new THREE.Quaternion().setFromUnitVectors(knee.clone().sub(hip).normalize(), down);
+    const shin = new THREE.Quaternion().setFromUnitVectors(ankle.clone().sub(knee).normalize(), down);
+    if (thigh.angleTo(none) < 0.01 && shin.angleTo(none) < 0.01) continue;
+    legFix.push({ name: `${side}UpperLeg`, parent: none, own: thigh });
+    legFix.push({ name: `${side}LowerLeg`, parent: thigh.clone().invert(), own: shin });
+    legFix.push({ name: `${side}Foot`, parent: shin.clone().invert(), own: none });
+  }
+  const LEGS: VRMHumanBoneName[] = ["leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"];
+  // Recorded hip travel is sized for the sample model's legs (0.767 m from hip joint to ankle).
+  const legHip = restAt("leftUpperLeg"), legAnkle = restAt("leftFoot");
+  const travel = legHip && legAnkle ? THREE.MathUtils.clamp((legHip.y - legAnkle.y) / 0.767, 0.6, 1.6) : 1;
+  // Feet on the floor while dancing: the lowest ankle or toe stays at its rest height.
+  const soles = (["leftFoot", "rightFoot", "leftToes", "rightToes"] as VRMHumanBoneName[])
+    .map((name) => ({ node: bone(name), y: 0 })).filter((f) => f.node);
+  for (const f of soles) f.y = f.node!.getWorldPosition(new THREE.Vector3()).y;
+  // Hands: no pose moves the fingers, so they stay as modelled, often flat like a mannequin's. Curl them once into a
+  // relaxed hand (more toward the little finger), minus whatever bend the model already has.
+  for (const side of ["left", "right"] as const) {
+    (["Index", "Middle", "Ring", "Little"] as const).forEach((finger, i) => {
+      const names = (["Proximal", "Intermediate", "Distal"] as const).map((j) => `${side}${finger}${j}` as VRMHumanBoneName);
+      const pts = [restAt(`${side}Hand`), ...names.map(restAt)];
+      if (pts.some((p) => !p)) return;
+      const p = pts as THREE.Vector3[];
+      names.forEach((name, j) => {
+        const into = p[j + 1].clone().sub(p[j]).normalize();
+        const out = j < 2 ? p[j + 2].clone().sub(p[j + 1]).normalize() : into;
+        const has = j < 2 ? into.angleTo(out) : 0;
+        const want = [0.26, 0.4, 0.22][j] * [0.75, 0.95, 1.1, 1.25][i];
+        const axis = out.clone().cross(down).normalize();
+        if (want > has && axis.lengthSq() > 0.5) bone(name)?.quaternion.setFromAxisAngle(axis, want - has);
+      });
+    });
+  }
+
   // Gaze target: the camera, nudged toward the pointer so she looks at the person.
   const gaze = new THREE.Object3D();
   scene.add(gaze);
@@ -483,6 +529,9 @@ async function createScene(): Promise<Nova3DScene> {
   let clock = 0;
   let drive: Nova3DPerformance | null = null;
   const saccade = new THREE.Vector2();
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  // VRM 0.x models are turned around on load, so their bones' +Z points backward.
+  const forward = vrm.meta?.metaVersion === "0" ? -1 : 1;
   let nextSaccade = 1;
   let focus = 1;
   let paused = false;
@@ -552,6 +601,9 @@ async function createScene(): Promise<Nova3DScene> {
 
   function pose(t: number, dt: number) {
     const still = reduced.matches;
+    // Every routine starts from the rest stance, so nothing carries over from the previous one.
+    for (const name of LEGS) bone(name)?.quaternion.identity();
+    if (hips) { hips.position.copy(hipsRest); hips.quaternion.identity(); }
     const breath = still ? 0 : Math.sin(t * 1.7);
     const mood = MOOD[state.emotion];
     const since = (performance.now() - state.gestureAt) / 1000;
@@ -578,7 +630,7 @@ async function createScene(): Promise<Nova3DScene> {
       ease("ou", drive.open * drive.round, 30, dt);
       for (const v of ["ih", "ee", "oh"]) ease(v, 0, 30, dt);
       const m = drive.mood;
-      ease("happy", m === "smile" || m === "laugh" || m === "wink" ? (m === "laugh" ? 1 : 0.6) : drive.dancing ? (drive.routine === "robot" ? 0.1 : 0.35) : 0, 8, dt);
+      ease("happy", m === "smile" || m === "laugh" || m === "wink" ? (m === "laugh" ? 1 : 0.6) : drive.dancing ? (drive.routine === "robot" ? 0.1 : 0.45 + 0.1 * Math.sin(drive.beat * Math.PI / 4)) : 0, 8, dt);
       ease("surprised", m === "wow" ? 0.8 : 0, 8, dt);
       ease("angry", m === "focus" ? 0.35 : 0, 8, dt);
       vrm!.expressionManager?.setValue("blinkLeft", m === "wink" ? 1 : 0);
@@ -622,8 +674,16 @@ async function createScene(): Promise<Nova3DScene> {
       set("rightHand", 0, 0, 0.08);
     }
 
-    if (drive?.dancing && !still) dance(drive, dt);
+    const dancing = Boolean(drive?.dancing && !still);
+    if (dancing) dance(drive!, dt);
     else idleLegs(t, still);
+    for (const f of legFix) bone(f.name)?.quaternion.premultiply(f.parent).multiply(f.own);
+    if (dancing && hips && soles.length) {
+      vrm!.humanoid.normalizedHumanBonesRoot.updateMatrixWorld(true);
+      let lift = Infinity;
+      for (const f of soles) lift = Math.min(lift, f.node!.getWorldPosition(tmp).y - f.y);
+      if (Number.isFinite(lift)) hips.position.y -= lift;
+    }
 
     // Gaze: at the person, drifting toward the pointer; when thinking she glances up and aside.
     const think = state.emotion === "think";
@@ -637,6 +697,13 @@ async function createScene(): Promise<Nova3DScene> {
       camera.position.y + (think ? 0.3 : -look.y * 0.18 + saccade.y),
       camera.position.z,
     );
+    if (dancing && head) {
+      // A dancer looks where the head goes; eyes locked on the camera from a bowed or turned head read as a stare.
+      vrm!.humanoid.normalizedHumanBonesRoot.updateMatrixWorld(true);
+      head.getWorldPosition(tmp);
+      head.getWorldDirection(tmp2);
+      gaze.position.lerp(tmp.addScaledVector(tmp2, 1.5 * forward), 0.7);
+    }
   }
 
   const hips = bone("hips");
@@ -664,6 +731,7 @@ async function createScene(): Promise<Nova3DScene> {
   /** Two routines from the old studio: «Кач» (groove: knees, hips, alternating shoulders) and «Волна» (arms up). */
   const clips = new Map<MocapName, MocapClip>();
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  const yaw = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
   /** Plays a recorded dance in time with the studio beat: one studio beat = one beat of the original music. */
   function mocap(name: MocapName, beat: number): boolean {
     const clip = clips.get(name);
@@ -683,8 +751,11 @@ async function createScene(): Promise<Nova3DScene> {
       node.quaternion.slerpQuaternions(qa, qb, w);
     }
     if (hips) {
-      const a = i * 3, b = k * 3, lerp = (o: number) => (clip.t[a + o] + (clip.t[b + o] - clip.t[a + o]) * w) / 10000;
+      const a = i * 3, b = k * 3, lerp = (o: number) => travel * (clip.t[a + o] + (clip.t[b + o] - clip.t[a + o]) * w) / 10000;
       hips.position.set(hipsRest.x + lerp(0), hipsRest.y + lerp(1), hipsRest.z + lerp(2));
+      // Turns stay within about half a profile: her back to the viewer, head bowed, looked eerie.
+      yaw.setFromQuaternion(hips.quaternion, "YXZ");
+      hips.quaternion.premultiply(qa.setFromAxisAngle(UP, 0.8 * Math.tanh(yaw.y / 0.8) - yaw.y));
     }
     return true;
   }

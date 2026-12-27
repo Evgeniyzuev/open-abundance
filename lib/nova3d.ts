@@ -371,13 +371,34 @@ async function createScene(): Promise<Nova3DScene> {
     scene.environmentIntensity = 0.55;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
-    // Hair cards: soft alpha edges through MSAA instead of hard jagged cut-outs.
+    // Hair cards: the cut-out pass keeps the solid strands sorted by depth; a twin blended pass adds
+    // the fine, half-transparent strand tips that the cut-out drops, so hair reads soft, not jagged.
+    const twins: [THREE.Object3D, THREE.Mesh][] = [];
     vrm.scene.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return;
-      for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) {
-        if (m.alphaTest > 0) m.alphaToCoverage = true;
+      if (!(obj instanceof THREE.Mesh) || !obj.parent || Array.isArray(obj.material)) return;
+      const m = obj.material as THREE.MeshStandardMaterial;
+      if (!(m.alphaTest > 0)) return;
+      m.alphaToCoverage = true;
+      if (!m.map) return;
+      const soft = m.clone();
+      soft.alphaTest = 0.02;
+      soft.alphaToCoverage = false;
+      soft.transparent = true;
+      soft.depthWrite = false;
+      const twin = obj instanceof THREE.SkinnedMesh ? new THREE.SkinnedMesh(obj.geometry, soft) : new THREE.Mesh(obj.geometry, soft);
+      if (obj instanceof THREE.SkinnedMesh && twin instanceof THREE.SkinnedMesh) {
+        twin.bind(obj.skeleton, obj.bindMatrix);
+        twin.bindMode = obj.bindMode;
       }
+      // Same array, so blinks and expressions on lashes move the twin too.
+      twin.morphTargetInfluences = obj.morphTargetInfluences;
+      twin.morphTargetDictionary = obj.morphTargetDictionary;
+      twin.position.copy(obj.position);
+      twin.quaternion.copy(obj.quaternion);
+      twin.scale.copy(obj.scale);
+      twins.push([obj.parent, twin]);
     });
+    for (const [parent, twin] of twins) parent.add(twin);
   }
   vrm.scene.traverse((object: THREE.Object3D) => { object.frustumCulled = false; });
   scene.add(vrm.scene);

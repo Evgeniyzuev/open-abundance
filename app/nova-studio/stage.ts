@@ -32,6 +32,10 @@ export function studio(
     round = 0,
     frame = 0,
     last = performance.now();
+  // The beat keeps counting when the track loops, so a dance longer than the 16-beat demo plays on instead of
+  // jumping back to its start.
+  let looped = 0,
+    previous = 0;
 
   if (!canRunNova3D()) queueMicrotask(fail);
   else
@@ -54,7 +58,10 @@ export function studio(
     last = now;
     if (reaction && now >= until) reaction = undefined;
     const playing = !audio.paused;
-    const beat = (audio.currentTime * bpm) / 60;
+    const time = audio.currentTime;
+    if (time + 1 < previous && audio.duration) looped += audio.duration;
+    previous = time;
+    const beat = ((looped + time) * bpm) / 60;
     let shape = { open: 0, round: 0 };
     if (playing) {
       if (demo) shape = syllable(beat);
@@ -69,6 +76,7 @@ export function studio(
     round += (shape.round - round) * ease;
     scene.perform({
       beat,
+      bpm,
       dancing: playing && motion && routine !== "portrait",
       routine,
       open: motion || !playing ? open : 0,
@@ -97,6 +105,7 @@ export function studio(
     url = URL.createObjectURL(blob);
     audio.src = url;
     demo = isDemo;
+    looped = previous = 0;
     kick();
   }
   return {

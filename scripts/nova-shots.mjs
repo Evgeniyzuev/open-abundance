@@ -4,7 +4,7 @@
  *
  *   node scripts/nova-shots.mjs [--base http://localhost:3456] [--out /tmp/nova-shots]
  *        [--models /models/nova.vrm,/models/other.vrm] [--routines robot,popping,locking,house]
- *        [--seconds 4] [--fps 24] [--size 540x720]
+ *        [--seconds 4] [--start 0] [--fps 24] [--size 540x720]
  *
  * Opens /nova-studio?shots=1 (no account needed; it is the same lib/nova3d.ts scene as the chat), pauses the live
  * loop and draws each frame itself, so the timing is exact even where WebGL is slow (headless swiftshader).
@@ -30,6 +30,8 @@ const out = path.resolve(args.out ?? "/tmp/nova-shots");
 const models = (args.models ?? "/models/nova.vrm").split(",");
 const routines = (args.routines ?? "robot,popping,locking,house").split(",").filter(Boolean);
 const seconds = Number(args.seconds ?? 4);
+// Dance clock start in seconds (e.g. just before a recorded dance loops, to check the seam).
+const start = Number(args.start ?? 0);
 const fps = Number(args.fps ?? 24);
 const sub = Math.max(1, Math.ceil(60 / fps));
 const [width, height] = (args.size ?? "540x720").split("x").map(Number);
@@ -119,7 +121,7 @@ for (const model of models) {
   await sheet(page, path.join(dir, "speech.png"), talk, 4);
   video(speech, "%04d.jpg", path.join(dir, "speech.mp4"));
 
-  // Dances: whole body, beat clock at 120 bpm like the demo track.
+  // Dances: whole body, beat clock at the demo track's tempo for the routine (a recorded dance's own, else 120).
   for (const routine of routines) {
     // Recorded dances load on first use; draw once, then give the fetch a moment.
     await page.evaluate(({ routine, t }) => {
@@ -135,15 +137,16 @@ for (const model of models) {
     const total = Math.round(seconds * fps);
     for (let k = 0; k < total; k++) {
       // Physics (hair, cloth springs) steps at about 60 Hz like on a phone, frames are drawn at --fps.
-      const url = await page.evaluate(({ routine, k, fps, t, sub }) => {
+      const url = await page.evaluate(({ routine, k, fps, t, sub, start }) => {
         const s = globalThis.__novaScene;
+        const bpm = s.shots.tempo?.(routine) ?? 120;
         for (let j = 1; j <= sub; j++) {
           const kk = Math.max(0, k - 1 + j / sub);
-          s.perform({ beat: (kk / fps) * 2, dancing: true, routine, open: 0, round: 0 });
+          s.perform({ beat: (start + kk / fps) * bpm / 60, bpm, dancing: true, routine, open: 0, round: 0 });
           if (j < sub) s.shots.step(t + kk / fps, 1 / (fps * sub));
         }
         return s.shots.frame(t + k / fps, 1 / (fps * sub), "image/jpeg", 0.9);
-      }, { routine, k, fps, t, sub });
+      }, { routine, k, fps, t, sub, start });
       save(path.join(frames, `${String(k).padStart(4, "0")}.jpg`), url);
       if (k % Math.max(1, Math.floor(total / 8)) === 0 && strip.length < 8) strip.push(url);
     }

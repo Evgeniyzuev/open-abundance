@@ -74,12 +74,16 @@ export type Nova3DShots = {
   step(t: number, dt: number): void;
   /** Pose and draw the scene at time t (seconds) and return the frame as a data URL. */
   frame(t: number, dt: number, type?: string, quality?: number): string;
+  /** The studio's demo tempo for a routine: a recorded dance's own, else 120. */
+  tempo(routine: string): number;
   model: string;
 };
 export type Nova3DSize = "hero" | "strip" | "call" | "studio";
 /** Studio drive (Nova Studio page): beat clock, mouth shape from the music, routine and a short reaction. */
 export type Nova3DPerformance = {
   beat: number;
+  /** Tempo of the music: a recorded dance far from its own tempo moves in half or double time instead. */
+  bpm?: number;
   dancing: boolean;
   routine: "portrait" | "groove" | "wave" | "robot" | MocapName;
   open: number;
@@ -315,11 +319,18 @@ export function canRunNova3D(): boolean {
 }
 
 /**
- * Recorded dances (AIST++ by Google, CC BY 4.0): real dancers' motion capture, converted offline to
- * VRM normalized-bone quaternions at 30 fps (scripts in docs/CHARACTERS_AND_AVATARS.md). Both SMPL and VRM 1.0
- * use a T-pose rest with world-aligned joint frames, y up, facing +Z, so rotations apply directly.
+ * Recorded dances (AIST++ by Google, CC BY 4.0): real dancers' motion capture, converted offline by
+ * scripts/aist/convert.py to VRM normalized-bone quaternions at about 30 fps. Each clip is a whole number of beats
+ * of its original music, starts on a beat and loops seamlessly. Both SMPL and VRM 1.0 use a T-pose rest with
+ * world-aligned joint frames, y up, facing +Z, so rotations apply directly. bpm is the original music's tempo.
  */
-export const MOCAP_CLIPS = { popping: "/motions/popping.json", locking: "/motions/locking.json", house: "/motions/house.json" } as const;
+export const MOCAP_CLIPS = {
+  popping: { url: "/motions/popping.json", bpm: 90 },
+  locking: { url: "/motions/locking.json", bpm: 100 },
+  house: { url: "/motions/house.json", bpm: 135 },
+  jazz: { url: "/motions/jazz.json", bpm: 130 },
+  waacking: { url: "/motions/waacking.json", bpm: 80 },
+} as const;
 export type MocapName = keyof typeof MOCAP_CLIPS;
 export const MOCAP_CREDIT = "AIST++ (Google), CC BY 4.0";
 type MocapClip = { fps: number; frames: number; bpm: number; bones: VRMHumanBoneName[]; q: Int16Array; t: Int16Array };
@@ -333,7 +344,7 @@ const decode = (b64: string) => {
 export function loadMocap(name: MocapName): Promise<MocapClip> {
   let clip = clipCache.get(name);
   if (!clip) {
-    clip = fetch(MOCAP_CLIPS[name]).then((r) => {
+    clip = fetch(MOCAP_CLIPS[name].url).then((r) => {
       if (!r.ok) throw new Error("mocap " + r.status);
       return r.json();
     }).then((raw: { fps: number; frames: number; bpm: number; bones: VRMHumanBoneName[]; q: string; t: string }) =>
@@ -344,6 +355,8 @@ export function loadMocap(name: MocapName): Promise<MocapClip> {
   return clip;
 }
 const isMocap = (r: string): r is MocapName => r in MOCAP_CLIPS;
+/** The demo track's tempo for a routine: a recorded dance plays at its dancer's own speed, our routines at 120. */
+export const mocapTempo = (routine: string) => (isMocap(routine) ? MOCAP_CLIPS[routine].bpm : 120);
 
 export function loadNova3D(): Promise<Nova3DScene> {
   scenePromise ??= createScene().catch((error) => {
@@ -479,6 +492,40 @@ async function createScene(): Promise<Nova3DScene> {
   const soles = (["leftFoot", "rightFoot", "leftToes", "rightToes"] as VRMHumanBoneName[])
     .map((name) => ({ node: bone(name), y: 0 })).filter((f) => f.node);
   for (const f of soles) f.y = f.node!.getWorldPosition(new THREE.Vector3()).y;
+  // A pencil skirt (Riya) is skinned to both thighs, so knees far apart stretch it into a bell. While she dances, a
+  // thigh swung out past about 12° is eased back toward the body (the rest of the swing at a third), and the foot keeps
+  // its angle to the floor.
+  const skirt = Boolean(licensed) || /riya/i.test(url);
+  const outward = (["left", "right"] as const).map((side) => {
+    const leg = restAt(`${side}UpperLeg`), root = restAt("hips");
+    return leg && root ? Math.sign(leg.x - root.x) || 1 : side === "left" ? 1 : -1;
+  });
+  const qHips = new THREE.Quaternion(), qShin = new THREE.Quaternion(), qTurn = new THREE.Quaternion();
+  const qWorld = new THREE.Quaternion(), qFix = new THREE.Quaternion();
+  const kneeAt = new THREE.Vector3(), hipAt = new THREE.Vector3(), thighDir = new THREE.Vector3(), eased = new THREE.Vector3();
+  function closeKnees() {
+    const pelvis = bone("hips");
+    if (!pelvis) return;
+    vrm!.humanoid.normalizedHumanBonesRoot.updateMatrixWorld(true);
+    pelvis.getWorldQuaternion(qHips);
+    (["left", "right"] as const).forEach((side, i) => {
+      const thigh = bone(`${side}UpperLeg`), shin = bone(`${side}LowerLeg`), foot = bone(`${side}Foot`);
+      if (!thigh || !shin) return;
+      thigh.getWorldPosition(hipAt);
+      shin.getWorldPosition(kneeAt);
+      thighDir.subVectors(kneeAt, hipAt).normalize().applyQuaternion(qFix.copy(qHips).invert());
+      const out = thighDir.x * outward[i];
+      if (out <= 0.2) return;
+      eased.copy(thighDir).setX(outward[i] * (0.2 + (out - 0.2) * 0.35)).normalize();
+      qTurn.setFromUnitVectors(thighDir, eased);
+      shin.getWorldQuaternion(qShin);
+      thigh.quaternion.premultiply(qTurn);
+      if (!foot) return;
+      // Foot world rotation unchanged: F' = S⁻¹ · W⁻¹ · S · F, with W the same turn in world space.
+      qWorld.copy(qHips).multiply(qTurn).multiply(qFix.copy(qHips).invert()).invert();
+      foot.quaternion.premultiply(qFix.copy(qShin).invert().multiply(qWorld).multiply(qShin));
+    });
+  }
   // Hands: no pose moves the fingers, so they stay as modelled, often flat like a mannequin's. Curl them once into a
   // relaxed hand (more toward the little finger), minus whatever bend the model already has.
   for (const side of ["left", "right"] as const) {
@@ -678,11 +725,27 @@ async function createScene(): Promise<Nova3DScene> {
     if (dancing) dance(drive!, dt);
     else idleLegs(t, still);
     for (const f of legFix) bone(f.name)?.quaternion.premultiply(f.parent).multiply(f.own);
+    if (dancing && skirt) closeKnees();
     if (dancing && hips && soles.length) {
       vrm!.humanoid.normalizedHumanBonesRoot.updateMatrixWorld(true);
       let lift = Infinity;
       for (const f of soles) lift = Math.min(lift, f.node!.getWorldPosition(tmp).y - f.y);
       if (Number.isFinite(lift)) hips.position.y -= lift;
+    }
+    // Starting, stopping or switching a dance eases over from the pose last shown instead of jumping.
+    if (!dancing) motion = "idle";
+    if (motion !== shownMotion) { shownMotion = motion; blend = 0; }
+    if (blend < 1) blend = Math.min(1, blend + dt / 0.4);
+    const w = blend * blend * (3 - 2 * blend);
+    BODY.forEach((name, i) => {
+      const node = bone(name);
+      if (!node) return;
+      if (w < 1) node.quaternion.slerpQuaternions(shown[i], node.quaternion, w);
+      shown[i].copy(node.quaternion);
+    });
+    if (hips) {
+      if (w < 1) hips.position.lerpVectors(shownHips, hips.position, w);
+      shownHips.copy(hips.position);
     }
 
     // Gaze: at the person, drifting toward the pointer; when thinking she glances up and aside.
@@ -708,6 +771,10 @@ async function createScene(): Promise<Nova3DScene> {
 
   const hips = bone("hips");
   const hipsRest = hips ? hips.position.clone() : new THREE.Vector3();
+  const BODY: VRMHumanBoneName[] = ["hips", "spine", "chest", "upperChest", "neck", "head", ...LEGS, "leftToes", "rightToes",
+    "leftShoulder", "rightShoulder", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand"];
+  const shown = BODY.map(() => new THREE.Quaternion()), shownHips = hipsRest.clone();
+  let motion = "idle", shownMotion = "idle", blend = 1;
   /** Standing is never perfectly still: weight drifts from one leg to the other every few seconds. */
   function idleLegs(t: number, still: boolean) {
     const w = still ? 0 : Math.sin(t * 0.42) * 0.7 + Math.sin(t * 0.17) * 0.3;
@@ -732,13 +799,19 @@ async function createScene(): Promise<Nova3DScene> {
   const clips = new Map<MocapName, MocapClip>();
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   const yaw = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
-  /** Plays a recorded dance in time with the studio beat: one studio beat = one beat of the original music. */
-  function mocap(name: MocapName, beat: number): boolean {
+  /**
+   * Plays a recorded dance in time with the studio beat: one studio beat = one beat of the original music. Music far
+   * from the dance's own tempo gets half or double time, so the dancer never moves at more than 1.4x or under 0.7x.
+   */
+  function mocap(name: MocapName, beat: number, bpm?: number): boolean {
     const clip = clips.get(name);
     if (!clip) {
       void loadMocap(name).then((c) => { clips.set(name, c); schedule(); }).catch(() => undefined);
       return false;
     }
+    let ratio = (bpm ?? clip.bpm) / clip.bpm;
+    for (; ratio > 1.42; ratio /= 2) beat /= 2;
+    for (; ratio < 0.7; ratio *= 2) beat *= 2;
     const f = ((beat * 60 / clip.bpm) * clip.fps) % clip.frames;
     const i = Math.floor(f), k = (i + 1) % clip.frames, w = f - i;
     const n = clip.bones.length;
@@ -752,7 +825,9 @@ async function createScene(): Promise<Nova3DScene> {
     }
     if (hips) {
       const a = i * 3, b = k * 3, lerp = (o: number) => travel * (clip.t[a + o] + (clip.t[b + o] - clip.t[a + o]) * w) / 10000;
-      hips.position.set(hipsRest.x + lerp(0), hipsRest.y + lerp(1), hipsRest.z + lerp(2));
+      // Travelling steps stay on stage: wide excursions across the floor are eased in, small sways pass unchanged.
+      const stage = (v: number) => 0.4 * Math.tanh(v / 0.4);
+      hips.position.set(hipsRest.x + stage(lerp(0)), hipsRest.y + lerp(1), hipsRest.z + stage(lerp(2)));
       // Turns stay within about half a profile: her back to the viewer, head bowed, looked eerie.
       yaw.setFromQuaternion(hips.quaternion, "YXZ");
       hips.quaternion.premultiply(qa.setFromAxisAngle(UP, 0.8 * Math.tanh(yaw.y / 0.8) - yaw.y));
@@ -761,8 +836,9 @@ async function createScene(): Promise<Nova3DScene> {
   }
 
   function dance(d: Nova3DPerformance, dt: number) {
+    motion = d.routine;
     if (d.routine === "robot") { robot(d.beat); return; }
-    if (isMocap(d.routine)) { if (mocap(d.routine, d.beat)) return; }
+    if (isMocap(d.routine)) { if (mocap(d.routine, d.beat, d.bpm)) return; motion = "loading"; }
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
     const a = d.beat * Math.PI;
     const sway = Math.sin(a / 2);
@@ -874,6 +950,7 @@ async function createScene(): Promise<Nova3DScene> {
       renderer.render(scene, camera);
       return canvas.toDataURL(type, quality);
     },
+    tempo: mocapTempo,
   };
   const api: Nova3DScene = {
     attach(next, nextSize) {

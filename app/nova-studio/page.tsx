@@ -21,6 +21,7 @@ import {
 import { studio } from "./stage";
 import { demoAudio } from "./sound";
 import type { Routine } from "@/lib/world/performance";
+import { mocapTempo } from "@/lib/nova3d";
 import "./studio.css";
 
 export default function NovaStudio() {
@@ -46,7 +47,10 @@ export default function NovaStudio() {
     // Harness only (scripts/nova-shots.mjs): ?shots=1 frame-by-frame capture, ?model= a candidate from /models/.
     const query = new URLSearchParams(location.search);
     if (query.get("shots") === "1") {
-      const hooks = globalThis as { __novaShots?: boolean; __novaModel?: string };
+      const hooks = globalThis as {
+        __novaShots?: boolean;
+        __novaModel?: string;
+      };
       hooks.__novaShots = true;
       if (query.get("model")) hooks.__novaModel = query.get("model")!;
     }
@@ -63,9 +67,24 @@ export default function NovaStudio() {
       scene.current = undefined;
     };
   }, []);
+  // A recorded dance gets the demo at its own tempo, so the dancer moves at her real speed.
+  const demoBpm = mocapTempo(mode),
+    demoTempo = useRef(120);
   useEffect(() => {
-    scene.current?.configure(mode, look, tempo, moving);
-  }, [mode, look, tempo, moving]);
+    scene.current?.configure(mode, look, track ? tempo : demoBpm, moving);
+  }, [mode, look, tempo, moving, track, demoBpm]);
+  // Switching to a dance with another tempo re-makes the demo right in the tap, so phones allow it to play on.
+  function choose(next: Routine) {
+    setMode(next);
+    const el = audio.current,
+      bpm = mocapTempo(next);
+    if (track || !scene.current || !el?.getAttribute("src")) return;
+    if (demoTempo.current === bpm) return;
+    demoTempo.current = bpm;
+    const resume = !el.paused;
+    scene.current.load(demoAudio(bpm), true);
+    if (resume) scene.current.play().catch(() => setError(true));
+  }
   const t = (ru: string, eng: string) => (en ? eng : ru);
   async function toggle() {
     if (!audio.current || !scene.current) return;
@@ -75,8 +94,10 @@ export default function NovaStudio() {
     }
     setError(false);
     try {
-      if (!audio.current.getAttribute("src"))
-        scene.current.load(demoAudio(), true);
+      if (!audio.current.getAttribute("src")) {
+        demoTempo.current = demoBpm;
+        scene.current.load(demoAudio(demoBpm), true);
+      }
       await scene.current.play();
     } catch {
       setError(true);
@@ -86,7 +107,8 @@ export default function NovaStudio() {
     setError(false);
     setTrack(f?.name ?? "");
     setTempo(120);
-    scene.current?.load(f ?? demoAudio(), !f);
+    demoTempo.current = demoBpm;
+    scene.current?.load(f ?? demoAudio(demoBpm), !f);
   }
   return (
     <main className="ns" lang={en ? "en" : "ru"} data-look={look}>
@@ -163,11 +185,7 @@ export default function NovaStudio() {
               ["robot", Bot, "Робот", "Robot"],
             ] as const
           ).map(([m, I, ru, eng]) => (
-            <button
-              key={m}
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-            >
+            <button key={m} aria-pressed={mode === m} onClick={() => choose(m)}>
               <I size={17} />
               {t(ru, eng)}
             </button>
@@ -180,14 +198,23 @@ export default function NovaStudio() {
                 ["popping", "Поппинг", "Popping"],
                 ["locking", "Локинг", "Locking"],
                 ["house", "Хаус", "House"],
+                ["jazz", "Джаз", "Jazz"],
+                ["waacking", "Вакинг", "Waacking"],
               ] as const
             ).map(([m, ru, eng]) => (
-              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                onClick={() => choose(m)}
+              >
                 <Music2 size={17} />
                 {t(ru, eng)}
               </button>
             ))}
-            <small>{t("Живая запись движений", "Recorded motion")}: AIST++ (Google), CC BY 4.0</small>
+            <small>
+              {t("Живая запись движений", "Recorded motion")}: AIST++ (Google),
+              CC BY 4.0
+            </small>
           </div>
         ) : null}
         <audio
@@ -215,7 +242,7 @@ export default function NovaStudio() {
             <small>
               {track
                 ? t("Липсинк по звуку", "Audio reactive")
-                : t("Демо · 120 BPM", "Demo · 120 BPM")}
+                : t(`Демо · ${demoBpm} BPM`, `Demo · ${demoBpm} BPM`)}
             </small>
           </div>
           {track ? (

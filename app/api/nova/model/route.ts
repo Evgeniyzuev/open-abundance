@@ -12,8 +12,9 @@ function json(body: unknown, status = 200) {
 }
 
 /**
- * A licensed 3D model for Nova (lib/novaPrivateModels.ts): a two-minute link to the encrypted file and its key, only
- * for signed-in people on the allowlist. The file itself never passes through here (Vercel caps responses at 4.5 MB).
+ * A licensed 3D model for Nova (lib/novaPrivateModels.ts): a two-minute link to the encrypted file and its key, for
+ * everyone signed in (an env list there can narrow it). The file itself never passes through here (Vercel caps
+ * responses at 4.5 MB).
  */
 export async function GET(request: NextRequest) {
   const { user, error } = await getAuthenticatedUser(request);

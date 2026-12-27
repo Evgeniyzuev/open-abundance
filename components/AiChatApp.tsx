@@ -38,6 +38,7 @@ import {
   type LocalQuota
 } from "@/lib/ai/localChatStore";
 import { trackClientEvent } from "@/lib/clientAnalytics";
+import { keepNova3d, nova3dChoice, skipNova3d } from "@/lib/nova3dDevice";
 import { AI_CONTEXT_SHARE_KEYS, buildSharedContextLines, DEFAULT_AI_CONTEXT_SHARE, type AiContextShare } from "@/lib/ai/contextShare";
 import { getLists, getNotes } from "@/lib/notesStore";
 import { todayKey } from "@/lib/taskSchedule";
@@ -65,7 +66,6 @@ type PendingChatAction =
   | { type: "new" }
   | { type: "open"; chat: AiLocalChat };
 
-const NOVA_3D_KEY = "oa.nova.3d";
 const PROMPT_CATEGORIES: AiPromptCategory[] = ["mechanics", "route", "ai", "trust"];
 
 type AiSettingsModel = {
@@ -171,20 +171,24 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
   const portrait = portraitFor(character);
   const lastAssistant = useMemo(() => [...messages].reverse().find((message) => message.role === "assistant")?.content ?? "", [messages]);
   const [portraitEmotion, setPortraitEmotion] = useState<PortraitEmotion>("calm");
-  // Trial 3D Nova (VRM): off by default, switched by the 3D button on the hero or ?nova3d=1|0; weak devices fall back.
+  // 3D Nova (VRM; Riya for everyone signed in) opens first on strong devices; the 3D/2D button's pick is kept on the
+  // device. Weak phones, and for a week a phone where 3D failed or the tab died loading it, get the drawn portrait.
   const [prefer3d, setNova3d] = useState(false);
   const nova3d = prefer3d && Boolean(portrait);
   const editor = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    try {
-      const flag = new URLSearchParams(window.location.search).get("nova3d");
-      if (flag === "1" || flag === "0") window.localStorage.setItem(NOVA_3D_KEY, flag);
-      setNova3d(window.localStorage.getItem(NOVA_3D_KEY) === "1");
-    } catch { /* storage unavailable: stay 2D */ }
+    const choice = nova3dChoice();
+    setNova3d(choice.on);
+    if (choice.why === "crash") void trackClientEvent("nova3d_crash_guard", {});
   }, []);
   const toggleNova3d = useCallback((next: boolean) => {
     setNova3d(next);
-    try { window.localStorage.setItem(NOVA_3D_KEY, next ? "1" : "0"); } catch { /* ignore */ }
+    keepNova3d(next);
+    void trackClientEvent("nova3d_toggle", { to: next ? "3d" : "2d" });
+  }, []);
+  const failNova3d = useCallback(() => {
+    setNova3d(false);
+    skipNova3d();
   }, []);
   const hasFace = Boolean(portrait) || nova3d;
   const voice = useNovaVoice(active && expanded && !isLoading && !isRestoring, locale, setInput);
@@ -949,7 +953,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
       ? <NovaPortrait set={portrait} emotion={portraitEmotion} talking={false} size={small} />
       : <Image src={persona.hero} alt="" width={640} height={760} className="nova-still" />;
     if (nova3d) return <Nova3D size={size} emotion={isLoading ? "think" : portraitEmotion}
-      talking={speaking} listening={listening} onFail={() => toggleNova3d(false)}
+      talking={speaking} listening={listening} onFail={failNova3d}
       onExpand={onExpand} expandLabel={t("ai.chat.voice.expand")} fallback={still}
       locale={locale} />;
     return portrait ? <AlinaPortrait active={active} onExpand={onExpand} locale={locale} set={portrait}
@@ -1250,7 +1254,7 @@ export default function AiChatApp({ active, contentPostId = null, contentPostNon
             </div>
           )}
           {portrait && <button type="button" className="nova3d-toggle" aria-pressed={nova3d} onClick={() => toggleNova3d(!nova3d)}
-            title={locale === "ru" ? (nova3d ? "Вернуть портрет" : "Попробовать 3D") : (nova3d ? "Back to portrait" : "Try 3D")}>{nova3d ? "2D" : "3D"}</button>}
+            title={locale === "ru" ? (nova3d ? "Вернуть портрет" : "Показать в 3D") : (nova3d ? "Back to portrait" : "Show in 3D")}>{nova3d ? "2D" : "3D"}</button>}
           <h1 className="ai-chat-empty-title">{shownName}</h1>
           {!persona.isNova && <p className="ai-chat-character-note">{personaUi.kicker}</p>}
         </div>}

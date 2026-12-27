@@ -4,11 +4,15 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import type { PortraitEmotion } from "./novaCharacters";
-import { isNovaPrivateModel, type NovaPrivateModel } from "./novaPrivateModels";
+import { NOVA_DEFAULT_PRIVATE_MODEL, NOVA_PRIVATE_MODELS, isNovaPrivateModel, type NovaPrivateModel } from "./novaPrivateModels";
 import { fetchWithSupabaseAuth } from "./supabaseAuthFetch";
+import { trackClientEvent } from "./clientAnalytics";
+import { markNova3dLoading } from "./nova3dDevice";
+
+export { canRunNova3D } from "./nova3dDevice";
 
 /**
- * Trial 3D Nova (docs/CHARACTERS_AND_AVATARS.md, «3D-Нова»). One renderer and one loaded model for the whole page:
+ * 3D Nova (docs/CHARACTERS_AND_AVATARS.md, «3D-Нова»). One renderer and one loaded model for the whole page:
  * the hero on the empty chat and the strip above the dialog borrow the same canvas, so switching views never reloads
  * the 5 MB model or opens a second WebGL context. Everything here is procedural: breathing, blinking, gaze,
  * mouth shapes while the local voice plays, and emotions mapped onto the model's VRM expressions.
@@ -28,39 +32,78 @@ function modelUrl(): string {
 
 const NOVA_MODEL_KEY = "oa.nova.model";
 /**
- * A licensed model (lib/novaPrivateModels.ts) picked with ?novaModel=riya and remembered on this device;
- * ?novaModel=default goes back. It loads only for people the server allows: anyone else, or any failure, gets the usual Nova.
+ * Signed-in people get the licensed model (lib/novaPrivateModels.ts, Riya) as 3D Nova. ?novaModel=default keeps the
+ * usual Nova on this device, ?novaModel=riya brings Riya back. Guests, or any failure, get the usual Nova.
  */
 function privateChoice(): NovaPrivateModel | null {
   try {
     const flag = new URLSearchParams(window.location.search).get("novaModel");
-    if (flag !== null) {
-      if (isNovaPrivateModel(flag)) window.localStorage.setItem(NOVA_MODEL_KEY, flag);
-      else window.localStorage.removeItem(NOVA_MODEL_KEY);
-    }
+    if (flag !== null) window.localStorage.setItem(NOVA_MODEL_KEY, isNovaPrivateModel(flag) ? flag : "default");
     const saved = window.localStorage.getItem(NOVA_MODEL_KEY);
-    return isNovaPrivateModel(saved) ? saved : null;
+    if (saved === "default") return null;
+    return isNovaPrivateModel(saved) ? saved : NOVA_DEFAULT_PRIVATE_MODEL;
+  } catch {
+    return NOVA_DEFAULT_PRIVATE_MODEL;
+  }
+}
+
+/**
+ * The encrypted file stays on the device (Cache Storage, still encrypted), so it downloads once per build, not on every
+ * visit. Not an "open-abundance-…" cache: the service worker clears those on each app update.
+ */
+const MODEL_CACHE = "oa-nova-models";
+const cacheUrl = (file: string) => new URL(`/nova-model-cache/${file}`, window.location.origin).href;
+
+async function keptFile(name: NovaPrivateModel): Promise<ArrayBuffer | null> {
+  try {
+    const hit = await (await caches.open(MODEL_CACHE)).match(cacheUrl(NOVA_PRIVATE_MODELS[name].file));
+    return hit ? await hit.arrayBuffer() : null;
   } catch {
     return null;
   }
 }
 
-/** Key and a short link from the server, then the encrypted file (12-byte IV + AES-GCM ciphertext) decrypted in memory. */
-async function loadPrivate(loader: GLTFLoader, name: NovaPrivateModel): Promise<GLTF> {
-  const grant = await fetchWithSupabaseAuth(`/api/nova/model?name=${name}`, { cache: "no-store" }, { authRequired: true });
-  if (grant.status === 403 || grant.status === 404) {
-    try { window.localStorage.removeItem(NOVA_MODEL_KEY); } catch { /* ignore */ }
-  }
-  if (!grant.ok) throw new Error(`nova3d: ${name} not granted`);
-  const { url, key } = (await grant.json()) as { url: string; key: string };
-  const sealed = await fetch(url, { cache: "no-store" }).then((r) => {
-    if (!r.ok) throw new Error(`nova3d: ${name} file ${r.status}`);
-    return r.arrayBuffer();
-  });
-  const secret = await crypto.subtle.importKey("raw", Uint8Array.from(atob(key), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed, 0, 12) }, secret, new Uint8Array(sealed, 12));
-  return loader.parseAsync(plain, "");
+async function keepFile(name: NovaPrivateModel, sealed: ArrayBuffer) {
+  try {
+    const cache = await caches.open(MODEL_CACHE);
+    const current = new Set(Object.values(NOVA_PRIVATE_MODELS).map((model) => cacheUrl(model.file)));
+    for (const old of await cache.keys()) if (!current.has(old.url)) await cache.delete(old);
+    await cache.put(cacheUrl(NOVA_PRIVATE_MODELS[name].file), new Response(sealed, { headers: { "content-type": "application/octet-stream" } }));
+  } catch { /* no Cache Storage here, or no room: it downloads again next time */ }
 }
+
+/** Key and a short link from the server, the encrypted file (12-byte IV + AES-GCM ciphertext) from the device or the link, decrypted in memory. */
+async function loadPrivate(loader: GLTFLoader, name: NovaPrivateModel): Promise<{ gltf: GLTF; cached: boolean }> {
+  const grant = await fetchWithSupabaseAuth(`/api/nova/model?name=${name}`, { cache: "no-store" }, { authRequired: true });
+  if (!grant.ok) throw new Error(`grant ${grant.status}`);
+  const { url, key } = (await grant.json()) as { url: string; key: string };
+  const secret = await crypto.subtle.importKey("raw", Uint8Array.from(atob(key), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
+  const open = (sealed: ArrayBuffer) => crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(sealed, 0, 12) }, secret, new Uint8Array(sealed, 12));
+  const kept = await keptFile(name);
+  // A kept file that no longer opens (damaged, or a new key for the same name) is simply downloaded again.
+  let plain = kept ? await open(kept).catch(() => null) : null;
+  const cached = Boolean(plain);
+  if (!plain) {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`file ${response.status}`);
+    const sealed = await response.arrayBuffer();
+    plain = await open(sealed);
+    void keepFile(name, sealed);
+  }
+  return { gltf: await loader.parseAsync(plain, ""), cached };
+}
+
+/** What the page shows, for analytics: the model, whether its file came from the device, why Riya was not shown. */
+const loadInfo = { model: "nova", cached: false, fallback: "" };
+const reasonOf = (error: unknown) => {
+  const text = error instanceof Error ? error.message : String(error);
+  return (/session is missing/i.test(text) ? "signed_out" : text.replace(/^nova3d:\s*/, "")).slice(0, 60);
+};
+function report(event: string, properties: Record<string, string | number | boolean | null>) {
+  if (dev().__novaShots) return;
+  void trackClientEvent(event, { ...properties, place: window.location.pathname.startsWith("/nova-studio") ? "studio" : "chat" });
+}
+
 export type Nova3DCamera = "face" | "bust" | "full" | null;
 export type Nova3DShots = {
   /** Stop the live loop; frames are then drawn only by frame(). */
@@ -111,6 +154,8 @@ export type Nova3DScene = {
   set(state: { emotion: PortraitEmotion; talking: boolean; mouth?: () => number; listening?: boolean }): void;
   gesture(kind: Exclude<Nova3DGesture, null>): void;
   perform(drive: Nova3DPerformance | null): void;
+  /** Called if the browser takes the WebGL context away (low GPU memory): the page should show the portrait instead. */
+  onLost(listener: () => void): () => void;
   shots?: Nova3DShots;
 };
 
@@ -304,20 +349,6 @@ function contactShadow(): THREE.Texture {
   return t;
 }
 
-/** Rough device gate: weak phones keep the drawn portrait. */
-export function canRunNova3D(): boolean {
-  if (typeof window === "undefined") return false;
-  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  if (typeof memory === "number" && memory < 3) return false;
-  if ((navigator.hardwareConcurrency || 4) < 3) return false;
-  try {
-    const probe = document.createElement("canvas");
-    return Boolean(probe.getContext("webgl2") || probe.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Recorded dances (AIST++ by Google, CC BY 4.0): real dancers' motion capture, converted offline by
  * scripts/aist/convert.py to VRM normalized-bone quaternions at about 30 fps. Each clip is a whole number of beats
@@ -359,10 +390,19 @@ const isMocap = (r: string): r is MocapName => r in MOCAP_CLIPS;
 export const mocapTempo = (routine: string) => (isMocap(routine) ? MOCAP_CLIPS[routine].bpm : 120);
 
 export function loadNova3D(): Promise<Nova3DScene> {
-  scenePromise ??= createScene().catch((error) => {
-    scenePromise = null;
-    throw error;
-  });
+  if (!scenePromise) {
+    const started = performance.now();
+    markNova3dLoading(true);
+    scenePromise = createScene().then((scene) => {
+      report("nova3d_ready", { ...loadInfo, fallback: loadInfo.fallback || null, seconds: Math.round((performance.now() - started) / 100) / 10 });
+      return scene;
+    }, (error: unknown) => {
+      scenePromise = null;
+      markNova3dLoading(false);
+      report("nova3d_failed", { model: loadInfo.model, reason: reasonOf(error) });
+      throw error;
+    });
+  }
   return scenePromise;
 }
 
@@ -373,6 +413,14 @@ async function createScene(): Promise<Nova3DScene> {
   const canvas = renderer.domElement;
   canvas.className = "nova3d-canvas";
   canvas.setAttribute("aria-hidden", "true");
+  // Low on GPU memory, the browser may take the context back and the canvas goes blank: the page then shows the
+  // portrait (onLost), and a later 3D view starts over with a fresh renderer.
+  const lost = new Set<() => void>();
+  canvas.addEventListener("webglcontextlost", () => {
+    scenePromise = null;
+    report("nova3d_lost", { model: loadInfo.model });
+    lost.forEach((listener) => listener());
+  });
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
@@ -402,7 +450,14 @@ async function createScene(): Promise<Nova3DScene> {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   const url = modelUrl();
   const choice = url === NOVA_MODEL_URL ? privateChoice() : null;
-  const licensed = choice ? await loadPrivate(loader, choice).catch(() => null) : null;
+  loadInfo.fallback = "";
+  const sealed = choice ? await loadPrivate(loader, choice).catch((error: unknown) => {
+    loadInfo.fallback = reasonOf(error);
+    return null;
+  }) : null;
+  const licensed = sealed?.gltf ?? null;
+  loadInfo.model = licensed && choice ? choice : "nova";
+  loadInfo.cached = sealed?.cached ?? false;
   const gltf = licensed ?? await loader.loadAsync(url);
   const vrm = gltf.userData.vrm as VRM | undefined;
   if (!vrm) throw new Error("nova3d: not a VRM");
@@ -916,7 +971,17 @@ async function createScene(): Promise<Nova3DScene> {
     pose(clock, dt);
     vrm!.update(dt);
     renderer.render(scene, camera);
+    drawn();
     schedule();
+  }
+
+  // The first frame uploads every texture to the GPU, the likeliest moment for a weak phone to give up. A few seconds
+  // after it the load counts as finished (lib/nova3dDevice.ts).
+  let settled = false;
+  function drawn() {
+    if (settled) return;
+    settled = true;
+    window.setTimeout(() => markNova3dLoading(false), 3000);
   }
 
   function schedule() {
@@ -930,6 +995,7 @@ async function createScene(): Promise<Nova3DScene> {
     pose(clock, 1);
     vrm!.update(1 / 30);
     renderer.render(scene, camera);
+    drawn();
   }
 
   const shots: Nova3DShots = {
@@ -988,6 +1054,10 @@ async function createScene(): Promise<Nova3DScene> {
       state.gesture = kind;
       state.gestureAt = performance.now();
       schedule();
+    },
+    onLost(listener) {
+      lost.add(listener);
+      return () => { lost.delete(listener); };
     },
   };
   if (dev().__novaShots) {

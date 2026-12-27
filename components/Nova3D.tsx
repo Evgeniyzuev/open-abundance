@@ -20,7 +20,7 @@ type Props = {
   locale: string;
 };
 
-/** Trial 3D Nova (VRM). three.js and the model load only when this mounts, so the 2D chat pays nothing. */
+/** 3D Nova (VRM). three.js and the model load only when this mounts, so the 2D chat pays nothing. */
 export default function Nova3D({ size, emotion, talking, listening, fallback, onFail, locale, onExpand, expandLabel }: Props) {
   const clip = useRef<PlayingClip | null>(null);
   const down = useRef<{x: number; y: number} | null>(null);
@@ -45,6 +45,9 @@ export default function Nova3D({ size, emotion, talking, listening, fallback, on
     if (!scene || !host.current) return;
     return scene.attach(host.current, size);
   }, [scene, size]);
+
+  // The browser took the GPU back (low memory): the portrait again instead of a blank stage.
+  useEffect(() => scene?.onLost(() => failRef.current()), [scene]);
 
   useEffect(() => { scene?.set({ emotion, talking, listening, mouth: () => clip.current?.mouth() ?? 0 }); }, [scene, emotion, talking, listening]);
 

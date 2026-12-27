@@ -16,7 +16,7 @@ export function studio(
   fail: () => void,
 ) {
   let scene: Nova3DScene | undefined;
-  let detach: (() => void) | undefined;
+  let detach: (() => void) | undefined, unlost: (() => void) | undefined;
   let disposed = false;
   let context: AudioContext | undefined, analyser: AnalyserNode | undefined;
   let gain: GainNode | undefined;
@@ -44,6 +44,7 @@ export function studio(
         if (disposed) return;
         scene = loaded;
         detach = loaded.attach(host, "studio");
+        unlost = loaded.onLost(fail);
         drive();
       })
       .catch(() => {
@@ -150,6 +151,7 @@ export function studio(
       if (frame) cancelAnimationFrame(frame);
       scene?.perform(null);
       detach?.();
+      unlost?.();
       document.removeEventListener("visibilitychange", hide);
       audio.removeEventListener("play", kick);
       audio.removeEventListener("pause", kick);

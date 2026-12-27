@@ -161,6 +161,7 @@
     "test:settlement-funnel": "node --experimental-strip-types scripts/verify-settlement-funnel.mjs",
     "test:shared-resources": "node --experimental-strip-types scripts/verify-shared-resources.mjs",
     "test:nova-characters": "node --experimental-strip-types scripts/verify-nova-characters.mjs",
+    "test:nova-private-models": "node --experimental-strip-types scripts/verify-nova-private-models.mjs",
     "test:dream-feed": "node --experimental-strip-types scripts/verify-dream-feed.mjs",
     "test:core-scene": "node --experimental-strip-types scripts/verify-core-scene.mjs",
     "test:trail-scene": "node --experimental-strip-types scripts/verify-trail-scene.mjs",

@@ -26,7 +26,10 @@ const UI = {
     lucky: "бывает, когда пост случайно залетает",
     rewardsNote: "Считаются не просмотры, а люди, которые зарегистрируются по твоей ссылке, сделают любое задание и пройдут «Я не робот». Сверху 10% от роста Core твоей команды, бессрочно.",
     confirmHint: "Полные суммы идут тем, кто сам прошёл «Я не робот».",
-    share: "Поделиться",
+    callTitle: "Лёгкое действие. Сложный выбор.",
+    callSay: "Можно оставить всё как есть. А можно показать, куда идёшь, и узнать, на что ты способен(на).",
+    share: "Отправиться в путь",
+    keep: "Пока оставлю себе",
     download: "Скачать картинку",
     copy: "Скопировать ссылку",
     copied: "Скопировано",
@@ -46,7 +49,10 @@ const UI = {
     lucky: "happens when a post takes off by chance",
     rewardsNote: "Views don't count: people do, once they sign up by your link, do any task and pass «I'm not a robot». On top: 10% of your team's Core growth, for good.",
     confirmHint: "Full amounts go to those who passed «I'm not a robot» themselves.",
-    share: "Share",
+    callTitle: "An easy move. A hard choice.",
+    callSay: "You can leave everything as it is. Or show where you're heading and find out what you're capable of.",
+    share: "Set off",
+    keep: "Keep it to myself for now",
     download: "Download the picture",
     copy: "Copy the link",
     copied: "Copied",
@@ -221,7 +227,12 @@ export default function WishMapShareSheet({ stars, userLevel, locale, onClose }:
         ) : null}
 
         <div className={s.actions}>
+          <div className={s.call}>
+            <h3>{ui.callTitle}</h3>
+            <p>{ui.callSay}</p>
+          </div>
           <button type="button" className={s.primary} disabled={!preview || !shown.length} onClick={() => void share()}><Share2 size={18} /> {ui.share}</button>
+          <button type="button" className={s.quiet} onClick={onClose}>{ui.keep}</button>
           <div className={s.row}>
             <button type="button" className={s.ghost} disabled={!preview || !shown.length} onClick={download}><Download size={16} /> {ui.download}</button>
             <button type="button" className={s.ghost} onClick={() => void copyLink()}><Copy size={16} /> {status === "copied" ? ui.copied : ui.copy}</button>

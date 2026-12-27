@@ -192,3 +192,32 @@
   color: #9ff0c4;
   text-align: center;
 }
+
+.call {
+  margin-top: 6px;
+  text-align: center;
+}
+
+.call h3 {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  background: linear-gradient(180deg, #fff1b8, #ffc94d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.call p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.4;
+}
+
+.quiet {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.92rem;
+}

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import NovaPortrait from "@/components/NovaPortrait";
 import WishMap, { type WishMapStar } from "@/components/WishMap";
+import WishMapShareSheet from "@/components/WishMapShareSheet";
 import { DREAM_GOAL, DREAM_OBSTACLES, DREAM_STORAGE, dreamDeck, dreamLevelForCore, dreamLocalDay, dreamObstacleText, dreamRoutePrompt, dreamSphere, dreamUi, parseDreamRound, type DreamCard, type DreamRound } from "@/lib/dreamFeed";
 import { dailyDreamIdeas } from "@/lib/freeDreams";
 import { freeDreamDeck, DREAM_MAP_STORAGE, DREAM_ROUND_PROOF, DREAM_STEP_EVENT, dreamRoundDef, dreamRoundDeck, dreamStepFor, dreamUnlockPrompt, emptyDreamState, roundUi, type DreamTodayStep, sphereOfCategory, type DreamAiCard, type DreamSphere, type DreamState } from "@/lib/dreamRounds";
@@ -13,6 +14,7 @@ import { lifeQuestMotives, LIFE_STORAGE } from "@/lib/lifeChoices";
 import { DEFAULT_CHARACTER, CHARACTER_STORAGE_KEY, characterView, parseCharacterChoice, portraitFor, type CharacterChoice } from "@/lib/novaCharacters";
 import { OPEN_AI_PROMPT_EVENT } from "@/lib/noteAiClient";
 import { trackProductEvent } from "@/lib/productAnalytics";
+import { wishMapYear } from "@/lib/wishMapShare";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { playUiSound } from "@/lib/ui/sound";
 
@@ -59,6 +61,7 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
   const [server, setServer] = useState<DreamState>(emptyDreamState);
   const [say, setSay] = useState("");
   const [stepChosen, setStepChosen] = useState(false);
+  const [shareStars, setShareStars] = useState<WishMapStar[] | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [index, setIndex] = useState(-1); // -1 = the instruction card
   const [liked, setLiked] = useState<Liked[]>([]);
@@ -495,6 +498,8 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
         <WishMap stars={likedStars} userLevel={userLevel} locale={locale} stepFor={stepFor} onStep={chooseStep} />
         {stepChosen ? <p className="dream-map-say"><b>{roundUi("stepChosen", locale)}</b></p> : null}
         <p className="dream-map-say">{roundUi("mapSay", locale)}</p>
+        {likedStars.length ? <button className="dream-start dream-share-trophy" type="button" onClick={() => setShareStars(likedStars)}>🏆 {roundUi("shareMap", locale, { year: wishMapYear(new Date()) })}</button> : null}
+        {shareStars ? <WishMapShareSheet stars={shareStars} userLevel={userLevel} locale={locale} onClose={() => setShareStars(null)} /> : null}
         <div className="dream-task">
           <small>{dreamUi("taskTitle", locale)}</small>
           <button className="dream-start" type="button" onClick={openNotifyTask}><Bell size={18} /> {dreamUi("taskNotify", locale)}</button>
@@ -548,6 +553,8 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
         <WishMap stars={stars} userLevel={userLevel} locale={locale} burst={unlockIds} stepFor={stepFor} onStep={chooseStep} />
         {stepChosen ? <p className="dream-map-say"><b>{roundUi("stepChosen", locale)}</b></p> : null}
         <p className="dream-map-say">{roundUi("mapSay", locale)}</p>
+        {stars.length ? <button className="dream-start dream-share-trophy" type="button" onClick={() => setShareStars(stars)}>🏆 {roundUi("shareMap", locale, { year: wishMapYear(new Date()) })}</button> : null}
+        {shareStars ? <WishMapShareSheet stars={shareStars} userLevel={userLevel} locale={locale} onClose={() => setShareStars(null)} /> : null}
         {!mapOnly && !free ? <p className="dream-finale-say"><b>{nextDef ? roundUi("nextTomorrow", locale, { n: nextDef.round, title: nextDef.title[locale === "ru" ? "ru" : "en"] }) : roundUi("seriesDone", locale)}</b></p> : null}
         <div className="dream-final-actions">
           {free && index < deck.length ? <button className="dream-ghost" type="button" onClick={() => { setFinished(false); setPhase("swipe"); }}>{roundUi("more", locale)}</button> : null}

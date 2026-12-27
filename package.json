@@ -168,7 +168,8 @@
     "test:trail-pack": "node --experimental-strip-types scripts/verify-trail-pack.mjs",
     "test:first-screen": "node --experimental-strip-types scripts/verify-first-screen.mjs",
     "test:google-direct": "node --experimental-strip-types scripts/verify-google-direct.mjs",
-    "test:play-game": "node --experimental-strip-types scripts/verify-play-game.mjs"
+    "test:play-game": "node --experimental-strip-types scripts/verify-play-game.mjs",
+    "test:wishmap-share": "node --experimental-strip-types scripts/verify-wishmap-share.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.80",

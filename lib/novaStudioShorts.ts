@@ -18,7 +18,7 @@ export function studioShorts(vrm: VRM) {
     if (!(obj instanceof THREE.Mesh) || !obj.visible || Array.isArray(obj.material)) return;
     if (!/skirt|jupe|スカート|юбк/i.test(obj.name + " " + obj.material.name)) return;
     const box = new THREE.Box3().setFromObject(obj, true);
-    if (box.max.y < center.y + length * 0.1 || box.max.y > center.y + length * 0.65 ||
+    if (box.max.y < center.y - length * 0.03 || box.max.y > center.y + length * 0.65 ||
         box.min.y > center.y - length * 0.18 || box.min.y < center.y - length * 1.05 ||
         box.min.x > center.x - length * 0.26 || box.max.x < center.x + length * 0.26) return;
     skirts.push(obj);
@@ -33,7 +33,7 @@ export function studioShorts(vrm: VRM) {
   // Separate legs, a shared waist and a flat centre seam above the crotch.
   const xyz: number[] = [], indices: number[] = [], joints: number[] = [], weights: number[] = [], colors: number[] = [];
   const waist = bounds.max.y, midZ = (bounds.min.z + bounds.max.z) / 2;
-  const hem = Math.min(bounds.min.y - 0.008, center.y - 0.46 * length);
+  const hem = center.y - 0.68 * length;
   const navy = new THREE.Color(0x24243c), trim = new THREE.Color(0xed5269);
   const segments = 48;
   for (const thigh of [l, r]) {
@@ -42,21 +42,24 @@ export function studioShorts(vrm: VRM) {
     for (let row = 0; row <= 24; row++) {
       const t = row / 24;
       const y = THREE.MathUtils.lerp(waist, hem, t);
-      const h = (center.y - y) / length;
-      const split = THREE.MathUtils.smoothstep(h, -0.07, 0.17);
-      const radius = width * (0.85 + 0.17 * THREE.MathUtils.smoothstep(t, 0, 0.38));
+      // Riya's upper thighs are cut away under the pencil skirt. Keep the two
+      // half ellipses joined through the seat, then round each cuff separately.
+      const split = THREE.MathUtils.smoothstep(t, 0.60, 0.83);
+      const hip = THREE.MathUtils.smoothstep(t, 0, 0.66);
+      const radius = width * (0.70 + 0.32 * hip);
+      const shift = midZ + depth * (0.23 - 0.29 * hip + 0.10 * split);
       for (let i = 0; i < segments; i++) {
         const angle = 2 * Math.PI * i / segments;
         const x = Math.cos(angle), z = Math.sin(angle);
-        const outer = (1 + x) / 2;
-        const tube = 0.52 - 0.08 * t;
-        const across = THREE.MathUtils.lerp(radius * outer, Math.abs(thigh.x - center.x) + width * tube * x, split);
-        const front = (i === segments / 2 ? 0 : Math.sign(z)) * Math.sqrt(1 - outer * outer);
-        const dz = THREE.MathUtils.lerp(front, z * (0.92 - 0.19 * t), split);
-        xyz.push(center.x + sign * across, y, midZ + depth * dz * (0.88 + 0.15 * Math.sin(Math.PI * t)));
-        const leg = THREE.MathUtils.smoothstep(h, -0.14, 0.19);
-        joints.push(0, thigh === l ? 1 : 2, 0, 0);
-        weights.push(1 - leg, leg, 0, 0);
+        const outer = Math.max(0, x);
+        const across = THREE.MathUtils.lerp(radius * outer, width * (0.55 + 0.47 * x), split);
+        const dz = THREE.MathUtils.lerp(z * (0.82 + 0.13 * hip), z * 0.78, split);
+        xyz.push(center.x + sign * across, y, shift + depth * dz);
+        // Both sides of the centre seam must deform identically during wide steps.
+        const leg = THREE.MathUtils.smoothstep(t, 0.12, 0.60);
+        const own = 0.5 + 0.5 * Math.max(split, THREE.MathUtils.smoothstep(outer, 0, 0.45));
+        joints.push(0, thigh === l ? 1 : 2, thigh === l ? 2 : 1, 0);
+        weights.push(1 - leg, leg * own, leg * (1 - own), 0);
         const color = (i === 0 || i === 1 || row === 23) ? trim : navy;
         colors.push(color.r, color.g, color.b);
         if (!row) continue;
@@ -83,7 +86,34 @@ export function studioShorts(vrm: VRM) {
   vrm.scene.add(shorts);
   shorts.bind(new THREE.Skeleton([hips, left, right]));
   shorts.visible = false;
+  // Riya's shirt tail follows the thighs under the old skirt. Tuck it into
+  // the waistband in studio only, preserving the original mesh for portraits.
+  const shirt = vrm.scene.getObjectByName("Close_collar_short_sleeves_shirt");
+  let tuck: ((active: boolean) => void) | undefined;
+  if (shirt instanceof THREE.SkinnedMesh) {
+    const original = shirt.geometry;
+    const hipIndex = shirt.skeleton.bones.indexOf(hips);
+    if (hipIndex >= 0) {
+      const fitted = original.clone();
+      const { position: pos, skinIndex, skinWeight } = fitted.attributes;
+      const inverse = shirt.matrixWorld.clone().invert();
+      const point = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        point.fromBufferAttribute(pos, i).applyMatrix4(shirt.matrixWorld);
+        if (point.y >= waist) continue;
+        const inset = THREE.MathUtils.smoothstep(waist - point.y, 0, length * 0.08);
+        point.x += (center.x - point.x) * inset * 0.35;
+        point.z += (center.z - point.z) * inset * 0.35;
+        point.applyMatrix4(inverse);
+        pos.setXYZ(i, point.x, point.y, point.z);
+        skinIndex.setXYZW(i, hipIndex, 0, 0, 0);
+        skinWeight.setXYZW(i, 1, 0, 0, 0);
+      }
+      tuck = active => { shirt.geometry = active ? fitted : original; };
+    }
+  }
   return (active: boolean) => {
+    tuck?.(active);
     shorts.visible = active;
     for (const skirt of skirts) skirt.visible = !active;
   };

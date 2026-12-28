@@ -21,7 +21,16 @@ import {
 import { studio } from "./stage";
 import { demoAudio } from "./sound";
 import type { Routine } from "@/lib/world/performance";
-import { mocapTempo } from "@/lib/nova3d";
+import { mocapTempo, type Nova3DRoom } from "@/lib/nova3d";
+
+// Places behind Nova (lib/nova3d.ts NOVA_ROOMS); the choice is kept on this device.
+const PLACES: [Nova3DRoom, string, string][] = [
+  ["office", "Офис", "Office"],
+  ["loft", "Лофт", "Loft"],
+  ["neon", "Неон", "Neon"],
+  ["sunset", "Закат", "Sunset"],
+];
+const PLACE_KEY = "oa.nova.studio.place";
 import "./studio.css";
 
 export default function NovaStudio() {
@@ -31,7 +40,7 @@ export default function NovaStudio() {
   const scene = useRef<ReturnType<typeof studio>>();
   const [en, setEn] = useState(false);
   const [mode, setMode] = useState<Routine>("portrait"),
-    [look, setLook] = useState(false);
+    [place, setPlace] = useState<Nova3DRoom>("office");
   const [playing, setPlaying] = useState(false),
     [muted, setMuted] = useState(false),
     [moving, setMoving] = useState(true);
@@ -56,6 +65,13 @@ export default function NovaStudio() {
     }
     setMoving(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     try {
+      const saved = localStorage.getItem(PLACE_KEY);
+      const known = PLACES.find(([id]) => id === saved);
+      if (known) setPlace(known[0]);
+    } catch {
+      /* private mode: the default place */
+    }
+    try {
       scene.current = studio(mount.current!, audio.current!, () =>
         setFailed(true),
       );
@@ -71,8 +87,16 @@ export default function NovaStudio() {
   const demoBpm = mocapTempo(mode),
     demoTempo = useRef(120);
   useEffect(() => {
-    scene.current?.configure(mode, look, track ? tempo : demoBpm, moving);
-  }, [mode, look, tempo, moving, track, demoBpm]);
+    scene.current?.configure(mode, place, track ? tempo : demoBpm, moving);
+  }, [mode, place, tempo, moving, track, demoBpm]);
+  function choosePlace(next: Nova3DRoom) {
+    setPlace(next);
+    try {
+      localStorage.setItem(PLACE_KEY, next);
+    } catch {
+      /* not kept */
+    }
+  }
   // Switching to a dance with another tempo re-makes the demo right in the tap, so phones allow it to play on.
   function choose(next: Routine) {
     setMode(next);
@@ -111,7 +135,11 @@ export default function NovaStudio() {
     scene.current?.load(f ?? demoAudio(demoBpm), !f);
   }
   return (
-    <main className="ns" lang={en ? "en" : "ru"} data-look={look}>
+    <main
+      className="ns"
+      lang={en ? "en" : "ru"}
+      data-look={place === "neon"}
+    >
       <header>
         <button
           aria-label={t("Назад", "Back")}
@@ -147,14 +175,14 @@ export default function NovaStudio() {
             {t("Для сцены нужен WebGL 2", "This stage needs WebGL 2")}
           </div>
         ) : null}
-        <div className="ns-looks">
-          {[false, true].map((v, i) => (
+        <div className="ns-looks" role="group" aria-label={t("Место", "Place")}>
+          {PLACES.map(([id, ru, eng]) => (
             <button
-              key={i}
-              aria-pressed={look === v}
-              onClick={() => setLook(v)}
+              key={id}
+              aria-pressed={place === id}
+              onClick={() => choosePlace(id)}
             >
-              {i ? t("Неон", "Neon") : t("Алина", "Alina")}
+              {t(ru, eng)}
             </button>
           ))}
         </div>

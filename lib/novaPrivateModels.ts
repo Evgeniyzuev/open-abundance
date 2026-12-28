@@ -8,11 +8,24 @@
  */
 export const NOVA_PRIVATE_BUCKET = "nova-models";
 
-export const NOVA_PRIVATE_MODELS = {
-  riya: { file: "riya/riya-v2.bin", key: "riya/riya-v2.key" }
-} as const;
+type PrivateModel = {
+  file: string;
+  key: string;
+  /** «operators»: only the growth operators (GROWTH_OPERATOR_USER_IDS, i.e. Evgen) may load it. */
+  only?: "operators";
+};
 
-export type NovaPrivateModel = keyof typeof NOVA_PRIVATE_MODELS;
+const MODELS = {
+  riya: { file: "riya/riya-v2.bin", key: "riya/riya-v2.key" },
+  // People Evgen made with Photohuman from photos (Dec 28 2026), converted to VRM. Photohuman writes into every such
+  // file: show or pass on this model only if the person in the photo agrees. So only the operators load them.
+  person1: { file: "people/person1-v1.bin", key: "people/person1-v1.key", only: "operators" },
+  person2: { file: "people/person2-v1.bin", key: "people/person2-v1.key", only: "operators" },
+} as const satisfies Record<string, PrivateModel>;
+
+export const NOVA_PRIVATE_MODELS: Record<keyof typeof MODELS, PrivateModel> = MODELS;
+
+export type NovaPrivateModel = keyof typeof MODELS;
 
 /** 3D Nova for everyone signed in (Evgen, Dec 27 2026: «Добавь в приложение?»); ?novaModel=default opts a device out. */
 export const NOVA_DEFAULT_PRIVATE_MODEL: NovaPrivateModel = "riya";
@@ -23,9 +36,12 @@ export function isNovaPrivateModel(name: unknown): name is NovaPrivateModel {
 
 /**
  * Who may load them: everyone signed in. NOVA_PRIVATE_MODEL_USER_IDS narrows that if it is ever needed: comma-separated
- * user ids, or «off» for nobody (everyone then sees the usual Nova). «*» or empty means everyone.
+ * user ids, or «off» for nobody (everyone then sees the usual Nova). «*» or empty means everyone. A model marked
+ * «operators» goes only to GROWTH_OPERATOR_USER_IDS, whatever that list says.
  */
-export function canUseNovaPrivateModel(userId: string, env: Record<string, string | undefined>): boolean {
-  const allowed = (env.NOVA_PRIVATE_MODEL_USER_IDS ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+export function canUseNovaPrivateModel(userId: string, env: Record<string, string | undefined>, name?: NovaPrivateModel): boolean {
+  const list = (value: string | undefined) => (value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  if (name && NOVA_PRIVATE_MODELS[name].only === "operators") return list(env.GROWTH_OPERATOR_USER_IDS).includes(userId);
+  const allowed = list(env.NOVA_PRIVATE_MODEL_USER_IDS);
   return allowed.length === 0 || allowed.includes("*") || allowed.includes(userId);
 }

@@ -121,7 +121,10 @@
   top: 58%;
   font-size: 34px;
 }
-.ns-world,
+.ns-world {
+  position: absolute;
+  inset: 0;
+}
 .ns-fallback {
   position: absolute;
   inset: 0 0 41px;
@@ -144,14 +147,18 @@
   bottom: 6px;
   padding: 3px;
   border-radius: 30px;
-  background: #37215d20;
+  /* Over a photo of a room: frosted, so the labels read on light and dark places alike. */
+  background: #ffffff8c;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 14px #2c234c24;
   display: flex;
 }
 .ns-looks button {
   background: transparent;
   min-height: 34px;
   font-size: 13px;
-  padding: 0 21px;
+  padding: 0 16px;
 }
 .ns-looks button[aria-pressed="true"] {
   background: white;

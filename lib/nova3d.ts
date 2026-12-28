@@ -4,12 +4,14 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
+import { GroundedSkybox } from "three/examples/jsm/objects/GroundedSkybox.js";
+import { VRMLoaderPlugin, VRMLookAtBoneApplier, VRMUtils, type VRM, type VRMHumanBoneName } from "@pixiv/three-vrm";
 import type { PortraitEmotion } from "./novaCharacters";
 import { NOVA_DEFAULT_PRIVATE_MODEL, NOVA_PRIVATE_MODELS, isNovaPrivateModel, type NovaPrivateModel } from "./novaPrivateModels";
 import { fetchWithSupabaseAuth } from "./supabaseAuthFetch";
 import { trackClientEvent } from "./clientAnalytics";
 import { markNova3dLoading } from "./nova3dDevice";
+import { drift, idleLife } from "./novaIdle";
 
 export { canRunNova3D } from "./nova3dDevice";
 
@@ -124,6 +126,19 @@ export type Nova3DShots = {
   model: string;
 };
 export type Nova3DSize = "hero" | "strip" | "call" | "studio";
+/**
+ * Places behind Nova in the studio: Poly Haven panoramas (polyhaven.com, CC0), cut to 2048 px and softened like a
+ * portrait lens (public/env/). height: how high the panorama's camera stood, so the floor of the picture lies level
+ * under Nova's feet; behind: the part of the picture (0..1 from its left edge) that stands behind her.
+ */
+export const NOVA_ROOMS = {
+  office: { height: 1.15, behind: 0.36 },
+  loft: { height: 1.6, behind: 0.6 },
+  neon: { height: 1.5, behind: 0.47 },
+  sunset: { height: 1.65, behind: 0.6 },
+} as const;
+export type Nova3DRoom = keyof typeof NOVA_ROOMS;
+const ROOM_CENTER = 2;
 /** Studio drive (Nova Studio page): beat clock, mouth shape from the music, routine and a short reaction. */
 export type Nova3DPerformance = {
   beat: number;
@@ -156,6 +171,8 @@ export type Nova3DScene = {
   set(state: { emotion: PortraitEmotion; talking: boolean; mouth?: () => number; listening?: boolean }): void;
   gesture(kind: Exclude<Nova3DGesture, null>): void;
   perform(drive: Nova3DPerformance | null): void;
+  /** The place behind Nova (studio only), or null for none; resolves once it is shown (or failed to load). */
+  room(name: Nova3DRoom | null): Promise<void>;
   /** Called if the browser takes the WebGL context away (low GPU memory): the page should show the portrait instead. */
   onLost(listener: () => void): () => void;
   shots?: Nova3DShots;
@@ -446,6 +463,38 @@ async function createScene(): Promise<Nova3DScene> {
   floor.position.y = 0.002;
   floor.visible = false;
   scene.add(floor);
+  // The studio's place (room()): a ground-projected panorama, so its floor lies level under Nova's feet. Nova stands
+  // ROOM_CENTER metres in front of where the panorama was taken: far enough that her floor is seen at a normal angle,
+  // near enough that she stands in the room rather than in a wall or piece of furniture painted on the floor.
+  let place: { name: Nova3DRoom; sky: THREE.Mesh } | null = null, wanted: Nova3DRoom | null = null;
+  async function room(name: Nova3DRoom | null) {
+    wanted = name;
+    if ((place?.name ?? null) === name) return;
+    let sky: THREE.Mesh | null = null;
+    if (name) {
+      const map = await new THREE.TextureLoader().loadAsync(`/env/${name}.jpg`).catch(() => null);
+      if (!map || wanted !== name) { map?.dispose(); return; }
+      map.colorSpace = THREE.SRGBColorSpace;
+      const { height, behind } = NOVA_ROOMS[name];
+      sky = new GroundedSkybox(map, height, 12, 64);
+      // The picture is already tone-mapped; filmic tone mapping for the realistic models would grey it out.
+      (sky.material as THREE.MeshBasicMaterial).toneMapped = false;
+      sky.position.set(0, height, ROOM_CENTER);
+      sky.rotation.y = 2 * Math.PI * (behind - 0.25);
+      sky.renderOrder = -1;
+      sky.visible = size === "studio";
+      scene.add(sky);
+    }
+    if (place) {
+      scene.remove(place.sky);
+      const material = place.sky.material as THREE.MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+      place.sky.geometry.dispose();
+    }
+    place = name && sky ? { name, sky } : null;
+    renderOnce();
+  }
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -481,6 +530,14 @@ async function createScene(): Promise<Nova3DScene> {
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     scene.environmentIntensity = 0.55;
+    // Realistic eyes turn as far as asked (up to 25°), so they stay on the person while the head moves; a toon
+    // model keeps its own, gentler mapping.
+    const eyes = vrm.lookAt?.applier;
+    if (eyes instanceof VRMLookAtBoneApplier)
+      for (const map of [eyes.rangeMapHorizontalInner, eyes.rangeMapHorizontalOuter, eyes.rangeMapVerticalDown, eyes.rangeMapVerticalUp]) {
+        map.inputMaxValue = 25;
+        map.outputScale = 25;
+      }
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     // Hair cards: the cut-out pass keeps the solid strands sorted by depth; a twin blended pass adds
@@ -530,16 +587,30 @@ async function createScene(): Promise<Nova3DScene> {
   // Poses assume straight legs; some models stand with the legs a little apart (Riya: thighs splay about 6°), and every
   // dance step then opens them wider still. Each leg bone gets L = C(parent)⁻¹ · pose · C(own), with C turning the
   // model's rest direction straight down; the foot keeps its modelled angle (a heel stays a heel).
-  const legFix: { name: VRMHumanBoneName; parent: THREE.Quaternion; own: THREE.Quaternion }[] = [];
+  const restFix: { name: VRMHumanBoneName; parent: THREE.Quaternion; own: THREE.Quaternion }[] = [];
   for (const side of ["left", "right"] as const) {
     const hip = restAt(`${side}UpperLeg`), knee = restAt(`${side}LowerLeg`), ankle = restAt(`${side}Foot`);
     if (!hip || !knee || !ankle) continue;
     const thigh = new THREE.Quaternion().setFromUnitVectors(knee.clone().sub(hip).normalize(), down);
     const shin = new THREE.Quaternion().setFromUnitVectors(ankle.clone().sub(knee).normalize(), down);
     if (thigh.angleTo(none) < 0.01 && shin.angleTo(none) < 0.01) continue;
-    legFix.push({ name: `${side}UpperLeg`, parent: none, own: thigh });
-    legFix.push({ name: `${side}LowerLeg`, parent: thigh.clone().invert(), own: shin });
-    legFix.push({ name: `${side}Foot`, parent: shin.clone().invert(), own: none });
+    restFix.push({ name: `${side}UpperLeg`, parent: none, own: thigh });
+    restFix.push({ name: `${side}LowerLeg`, parent: thigh.clone().invert(), own: shin });
+    restFix.push({ name: `${side}Foot`, parent: shin.clone().invert(), own: none });
+  }
+  // Arms the same way: poses are written for arms straight out to the sides (T-pose), and a model that stands with
+  // its arms down (Photohuman exports) would otherwise push them through the body. The hand follows the forearm.
+  // A model within about 5° of the T-pose (all current ones) is left as it is.
+  for (const side of ["left", "right"] as const) {
+    const shoulder = restAt(`${side}UpperArm`), elbow = restAt(`${side}LowerArm`), wrist = restAt(`${side}Hand`);
+    if (!shoulder || !elbow || !wrist) continue;
+    const out = new THREE.Vector3(Math.sign(elbow.x - shoulder.x) || (side === "left" ? 1 : -1), 0, 0);
+    const upper = new THREE.Quaternion().setFromUnitVectors(elbow.clone().sub(shoulder).normalize(), out);
+    const lower = new THREE.Quaternion().setFromUnitVectors(wrist.clone().sub(elbow).normalize(), out);
+    if (upper.angleTo(none) < 0.09 && lower.angleTo(none) < 0.09) continue;
+    restFix.push({ name: `${side}UpperArm`, parent: none, own: upper });
+    restFix.push({ name: `${side}LowerArm`, parent: upper.clone().invert(), own: lower });
+    restFix.push({ name: `${side}Hand`, parent: lower.clone().invert(), own: lower });
   }
   const LEGS: VRMHumanBoneName[] = ["leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"];
   // Recorded hip travel is sized for the sample model's legs (0.767 m from hip joint to ankle).
@@ -555,7 +626,8 @@ async function createScene(): Promise<Nova3DScene> {
   // its angle to the floor.
   const outfit = licensed && location.pathname.startsWith("/nova-studio") &&
     new URLSearchParams(location.search).get("outfit") !== "skirt" ? studioShorts(vrm) : null;
-  const skirt = Boolean(licensed) || /riya/i.test(url);
+  // Riya's pencil skirt: knees kept nearer together in wide dance steps.
+  const skirt = (Boolean(licensed) && choice === "riya") || /riya/i.test(url);
   const outward = (["left", "right"] as const).map((side) => {
     const leg = restAt(`${side}UpperLeg`), root = restAt("hips");
     return leg && root ? Math.sign(leg.x - root.x) || 1 : side === "left" ? 1 : -1;
@@ -628,18 +700,16 @@ async function createScene(): Promise<Nova3DScene> {
   let frame = 0;
   let visible = true;
   let last = performance.now();
-  let nextBlink = 1.5;
-  let blinkStart = -1;
+  // Blinks, gaze, breath, head posture, micro-expressions and weight shifts (lib/novaIdle.ts).
+  const life = idleLife();
   let vowel: string = "aa";
   let vowelTarget = 0;
   let nextVowel = 0;
   let clock = 0;
   let drive: Nova3DPerformance | null = null;
-  const saccade = new THREE.Vector2();
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   // VRM 0.x models are turned around on load, so their bones' +Z points backward.
   const forward = vrm.meta?.metaVersion === "0" ? -1 : 1;
-  let nextSaccade = 1;
   let focus = 1;
   let paused = false;
   let fixed: { width: number; height: number } | null = null;
@@ -666,6 +736,8 @@ async function createScene(): Promise<Nova3DScene> {
   function placeCamera() {
     // Hero: waist-up portrait. Strip: a wide, low band, so the camera frames only the face.
     floor.visible = size === "studio" || preset === "full";
+    // The chat keeps its own page behind Nova; the room belongs to the studio.
+    if (place) place.sky.visible = size === "studio";
     if (preset) {
       // Harness views: face close-up, head and shoulders, whole body.
       const view = { face: { y: headY + 0.01, dist: 0.85, look: headY - 0.02, fov: 22 },
@@ -711,7 +783,9 @@ async function createScene(): Promise<Nova3DScene> {
     // Every routine starts from the rest stance, so nothing carries over from the previous one.
     for (const name of LEGS) bone(name)?.quaternion.identity();
     if (hips) { hips.position.copy(hipsRest); hips.quaternion.identity(); }
-    const breath = still ? 0 : Math.sin(t * 1.7);
+    // Breath runs 0..1; less a resting third, the chest swings about where it sits relaxed.
+    const calm = still ? 0 : 1;
+    const br = still ? 0 : life.breath.update(dt, state.emotion === "laugh" ? 1.5 : 1) - 0.3;
     const mood = MOOD[state.emotion];
     const since = (performance.now() - state.gestureAt) / 1000;
     const gesture = state.gesture && since < (state.gesture === "wave" ? 1.9 : 0.9) ? state.gesture : null;
@@ -719,9 +793,9 @@ async function createScene(): Promise<Nova3DScene> {
 
     // Expressions.
     for (const name of EXPRESSIONS) ease(name, (mood[name] ?? 0) + (gesture && name === "happy" ? 0.5 : 0), 6, dt);
-    if (!still && t >= nextBlink) { blinkStart = t; nextBlink = t + 2.4 + Math.random() * 3.6; }
-    const blinkPhase = blinkStart < 0 ? 1 : (t - blinkStart) / 0.16;
-    const blink = state.emotion === "laugh" ? 0.85 : blinkPhase < 1 ? Math.sin(blinkPhase * Math.PI) : 0;
+    // Lids shut fast and open slowly, at uneven intervals, now and then twice or halfway.
+    const lids = life.blink.update(dt, !still);
+    const blink = state.emotion === "laugh" ? Math.max(0.85, lids[0]) : lids[0];
     vrm!.expressionManager?.setValue("blink", Math.min(1, blink));
     vrm!.expressionManager?.setValue("blinkLeft", gesture === "wink" ? Math.sin(Math.min(1, since / 0.9) * Math.PI) : 0);
     if (state.talking && !still) {
@@ -745,13 +819,20 @@ async function createScene(): Promise<Nova3DScene> {
       const open = still ? 0 : state.mouth?.() ?? 0;
       for (const v of VOWELS) ease(v, open > 0 ? (v === "aa" ? open * .8 : 0) : v === vowel ? vowelTarget : 0, 18, dt);
     }
+    // Passing micro-expressions while she just stands and listens: brows lift, a warm look, lips part.
+    life.micro.update(dt, calm * (drive?.dancing || drive?.mood || state.talking || gesture ? 0 : 1));
+    for (const [name, value] of Object.entries(life.micro.face))
+      vrm!.expressionManager?.setValue(name, (weights.get(name) ?? 0) + value);
 
-    // Body: arms down from the T-pose, breathing, a slow sway; head follows emotion.
+    // Body: arms down from the T-pose. Breath lifts the chest and collarbones; every few seconds the weight goes to
+    // the other leg and the trunk turns a little with it, while the face stays on the person.
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
-    const sway = still ? 0 : Math.sin(t * 0.55);
-    set("spine", 0.02 * breath, 0.03 * sway, 0.012 * sway);
-    set("chest", 0.025 * breath, 0, 0);
-    set("upperChest", 0.015 * breath, 0, 0);
+    const body = life.weight;
+    body.update(dt, calm);
+    const twist = body.get("twist"), bow = body.get("bow");
+    set("spine", bow * 0.3, twist / 3, 0);
+    set("chest", bow * 0.4 - 0.008 * br, twist / 3, 0);
+    set("upperChest", bow * 0.3 - 0.012 * br, twist / 3, 0);
     const laugh = state.emotion === "laugh" && !still ? Math.abs(Math.sin(t * 9)) * 0.04 : 0;
     const tilt = state.emotion === "think" ? 0.14 : state.emotion === "sad" ? 0.05 : state.emotion === "smile" ? -0.05 : 0;
     const attentive = !still && state.listening && !drive;
@@ -759,32 +840,39 @@ async function createScene(): Promise<Nova3DScene> {
       : state.talking && !still ? .024 * Math.sin(4.2*t) : 0;
     const nod = beat + (state.emotion === "sad" ? 0.16 : state.emotion === "wow" ? -0.08 : 0);
     // The head turns a little toward the finger or cursor, the eyes do the rest.
-    if (performance.now() > pointerUntil || still) {
-      pointer.x = still || attentive ? 0 : .10 * Math.sin(t * 1.35) * Math.pow(Math.cos(t * .81), 8);
-      pointer.y = 0;
-    }
+    if (performance.now() > pointerUntil || still) { pointer.x = 0; pointer.y = 0; }
     look.x += (pointer.x - look.x) * Math.min(1, 4 * dt);
     look.y += (pointer.y - look.y) * Math.min(1, 4 * dt);
-    set("neck", 0.02 * breath + nod * 0.4 + look.y * 0.06, 0.04 * sway + look.x * 0.12, tilt * 0.4);
-    set("head", nod * 0.6 - laugh + look.y * 0.1 + (still ? 0 : 0.015 * Math.sin(t * 1.1)), 0.05 * sway + look.x * 0.2, tilt * 0.6 + (still ? 0 : 0.012 * Math.sin(t * 0.8)));
-    set("leftUpperArm", 0.05, 0, -1.22 + 0.02 * breath);
-    set("leftLowerArm", 0, -0.22, 0);
+    // The head settles anew every few seconds and drifts a little between; on a look away it follows the eyes a
+    // fifth of the way; it turns back against the trunk's twist.
+    const settle = life.posture.update(dt, !still), micro = life.micro.head, away = life.gaze.away ? life.gaze.off : [0, 0];
+    const headNod = nod + calm * (settle[0] + 0.013 * drift(t, 0.27, 1)) + micro[0] + 0.15 * away[1] - bow;
+    const headTurn = calm * (settle[1] + 0.018 * drift(t, 0.21, 2)) + micro[1] + 0.22 * away[0] - 0.75 * twist;
+    const headRoll = tilt + calm * (settle[2] + 0.012 * drift(t, 0.17, 3)) + micro[2];
+    set("neck", 0.011 * br + headNod * 0.42 + look.y * 0.06, headTurn * 0.4 + look.x * 0.12, headRoll * 0.42);
+    set("head", 0.009 * br + headNod * 0.58 - laugh + look.y * 0.1, headTurn * 0.53 + look.x * 0.2, headRoll * 0.58);
+    // Collarbones rise a little with each breath; the arms hang on and settle anew with each shift of weight.
+    const rise = 0.017 * br;
+    set("leftShoulder", 0, 0, rise + body.get("liftL") + 0.004 * calm * drift(t, 0.12, 51));
+    set("rightShoulder", 0, 0, -rise - body.get("liftR") - 0.004 * calm * drift(t, 0.1, 52));
+    set("leftUpperArm", 0.05 - body.get("fwdL") + 0.004 * calm * drift(t, 0.1, 53), 0, -1.22 + body.get("outL") - 0.8 * rise);
+    set("leftLowerArm", 0, -0.22 - body.get("bendL"), 0);
     set("leftHand", 0, 0, -0.08);
     if (gesture === "wave") {
       const lift = Math.min(1, since / 0.3) * Math.min(1, (1.9 - since) / 0.3);
-      set("rightUpperArm", 0.05, 0.7 * lift, (1.22 - 0.02 * breath) * (1 - lift) + 0.55 * lift);
+      set("rightUpperArm", 0.05, 0.7 * lift, (1.22 + 0.8 * rise) * (1 - lift) + 0.55 * lift);
       set("rightLowerArm", 0, 0.2 * (1 - lift), -lift * (2.1 + 0.3 * Math.sin(since * 12)));
       set("rightHand", 0, 0, 0);
     } else {
-      set("rightUpperArm", 0.05, 0, 1.22 - 0.02 * breath);
-      set("rightLowerArm", 0, 0.22, 0);
+      set("rightUpperArm", 0.05 - body.get("fwdR") + 0.004 * calm * drift(t, 0.09, 54), 0, 1.22 - body.get("outR") + 0.8 * rise);
+      set("rightLowerArm", 0, 0.22 + body.get("bendR"), 0);
       set("rightHand", 0, 0, 0.08);
     }
 
     const dancing = Boolean(drive?.dancing && !still);
     if (dancing) dance(drive!, dt);
-    else idleLegs(t, still);
-    for (const f of legFix) bone(f.name)?.quaternion.premultiply(f.parent).multiply(f.own);
+    else idleLegs(t, body.get("shift") / 0.011, calm);
+    for (const f of restFix) bone(f.name)?.quaternion.premultiply(f.parent).multiply(f.own);
     if (dancing && skirt && !(size === "studio" && outfit)) closeKnees();
     // Starting, stopping or switching a dance eases over from the pose last shown instead of jumping.
     if (!dancing) motion = "idle";
@@ -817,14 +905,14 @@ async function createScene(): Promise<Nova3DScene> {
 
     // Gaze: at the person, drifting toward the pointer; when thinking she glances up and aside.
     const think = state.emotion === "think";
-    // Small eye darts (saccades) between the person's eyes and face, like a real gaze.
-    if (!still && t >= nextSaccade) {
-      saccade.set((Math.random() - 0.5) * 0.06, (Math.random() - 0.5) * 0.04);
-      nextSaccade = t + 0.6 + Math.random() * 1.8;
-    }
+    // Eyes hop between the person's eyes and mouth and now and then look away (lib/novaIdle.ts): offsets to her
+    // left (+X, she faces +Z) and down, at the person's distance.
+    const distance = Math.hypot(camera.position.z, camera.position.y - headY);
+    life.gaze.dist = distance;
+    const eyes = life.gaze.update(dt, !still && !think, state.talking);
     gaze.position.set(
-      camera.position.x + (think ? 0.35 : look.x * 0.25 + saccade.x),
-      camera.position.y + (think ? 0.3 : -look.y * 0.18 + saccade.y),
+      camera.position.x + (think ? 0.35 : look.x * 0.25 + distance * Math.tan(eyes[0])),
+      camera.position.y + (think ? 0.3 : -look.y * 0.18 - distance * Math.tan(eyes[1])),
       camera.position.z,
     );
     if (dancing && head) {
@@ -842,12 +930,11 @@ async function createScene(): Promise<Nova3DScene> {
     "leftShoulder", "rightShoulder", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand"];
   const shown = BODY.map(() => new THREE.Quaternion()), shownHips = hipsRest.clone();
   let motion = "idle", shownMotion = "idle", blend = 1;
-  /** Standing is never perfectly still: weight drifts from one leg to the other every few seconds. */
-  function idleLegs(t: number, still: boolean) {
-    const w = still ? 0 : Math.sin(t * 0.42) * 0.7 + Math.sin(t * 0.17) * 0.3;
+  /** Standing is never perfectly still: w (-1..1) is how far the weight is on one leg; the hips wander a little too. */
+  function idleLegs(t: number, w: number, calm: number) {
     if (hips) {
-      hips.position.set(hipsRest.x + 0.014 * w, hipsRest.y - 0.003 * Math.abs(w), hipsRest.z);
-      hips.rotation.set(0, 0.03 * w, 0.025 * w);
+      hips.position.set(hipsRest.x + 0.014 * w + 0.0022 * calm * drift(t, 0.08, 61), hipsRest.y - 0.003 * Math.abs(w), hipsRest.z + 0.002 * calm * drift(t, 0.07, 62));
+      hips.rotation.set(0.0035 * calm * drift(t, 0.11, 41), 0.03 * w + 0.006 * calm * drift(t, 0.07, 42), 0.025 * w + 0.004 * calm * drift(t, 0.09, 43));
     }
     // Legs counter the hip roll so the feet stay put; the unloaded knee softens.
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
@@ -1065,6 +1152,7 @@ async function createScene(): Promise<Nova3DScene> {
       state.gestureAt = performance.now();
       schedule();
     },
+    room,
     onLost(listener) {
       lost.add(listener);
       return () => { lost.delete(listener); };

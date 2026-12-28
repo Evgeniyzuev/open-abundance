@@ -4,7 +4,12 @@ import {
   type Mood,
   type Routine,
 } from "@/lib/world/performance";
-import { canRunNova3D, loadNova3D, type Nova3DScene } from "@/lib/nova3d";
+import {
+  canRunNova3D,
+  loadNova3D,
+  type Nova3DRoom,
+  type Nova3DScene,
+} from "@/lib/nova3d";
 
 /**
  * Nova Studio stage on the same 3D Nova (VRM) as the chat. The music drives the beat clock and the mouth:
@@ -25,6 +30,7 @@ export function studio(
   let routine: Routine = "portrait",
     reaction: Mood | undefined,
     until = 0;
+  let place: Nova3DRoom | null = null;
   let bpm = 120,
     demo = true,
     motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -45,6 +51,7 @@ export function studio(
         scene = loaded;
         detach = loaded.attach(host, "studio");
         unlost = loaded.onLost(fail);
+        void loaded.room(place);
         drive();
       })
       .catch(() => {
@@ -135,8 +142,17 @@ export function studio(
       const resumed = context?.resume();
       return Promise.all([audio.play(), resumed]);
     },
-    configure(next: Routine, _look: boolean, tempo: number, moving: boolean) {
+    configure(
+      next: Routine,
+      room: Nova3DRoom | null,
+      tempo: number,
+      moving: boolean,
+    ) {
       routine = next;
+      if (room !== place) {
+        place = room;
+        void scene?.room(room);
+      }
       bpm = tempo;
       motion = moving;
       kick();
@@ -150,6 +166,7 @@ export function studio(
       disposed = true;
       if (frame) cancelAnimationFrame(frame);
       scene?.perform(null);
+      void scene?.room(null);
       detach?.();
       unlost?.();
       document.removeEventListener("visibilitychange", hide);

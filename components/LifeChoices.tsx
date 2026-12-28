@@ -36,6 +36,7 @@ import { hasFinishedPlayGame, readFirstScreenVariant } from "@/lib/firstScreenTe
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { playUiSound } from "@/lib/ui/sound";
 import DreamFeed from "@/components/DreamFeed";
+import { useHistoryLayer } from "@/lib/historyLayer";
 import { DREAM_STORAGE, dreamFeedEnabled, dreamLocalDay, dreamRound2Due, parseDreamRound } from "@/lib/dreamFeed";
 import { DREAM_MAP_STORAGE, newUnlocks, OPEN_DREAM_ROUND_EVENT, unlockedWishIds, type DreamState } from "@/lib/dreamRounds";
 
@@ -458,7 +459,15 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
     return () => { document.body.style.overflow = previous; };
   }, [open]);
 
+  // The overlay covers the screen: Back (iOS edge swipe, Android button) closes it like its cross does.
+  useHistoryLayer(open, () => (mode === "round" ? closeRound() : close()));
+
   if (!open) return null;
+
+  function closeRound() {
+    if (round.round === 2) { try { window.localStorage.setItem(DREAM_STORAGE.round2, "1"); } catch { /* device only */ } }
+    setOpen(false);
+  }
 
   function close() {
     try {
@@ -481,7 +490,7 @@ export function LifeChoicesOverlay({ locale, userId }: { locale: string; userId:
         challengeId={round.challengeId}
         onAnswered={() => window.dispatchEvent(new CustomEvent(LIFE_CHOICES_ANSWERED_EVENT))}
         onDone={done}
-        onClose={() => { if (round.round === 2) { try { window.localStorage.setItem(DREAM_STORAGE.round2, "1"); } catch { /* device only */ } } setOpen(false); }}
+        onClose={closeRound}
       />
     );
   }

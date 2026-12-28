@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
 import { formatAdaptiveMoney } from "@/lib/moneyFormat";
+import { useHistoryLayer } from "@/lib/historyLayer";
 import RealityVideoButton from "@/components/RealityVideoButton";
 import { GrowthLine } from "./ProfileGrowth";
 import { realityCaption, realityHighlights, realityCalendar, realitySeries, summarizeReality, type RealityDay, type RealityMetric } from "@/lib/realityTimeline";
@@ -200,6 +201,8 @@ function RealityCalendar({ days, today, locale, t, onOpen }: { days: RealityDay[
 }
 
 function StoryPlayer({ days, startIndex, locale, t, onClose }: { days: RealityDay[]; startIndex: number; locale: AppLocale; t: Translate; onClose: () => void }) {
+  // Full-screen stories: Back closes the player, not the profile under it.
+  const closeLayer = useHistoryLayer(true, onClose);
   const [index, setIndex] = useState(startIndex);
   const [elapsed, setElapsed] = useState(0);
   const reducedMotion = useRef(false);
@@ -263,7 +266,7 @@ function StoryPlayer({ days, startIndex, locale, t, onClose }: { days: RealityDa
         </div>}
         <div className="reality-story-top">
           <strong>{formatLongDate(day.date, locale)}</strong>
-          <button type="button" aria-label={t("app.common.close")} onClick={onClose}><X size={20} /></button>
+          <button type="button" aria-label={t("app.common.close")} onClick={closeLayer}><X size={20} /></button>
         </div>
         <button className="reality-story-tap prev" type="button" aria-label={t("reality.prev")} onClick={() => go(-1)}><ChevronLeft size={22} aria-hidden="true" /></button>
         <button className="reality-story-tap next" type="button" aria-label={t("reality.next")} onClick={() => go(1)}><ChevronRight size={22} aria-hidden="true" /></button>

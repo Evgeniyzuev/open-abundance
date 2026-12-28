@@ -80,6 +80,7 @@ function mount(round) {
   const mocks = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "lucide-react": {},
+    "./Photo": { default: "photo" },
     "./duo.module.css": { default: {} },
     "@/lib/duo": duo,
     "@/lib/guestIdentity": {},
@@ -161,3 +162,36 @@ assert.ok(
   ),
 );
 console.log("Duo cold invite, hidden note, reply and author reveal OK");
+
+for (const [kind, theme] of duo.themes.entries()) {
+  const invitation = { ...incoming, kind, name: "Лис", reply: "" };
+  const key = duo.cardKey(invitation);
+  assert.equal(duo.publicCard(key).headline, theme.headline);
+  assert.ok(existsSync("public" + scene(theme.art)));
+  assert.ok(duo.invitation(invitation).includes("Лис"));
+  assert.ok(!duo.invitation(invitation).includes(invitation.note));
+  assert.equal(duo.cardKey({ ...invitation, note: "   " }), "");
+  assert.deepEqual(decode(encode(invitation)), invitation);
+  const reply = { ...invitation, guesses: "00000", reply: "Привет! 🌊" };
+  assert.equal(duo.cardKey(reply), "reply");
+  assert.deepEqual(decode(encode(reply)), reply);
+  assert.ok(
+    mount(reply).nodes.some(
+      (x) => x.type === "blockquote" && x.props.children === reply.reply,
+    ),
+  );
+}
+for (const bad of [
+  { kind: 6 },
+  { name: "A".repeat(33) },
+  { name: "x\ny" },
+  { reply: "unexpected" },
+  { guesses: "00000", reply: "z".repeat(91) },
+]) {
+  assert.equal(decode(encode({ ...valid, ...bad })), null);
+}
+for (const key of ["__proto__", ["1"], "99", "<script>"])
+  assert.equal(duo.publicCard(key).headline, duo.duoRu.title);
+console.log(
+  "Duo v2: six public previews, optional notes, signed invites and safe replies OK",
+);

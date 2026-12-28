@@ -211,13 +211,18 @@ export type Round = {
   star: number;
   note: string;
   guesses: string;
+  kind?: number;
+  name?: string;
+  reply?: string;
 };
 export function encode(r: Round) {
-  const data = new TextEncoder().encode(
-    JSON.stringify([r.pack, r.picks, r.star, r.note, r.guesses]),
-  );
+  const values = [r.pack, r.picks, r.star, r.note, r.guesses];
+  const extended =
+    r.kind !== undefined || r.name !== undefined || r.reply !== undefined;
+  if (extended) values.push(r.kind ?? 0, r.name ?? "", r.reply ?? "");
+  const data = new TextEncoder().encode(JSON.stringify(values));
   return (
-    "v1." +
+    (extended ? "v2." : "v1.") +
     btoa(String.fromCharCode(...data))
       .replaceAll("+", "-")
       .replaceAll("/", "_")
@@ -225,7 +230,7 @@ export function encode(r: Round) {
   );
 }
 export function decode(value: string): Round | null {
-  if (!/^v1\.[A-Za-z0-9_-]{1,800}$/.test(value)) return null;
+  if (!/^v[12]\.[A-Za-z0-9_-]{1,2000}$/.test(value)) return null;
   try {
     const bytes = Uint8Array.from(
       atob(value.slice(3).replaceAll("-", "+").replaceAll("_", "/")),
@@ -234,7 +239,11 @@ export function decode(value: string): Round | null {
     const data = JSON.parse(
       new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     );
-    if (!Array.isArray(data) || data.length !== 5) return null;
+    if (
+      !Array.isArray(data) ||
+      data.length !== (value.startsWith("v2.") ? 8 : 5)
+    )
+      return null;
     const [pack, picks, star, note, guesses] = data;
     if (
       !Number.isInteger(pack) ||
@@ -251,7 +260,21 @@ export function decode(value: string): Round | null {
       note.length > 90
     )
       return null;
-    return { pack, picks, star, note, guesses };
+    const base = { pack, picks, star, note, guesses };
+    if (data.length === 5) return base;
+    const [, , , , , kind, name, reply] = data;
+    if (
+      !Number.isInteger(kind) ||
+      !themes[kind] ||
+      typeof name !== "string" ||
+      name.length > 32 ||
+      /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/.test(name) ||
+      typeof reply !== "string" ||
+      reply.length > 90 ||
+      (!guesses && reply)
+    )
+      return null;
+    return { ...base, kind, name, reply };
   } catch {
     return null;
   }
@@ -265,7 +288,7 @@ export const duoRu = {
   title: "Насколько хорошо ты меня знаешь?",
   entry: "Насколько хорошо ты меня знаешь? · Игра для двоих",
   home: "В ОА",
-  brand: "На двоих",
+  brand: "Между нами",
   back: "Назад",
   start: "Выбрать за себя",
   guess: "Угадать ответы",
@@ -278,11 +301,29 @@ export const duoRu = {
   theirs: "Как ответил друг?",
   surprise: "Где тебя точно не угадают?",
   surpriseHint:
-    "Пометь один ответ звёздочкой. После игры за ним откроется твоя записка.",
-  why: "Секрет к ответу · по желанию",
-  example: "Например, я до сих пор храню тот билет…",
+    "Отметь ответ звёздочкой. Друг увидит записку после пятого выбора, даже если всё мимо.",
+  why: "Записка · по желанию",
+  theme: "Что хочется открыть другу?",
+  name: "Подпись · по желанию",
+  nickname: "Твоё имя или прозвище",
+  preview: "Так звучит приглашение",
+  answerNote: "А ты? Оставь пару слов в ответ",
+  replyExample: "Вот чего ты обо мне не знаешь…",
+  replyTitle: "Тебе ответили",
+  envelope: "Открыть записку",
+  photo: "Открытка с моим фото",
+  photoHelp:
+    "Выбери своё фото до 12 МБ. Оно останется на устройстве. Сохрани открытку и отправь её вместе со ссылкой.",
+  photoError: "Не удалось открыть фото. Попробуй JPEG или PNG до 12 МБ.",
+  savePhoto: "Сохранить открытку",
+  remove: "Убрать фото",
+  sign: (name: string) => "Подпись · " + name,
+  noteHint:
+    "Пять вопросов, а в конце — записка для тебя. Попробуй угадать хотя бы три ответа!",
+  extra: "Добавить своё фото",
+
   privacy:
-    "Любой, у кого есть ссылка, сможет узнать все пять ответов и прочитать записку. Не пиши ничего личного.",
+    "В превью видна тема. Ссылку можно переслать, и тогда другие увидят подпись, ответы и записку. Не пиши ничего конфиденциального.",
   send: "Бросить вызов другу",
   copy: "Скопировать ссылку",
   copied: "Ссылка скопирована",
@@ -292,7 +333,8 @@ export const duoRu = {
   sent: "Твоя игра готова",
   sentHint:
     "Отправь ссылку в личку. В конце друг сможет прислать тебе результат.",
-  replyHint: "В ответной ссылке будут твои догадки, ответы друга и записка.",
+  replyHint:
+    "По ссылке будут видны догадки, ответы и обе записки. Отправь её только другу.",
   swap: "А теперь пусть угадают меня",
   reply: "Отправить результат другу",
   sendScore: (n: number) =>
@@ -320,5 +362,62 @@ export const duoRu = {
     "Почти телепатия",
     "Вы читаете мысли!",
   ],
-  og: "Пять вопросов с картинками, один секрет и повод написать другу. Сыграйте без регистрации.",
+  og: "Пять вопросов с картинками и повод написать другу. Сыграйте без регистрации.",
 };
+
+// A public card only uses preset text. Never reflect a name, message or answer in metadata.
+export const themes = [
+  {
+    tag: "🤫 Факт",
+    hint: "Никто не догадывается, что я…",
+    headline: "Спорим, ты этого обо мне не знаешь?",
+    art: 3,
+  },
+  {
+    tag: "💌 Признание",
+    hint: "Давно хочу тебе сказать…",
+    headline: "Мне давно хотелось тебе кое-что сказать…",
+    art: 28,
+  },
+  {
+    tag: "🙈 Неловкий случай",
+    hint: "Однажды я так опозорился, что…",
+    headline: "Однажды мне хотелось провалиться сквозь землю…",
+    art: 1,
+  },
+  {
+    tag: "✨ Мечта",
+    hint: "Если бы мы могли завтра…",
+    headline: "У меня есть мечта. Угадаешь какая?",
+    art: 16,
+  },
+  {
+    tag: "🎁 Сюрприз",
+    hint: "В эту пятницу предлагаю…",
+    headline: "В конце игры тебя ждёт мой сюрприз",
+    art: 11,
+  },
+  {
+    tag: "🫶 О нас",
+    hint: "Я до сих пор помню, как мы…",
+    headline: "Есть один момент с тобой, который я часто вспоминаю",
+    art: 10,
+  },
+];
+export function cardKey(r: Round) {
+  if (r.guesses) return "reply";
+  return r.note.trim() ? String(r.kind ?? 0) : "";
+}
+export function publicCard(key: unknown) {
+  if (key === "reply")
+    return { headline: "Догадки готовы! Сколько совпадений?", art: 30 };
+  if (typeof key === "string" && /^[0-5]$/.test(key))
+    return themes[Number(key)];
+  return { headline: duoRu.title, art: 1 };
+}
+export function invitation(r: Round) {
+  const headline = publicCard(cardKey(r)).headline;
+  return r.name?.trim() && !r.guesses
+    ? r.name.trim() + " · " + headline
+    : headline;
+}

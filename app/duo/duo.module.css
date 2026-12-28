@@ -337,3 +337,92 @@
 .page aside a {
   color: #d6ff72;
 }
+.topics {
+  border: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.topics legend {
+  font-weight: 750;
+  margin: 0 0 10px;
+  text-align: left;
+}
+.page .topics button {
+  border: 1px solid #ffffff44;
+  border-radius: 22px;
+  padding: 8px 11px;
+  font-size: 14px;
+  min-height: 40px;
+}
+.page .topics button[aria-pressed="true"] {
+  color: #2c193f;
+  background: #ffb5de;
+}
+.byline {
+  margin: 12px auto;
+  font-weight: 700;
+  color: #d6ff72;
+  overflow-wrap: anywhere;
+}
+.preview {
+  margin: 16px 0;
+  border-radius: 24px;
+  background: #fff2da;
+  color: #281936;
+  text-align: left;
+  padding-bottom: 14px;
+  overflow: hidden;
+}
+.preview img {
+  width: 100%;
+  height: clamp(115px, 21svh, 200px);
+  object-fit: cover;
+}
+.preview h2,
+.preview p {
+  color: inherit;
+  margin: 12px 18px;
+  overflow-wrap: anywhere;
+}
+.preview h2 {
+  font-size: 26px;
+}
+.page .letter {
+  background: #ffb5de;
+  color: #281936;
+  margin-bottom: 0;
+}
+.letter[open] blockquote {
+  animation: unfold 0.32s ease-out;
+}
+.postcard {
+  width: 100%;
+  max-width: 320px;
+  display: block;
+  margin: 12px auto;
+  border-radius: 18px;
+}
+.page .cta:is(a) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter[open] blockquote {
+    animation: none;
+  }
+}

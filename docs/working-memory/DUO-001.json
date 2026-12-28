@@ -1,10 +1,10 @@
 {
   "id": "DUO-001",
-  "revision": 1,
-  "updated": "2026-12-28T16:52:16.321Z",
+  "revision": 2,
+  "updated": "2026-12-28T17:10:30.127Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "Duo supports guest challenges, reveal notes, reply links and role reversal across three rotating packs.",
-  "next": "Observe ten consenting pairs for reveal, reverse round and next day return. Verify native share and referral attribution on phone.",
+  "finding": "Between Us has optional notes and signatures, six preset social previews, local photo cards and a reply envelope. V1 links remain readable.",
+  "next": "Verify Telegram and iOS share behavior, then observe return and role reversal without collecting personal notes.",
   "evidence": "scripts/verify-duo.mjs"
 }

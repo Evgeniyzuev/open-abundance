@@ -1,8 +1,13 @@
 "use client";
+import Photo from "./Photo";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Copy, Share2, Star } from "lucide-react";
 import {
   duoRu as t,
+  themes,
+  invitation,
+  cardKey,
+  publicCard,
   day,
   packs,
   decode,
@@ -52,7 +57,13 @@ export default function Duo() {
   const special = pack.questions[data.star];
   const choice = (n: number) => Number(data.picks[n]);
   const { points, surprise, hits } = score(data);
-  const url = base + "#" + encode(data);
+  const card = cardKey(data);
+  const url = base + (card ? "&card=" + card : "") + "#" + encode(data);
+  const headline = publicCard(card).headline;
+  const selected = themes[data.kind ?? 0];
+  const message = guest
+    ? t.sendScore(points)
+    : invitation(data) + " " + (data.note.trim() ? t.noteHint : t.shareText);
   const tomorrow = packs[(daily + 1) % packs.length];
 
   useEffect(() => {
@@ -100,7 +111,7 @@ export default function Duo() {
       if (document.hidden) return;
       const next = today();
       setDaily(next);
-      setData(current => current.picks ? current : empty(next));
+      setData((current) => (current.picks ? current : empty(next)));
     }
     document.addEventListener("visibilitychange", refreshDay);
     window.addEventListener("hashchange", open);
@@ -115,7 +126,6 @@ export default function Duo() {
     setStatus("");
     setManual(false);
   }, [view, i]);
-
 
   function start(index: number) {
     history.replaceState(null, "", location.pathname);
@@ -146,11 +156,11 @@ export default function Duo() {
     setView("pick");
   }
   async function share(copy: boolean) {
-    const text = view === "result" ? t.sendScore(points) : t.shareText;
+    const text = message;
     try {
       if (!copy && navigator.share) await navigator.share({ text, url });
       else {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(copy ? url : text + "\n" + url);
         setStatus(t.copied);
       }
       void trackClientEvent("duo_shared", {
@@ -223,8 +233,13 @@ export default function Duo() {
               <b>?</b>
             </div>
             <small>{pack.title}</small>
-            <h1>{t.title}</h1>
-            <p>{guest ? t.accept : t.invite}</p>
+            {guest && data.name?.trim() && (
+              <div className={s.byline}>{t.sign(data.name)}</div>
+            )}
+            <h1>{guest ? headline : t.title}</h1>
+            <p>
+              {guest ? (data.note.trim() ? t.noteHint : t.accept) : t.invite}
+            </p>
             <button
               className={s.cta}
               onClick={() => {
@@ -280,14 +295,46 @@ export default function Duo() {
                 <Star fill={data.star === n ? "currentColor" : "none"} />
               </button>
             ))}
+            <fieldset className={s.topics}>
+              <legend>{t.theme}</legend>
+              {themes.map((item, k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={(data.kind ?? 0) === k}
+                  onClick={() => setData({ ...data, kind: k })}
+                >
+                  {item.tag}
+                </button>
+              ))}
+            </fieldset>
             <label>
               {t.why}
               <textarea
                 value={data.note}
                 maxLength={90}
                 rows={2}
-                placeholder={t.example}
+                placeholder={selected.hint}
                 onChange={(e) => setData({ ...data, note: e.target.value })}
+              />
+            </label>
+            <label>
+              {t.name}
+              <input
+                type="text"
+                maxLength={32}
+                placeholder={t.nickname}
+                autoComplete="off"
+                value={data.name ?? ""}
+                onChange={(e) =>
+                  setData({
+                    ...data,
+                    name: e.target.value.replace(
+                      /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g,
+                      "",
+                    ),
+                  })
+                }
               />
             </label>
             <button
@@ -304,17 +351,16 @@ export default function Duo() {
         )}
         {view === "invite" && (
           <>
-            <div className={s.fan}>
-              {pack.questions.slice(0, 3).map((row, n) => (
-                <img key={n} src={scene(row[2][choice(n)])} alt="" />
-              ))}
-              <b>★</b>
-            </div>
-            <small>{pack.title}</small>
-            <h2>{t.sent}</h2>
-            <p>{t.sentHint}</p>
+            <small>{t.preview}</small>
+            <section className={s.preview}>
+              <img src={scene(publicCard(card).art)} alt="" />
+              <h2>{invitation(data)}</h2>
+              <p>{data.note.trim() ? t.noteHint : t.shareText}</p>
+            </section>
             <footer>{t.privacy}</footer>
             {sharing}
+            <Photo name={data.name ?? ""} headline={headline} />
+            <p>{t.sentHint}</p>
             {tomorrowCard}
           </>
         )}
@@ -341,7 +387,12 @@ export default function Duo() {
                 ★ {t.reveal} · {surprise ? t.hit : t.missed}
               </small>
               <h3>{special[3][choice(data.star)]}</h3>
-              {data.note.trim() && <blockquote>{data.note}</blockquote>}
+              {data.note.trim() && (
+                <details className={s.letter}>
+                  <summary>💌 {t.envelope}</summary>
+                  <blockquote>{data.note}</blockquote>
+                </details>
+              )}
             </section>
             <details>
               <summary>{t.compare}</summary>
@@ -360,8 +411,28 @@ export default function Duo() {
               <small>{t.talk}</small>
               <strong>{special[4]}</strong>
             </aside>
+            {returned && data.reply?.trim() && (
+              <section className={s.ticket}>
+                <small>{t.replyTitle}</small>
+                <blockquote>{data.reply}</blockquote>
+              </section>
+            )}
             {guest && (
               <>
+                <label>
+                  {t.answerNote}
+                  <textarea
+                    rows={2}
+                    maxLength={90}
+                    value={data.reply ?? ""}
+                    placeholder={t.replyExample}
+                    onChange={(e) => {
+                      setData({ ...data, reply: e.target.value });
+                      setStatus("");
+                      setManual(false);
+                    }}
+                  />
+                </label>
                 <footer>{t.replyHint}</footer>
                 {sharing}
               </>

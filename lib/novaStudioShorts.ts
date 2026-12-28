@@ -96,15 +96,21 @@ export function studioShorts(vrm: VRM) {
     if (hipIndex >= 0) {
       const fitted = original.clone();
       const { position: pos, skinIndex, skinWeight } = fitted.attributes;
-      const inverse = shirt.matrixWorld.clone().invert();
+      // The stored positions are not heights: the model files are quantized (each mesh fits [-1, 1]) and the bind
+      // matrices carry the real size. Read where each vertex really is at rest, and write a tucked one back as seen
+      // through the hips bone alone. Comparing raw positions with the waist put the whole shirt below it, so it was
+      // glued to the hips in its T-pose shape, a third narrower, with the sleeves sticking out like wings.
+      const throughHips = new THREE.Matrix4().multiplyMatrices(shirt.matrixWorld, shirt.bindMatrixInverse)
+        .multiply(new THREE.Matrix4().multiplyMatrices(hips.matrixWorld, shirt.skeleton.boneInverses[hipIndex]))
+        .multiply(shirt.bindMatrix).invert();
       const point = new THREE.Vector3();
       for (let i = 0; i < pos.count; i++) {
-        point.fromBufferAttribute(pos, i).applyMatrix4(shirt.matrixWorld);
+        shirt.getVertexPosition(i, point).applyMatrix4(shirt.matrixWorld);
         if (point.y >= waist) continue;
         const inset = THREE.MathUtils.smoothstep(waist - point.y, 0, length * 0.08);
         point.x += (center.x - point.x) * inset * 0.35;
         point.z += (center.z - point.z) * inset * 0.35;
-        point.applyMatrix4(inverse);
+        point.applyMatrix4(throughHips);
         pos.setXYZ(i, point.x, point.y, point.z);
         skinIndex.setXYZW(i, hipIndex, 0, 0, 0);
         skinWeight.setXYZW(i, 1, 0, 0, 0);

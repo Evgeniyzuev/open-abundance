@@ -623,7 +623,8 @@ async function createScene(): Promise<Nova3DScene> {
   // A pencil skirt (Riya) is skinned to both thighs, so knees far apart stretch it into a bell. While she dances, a
   // thigh swung out past about 12° is eased back toward the body (the rest of the swing at a third), and the foot keeps
   // its angle to the floor.
-  const outfit = licensed && location.pathname.startsWith("/nova-studio") &&
+  // A Riya file opened by the shots harness gets the same studio outfit, so it can be checked frame by frame.
+  const outfit = (licensed || /riya/i.test(url)) && location.pathname.startsWith("/nova-studio") &&
     new URLSearchParams(location.search).get("outfit") !== "skirt" ? studioShorts(vrm) : null;
   // Riya's pencil skirt: knees kept nearer together in wide dance steps.
   const skirt = (Boolean(licensed) && choice === "riya") || /riya/i.test(url);

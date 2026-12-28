@@ -5,6 +5,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight, Check, ExternalLink, Flame, Archive, Newspaper, Target, X } from "lucide-react";
 import { Confetti } from "@/components/ui/Celebration";
 import { useUserContext } from "@/components/UserProvider";
+import { useHistoryLayer } from "@/lib/historyLayer";
 import {
   addStreakDay, buildQueue, FOCUS_STORAGE, focusStreak, focusUi, markDone, markLater, OPEN_FOCUS_EVENT, readDay,
   type FocusDay, type FocusItem, type FocusUiKey
@@ -45,6 +46,8 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
   const ui = (key: FocusUiKey, values?: Record<string, string | number>) => focusUi(key, locale, values);
   const userId = user?.id ?? null;
   const [open, setOpen] = useState(false);
+  // The deck covers the screen: Back (iOS edge swipe, Android button) closes it instead of leaving the screen under it.
+  useHistoryLayer(open, () => setOpen(false));
   const [day, setDay] = useState<FocusDay | null>(null);
   const [projectTasks, setProjectTasks] = useState<TaskView[] | null>(null);
   const [own, setOwn] = useState<TaskItem[]>([]);

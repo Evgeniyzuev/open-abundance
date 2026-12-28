@@ -5,6 +5,7 @@ import { PublicPortrait, PublicProfileView } from "./PublicProfileView";
 import { personName, socialHandle } from "@/lib/personName";
 import { MentorGrowth } from "@/components/ProfileGrowth";
 import { MENTORS, leadMentorFor, mentorBySystemAccount } from "@/lib/mentors";
+import { useEdgeSwipeBack, useHistoryLayer } from "@/lib/historyLayer";
 import { OA_RELAY_LEAD_ID } from "@/lib/qaAccounts";
 import FeedbackButton from "@/components/FeedbackButton";
 import ReferralProgramSummary from "@/components/ReferralProgramSummary";
@@ -2993,15 +2994,18 @@ function SystemProfileView({
   const account = payload?.systemAccount ?? null;
   const posts = payload?.posts ?? [];
   const mentor = mentorBySystemAccount(account?.account_key);
+  // Mark's or Alina's page opens over the feed in place: like every full-screen card it adds a history entry, so the
+  // system Back (iOS edge swipe, Android button, browser back) returns to the feed instead of the screen before it.
+  const closeLayer = useHistoryLayer(true, onBack);
+  const edgeSwipe = useEdgeSwipeBack(closeLayer);
 
-
-  const back = <button className="system-profile-back" type="button" onClick={onBack}>
+  const back = <button className="system-profile-back" type="button" onClick={closeLayer}>
     <ArrowLeft size={18} />
     {t("social.systemProfile.backToFeed")}
   </button>;
 
   return (
-    <section className="feed-layout system-profile-view">
+    <section className="feed-layout system-profile-view" onTouchStart={edgeSwipe.onTouchStart} onTouchEnd={edgeSwipe.onTouchEnd}>
       {mentor ? (
         <MentorPortrait mentor={mentor} level={payload?.mentorCore?.level} ru={locale === "ru"}>{back}</MentorPortrait>
       ) : (

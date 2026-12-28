@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { duoRu } from "@/lib/duo";
 import { QRCodeCanvas } from "qrcode.react";
 import { describeRoute, readRoute, rounds } from "@/lib/fork";
 import { capturePendingReferral } from "@/lib/guestIdentity";
@@ -175,7 +176,7 @@ export default function Fork() {
     <main className={s.page} lang="ru">
       <header>
         <a href="/">Open Abundance</a>
-        <span>Развилка</span>
+        <a href="/duo">{duoRu.brand} ↗</a>
       </header>
       {!started ? (
         <section className={s.intro}>
@@ -198,6 +199,7 @@ export default function Fork() {
           <button disabled={busy} className={s.light} onClick={() => choose(code.slice(0, -1))}>
             ← Изменить последний выбор
           </button>
+          <section><a href="/duo">{duoRu.entry} →</a></section>
           <section className={s.hero}>
             <img src={scene(result.image)} alt="" />
             <div>

@@ -1,0 +1,10 @@
+{
+  "id": "DUO-001",
+  "revision": 1,
+  "updated": "2026-12-28T16:52:16.321Z",
+  "owner": "Codex",
+  "state": "handoff",
+  "finding": "Duo supports guest challenges, reveal notes, reply links and role reversal across three rotating packs.",
+  "next": "Observe ten consenting pairs for reveal, reverse round and next day return. Verify native share and referral attribution on phone.",
+  "evidence": "scripts/verify-duo.mjs"
+}

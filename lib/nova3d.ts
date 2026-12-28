@@ -129,16 +129,17 @@ export type Nova3DSize = "hero" | "strip" | "call" | "studio";
 /**
  * Places behind Nova in the studio: Poly Haven panoramas (polyhaven.com, CC0), cut to 2048 px and softened like a
  * portrait lens (public/env/). height: how high the panorama's camera stood, so the floor of the picture lies level
- * under Nova's feet; behind: the part of the picture (0..1 from its left edge) that stands behind her.
+ * under Nova's feet; behind: the part of the picture (0..1 from its left edge) that stands behind her; ahead: how many
+ * metres in front of the panorama's camera she stands: far enough that her floor is seen at a normal angle, near
+ * enough that she stands in the room rather than in a wall, a piece of furniture painted on the floor or the sea.
  */
 export const NOVA_ROOMS = {
-  office: { height: 1.15, behind: 0.36 },
-  loft: { height: 1.6, behind: 0.6 },
-  neon: { height: 1.5, behind: 0.47 },
-  sunset: { height: 1.65, behind: 0.6 },
+  office: { height: 1.15, behind: 0.36, ahead: 2 },
+  loft: { height: 1.6, behind: 0.6, ahead: 2 },
+  neon: { height: 1.5, behind: 0.47, ahead: 2 },
+  sunset: { height: 1.65, behind: 0.6, ahead: 0.3 },
 } as const;
 export type Nova3DRoom = keyof typeof NOVA_ROOMS;
-const ROOM_CENTER = 2;
 /** Studio drive (Nova Studio page): beat clock, mouth shape from the music, routine and a short reaction. */
 export type Nova3DPerformance = {
   beat: number;
@@ -463,9 +464,7 @@ async function createScene(): Promise<Nova3DScene> {
   floor.position.y = 0.002;
   floor.visible = false;
   scene.add(floor);
-  // The studio's place (room()): a ground-projected panorama, so its floor lies level under Nova's feet. Nova stands
-  // ROOM_CENTER metres in front of where the panorama was taken: far enough that her floor is seen at a normal angle,
-  // near enough that she stands in the room rather than in a wall or piece of furniture painted on the floor.
+  // The studio's place (room()): a ground-projected panorama, so its floor lies level under Nova's feet.
   let place: { name: Nova3DRoom; sky: THREE.Mesh } | null = null, wanted: Nova3DRoom | null = null;
   async function room(name: Nova3DRoom | null) {
     wanted = name;
@@ -475,11 +474,11 @@ async function createScene(): Promise<Nova3DScene> {
       const map = await new THREE.TextureLoader().loadAsync(`/env/${name}.jpg`).catch(() => null);
       if (!map || wanted !== name) { map?.dispose(); return; }
       map.colorSpace = THREE.SRGBColorSpace;
-      const { height, behind } = NOVA_ROOMS[name];
+      const { height, behind, ahead } = NOVA_ROOMS[name];
       sky = new GroundedSkybox(map, height, 12, 64);
       // The picture is already tone-mapped; filmic tone mapping for the realistic models would grey it out.
       (sky.material as THREE.MeshBasicMaterial).toneMapped = false;
-      sky.position.set(0, height, ROOM_CENTER);
+      sky.position.set(0, height, ahead);
       sky.rotation.y = 2 * Math.PI * (behind - 0.25);
       sky.renderOrder = -1;
       sky.visible = size === "studio";

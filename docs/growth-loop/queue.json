@@ -80,7 +80,8 @@
       "commit": null,
       "shipped_on": null,
       "check_on": null,
-      "result": null
+      "result": null,
+      "approved_by_evgen": "2026-12-29"
     }
   ]
 }

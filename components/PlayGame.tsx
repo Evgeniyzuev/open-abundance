@@ -359,7 +359,7 @@ export default function PlayGame() {
           <h1>{PLAY_GAME_NAME[locale]}</h1>
           <p>{ui.intro}</p>
           <button type="button" className={s.primary} onClick={begin}>{ui.start}</button>
-          {locale === "ru" && <a href="/fork">Развилка · 12 выборов с Алиной</a>}
+          <a href="/fork">{locale === "ru" ? "Развилка · 12 выборов с Алиной" : "Fork · 12 choices with Alina (RU)"}</a>
           <small className={s.honest}>{ui.honest}</small>
         </section>
       ) : null}

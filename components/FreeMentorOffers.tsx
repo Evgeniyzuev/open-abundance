@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { MENTORS, MENTOR_KEYS } from "@/lib/mentors";
 import { trackProductEvent } from "@/lib/productAnalytics";
+import { useUserContext } from "@/components/UserProvider";
 
 /**
  * Free offers of the AI mentors in the Market (docs/mentors/SERVICE_FUNNEL.md): the free review of a situation. It is not a
@@ -10,9 +11,11 @@ import { trackProductEvent } from "@/lib/productAnalytics";
  * shown here: the mentor offers it personally after the review.
  */
 export default function FreeMentorOffers() {
+  const { locale } = useUserContext();
+  const ru = locale === "ru";
   return (
     <div className="free-mentor-offers">
-      <strong>Бесплатно</strong>
+      <strong>{ru ? "Бесплатно" : "Free"}</strong>
       <div className="free-mentor-grid">
         {MENTOR_KEYS.map((key) => {
           const mentor = MENTORS[key];
@@ -20,8 +23,8 @@ export default function FreeMentorOffers() {
             <Link key={key} className="free-mentor-tile" href={`${mentor.path}#chat`} onClick={() => trackProductEvent("free_review_tile_opened", { mentor: key })}>
               <img alt="" src={mentor.avatarUrl} />
               <span>
-                <strong>Разбор твоей ситуации</strong>
-                <small>{mentor.name.ru} · ИИ-наставник · бесплатно</small>
+                <strong>{ru ? "Разбор твоей ситуации" : "A look at your situation (RU)"}</strong>
+                <small>{ru ? `${mentor.name.ru} · ИИ-наставник · бесплатно` : `${mentor.name.en} · AI mentor · free`}</small>
               </span>
             </Link>
           );

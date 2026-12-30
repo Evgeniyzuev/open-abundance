@@ -41,7 +41,7 @@ import { calculateWishJourney, PRIMARY_WISH_CHANGED_EVENT, readPrimaryWish, type
 
 // «Тропа роста» in 3D (docs/IMMERSIVE_SCENES_PLAN.md): a separate variant opened from the map (and from the tasks page);
 // three.js loads only then.
-const IslandSceneHost = dynamic(() => import("@/components/IslandSceneHost"), { ssr: false, loading: () => <span role="status">Загружаем острова…</span> });
+const IslandSceneHost = dynamic(() => import("@/components/IslandSceneHost"), { ssr: false, loading: () => <span role="status">{pathUi("islandsLoading", typeof document === "undefined" ? "en" : document.documentElement.lang)}</span> });
 const TrailSceneHost = dynamic(() => import("@/components/TrailSceneHost"), { ssr: false });
 
 type PathChallenge = JourneyChallenge & {
@@ -121,7 +121,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     }).catch(() => undefined);
     return () => { alive = false; };
   }, [mapData, islandOwner]);
-  const points = useMemo(() => islandPoints(mapData?.islandWishes ?? [], rows ?? [], bloom), [rows, mapData, bloom]);
+  const points = useMemo(() => islandPoints(mapData?.islandWishes ?? [], rows ?? [], bloom, locale), [rows, mapData, bloom, locale]);
   const [trailOpen, setTrailOpen] = useState(false);
   const taskTakenOnTrail = useRef(false);
   const router = useRouter();
@@ -447,14 +447,14 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
               <Mountain size={16} aria-hidden="true" />{trailUi("open3d", locale)}
             </button>
           ) : null}
-          {locale === "ru" && userId && (
+          {userId && (
             <button type="button" className="path-trail-open" disabled={!rows || !mapData || !liveCore} onClick={() => setIslandOwner(userId)}>
-              <Sparkles size={16} aria-hidden="true" />Острова
+              <Sparkles size={16} aria-hidden="true" />{ui("islands")}
             </button>
           )}
         </div>
         {active && islandOwner && islandOwner === userId && liveCore && (
-          <IslandSceneHost level={liveCore.level} points={points}
+          <IslandSceneHost level={liveCore.level} points={points} locale={locale}
             onClose={() => setIslandOwner(null)}
             onOpen={(point) => {
               setIslandOwner(null);

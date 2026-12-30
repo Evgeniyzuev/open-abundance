@@ -1,4 +1,5 @@
 "use client";
+// ru-only-file: operator-only console, the operator reads Russian
 
 import { RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";

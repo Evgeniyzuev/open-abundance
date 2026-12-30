@@ -77,7 +77,7 @@ export function GuideArticle({ locale, guide }: { locale: GuideLocale; guide: Gu
         <header className="legal-document-header">
           <Link className="legal-home-link" href={startPath}>Open Abundance</Link>
           <Link className="legal-home-link" href={guideIndexPath(locale)}>{labels.allAnswers}</Link>
-          {locale === "ru" ? <Link className="legal-home-link" href="/why">Зачем OA</Link> : null}
+          <Link className="legal-home-link" href="/why">{locale === "ru" ? "Зачем OA" : "Why OA (RU)"}</Link>
         </header>
 
         <div className="legal-document-title">
@@ -110,6 +110,7 @@ export function GuideArticle({ locale, guide }: { locale: GuideLocale; guide: Gu
         {(guide.slug === "ii-i-izobilie" || guide.slug === "ai-abundance") && (
           <p><Link href={`/c/${FUTURE_SLUG}`}>{futureUi[communityLang(locale)].open}</Link></p>
         )}
+        {/* ru-only: this line belongs to the Russian guide ii-i-izobilie */}
         {guide.slug === "ii-i-izobilie" && <p><Link href="/why">Прочитать «Кому достанется пятница?»</Link></p>}
         <Link className="legal-primary-action" href={startPath}>{labels.start}</Link>
         <p>{labels.startNote}</p>

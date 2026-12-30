@@ -1,5 +1,6 @@
 import * as T from "three";
 import { worldRadius, slots } from "./sea.js";
+import { t } from "./lang.js";
 
 // One marker per shore. A crowded shore shares a marker, never a detail ID.
 export function arrange(points) {
@@ -41,7 +42,7 @@ export function personalMap(root, profile, islands, level, focus, reset) {
   for (const kind of ["wish", "task"]) {
     const items = profile.points.filter((p) => p.kind === kind);
     const select = document.createElement("select");
-    const label = kind === "wish" ? "♥ Желания" : "⚑ Задания";
+    const label = kind === "wish" ? t("♥ Желания", "♥ Wishes") : t("⚑ Задания", "⚑ Quests");
     select.setAttribute("aria-label", label);
     select.add(new Option(label + " · " + items.length, ""));
     select.disabled = !items.length;
@@ -122,48 +123,48 @@ export function personalMap(root, profile, islands, level, focus, reset) {
         m.pin.firstChild.textContent =
           (first.done ? "✓" : symbol(first)) +
           (m.items.length > 1 ? "+" + (m.items.length - 1) : "");
-        m.pin.setAttribute("aria-label", first.title + " · уровень " + m.level);
+        m.pin.setAttribute("aria-label", first.title + t(" · уровень ", " · level ") + m.level);
       }
       info.replaceChildren();
       const label = document.createElement("small"),
         title = document.createElement("h2"),
         hint = document.createElement("p");
-      label.textContent = "Core · уровень " + level;
+      label.textContent = t("Core · уровень ", "Core · level ") + level;
       title.textContent = selected
         ? selected.level
-          ? "Остров · уровень " + selected.level
-          : "Дом"
-        : "Мои острова";
+          ? t("Остров · уровень ", "Island · level ") + selected.level
+          : t("Дом", "Home")
+        : t("Мои острова", "My islands");
       hint.textContent =
-        "Чем дальше от Ядра, тем выше уровень. Выбери точку или найди цель в списке.";
-      next.textContent = selected ? "К обзору" : "Показать все точки";
+        t("Чем дальше от Ядра, тем выше уровень. Выбери точку или найди цель в списке.", "The farther from the Core, the higher the level. Pick a point or find a goal in the list.");
+      next.textContent = selected ? t("К обзору", "Overview") : t("Показать все точки", "Show all points");
       next.onclick = selected ? reset : () => focus(null, null);
       if (p) {
         label.textContent =
-          (p.kind === "wish" ? "Желание" : "Задание") + " · уровень " + p.level;
+          (p.kind === "wish" ? t("Желание", "Wish") : t("Задание", "Quest")) + t(" · уровень ", " · level ") + p.level;
         title.textContent = p.title;
         hint.textContent = p.done
           ? p.kind === "wish"
-            ? "Исполнено"
-            : "Выполнено"
+            ? t("Исполнено", "Fulfilled")
+            : t("Выполнено", "Done")
           : p.active
-            ? "Активное задание"
+            ? t("Активное задание", "Active quest")
             : p.level > level
-              ? "За границей света. Твой уровень Core — " + level + "."
+              ? t("За границей света. Твой уровень Core — ", "Beyond the light. Your Core level is ") + level + "."
               : p.restricted
-                ? "Проверь условия задания в карточке."
-                : "В радиусе твоего Ядра";
+                ? t("Проверь условия задания в карточке.", "Check the quest conditions in its card.")
+                : t("В радиусе твоего Ядра", "Within your Core's radius");
         next.textContent =
-          p.kind === "wish" ? "Открыть желание" : "Открыть задание";
+          p.kind === "wish" ? t("Открыть желание", "Open wish") : t("Открыть задание", "Open quest");
         next.onclick = () => profile.open(p);
       } else if (selected)
         hint.textContent =
           selected.level > level
-            ? "Свет достигнет берега на уровне " + selected.level + "."
-            : "Коснись цветка, гриба или местного жителя.";
+            ? t("Свет достигнет берега на уровне ", "The light reaches this shore at level ") + selected.level + "."
+            : t("Коснись цветка, гриба или местного жителя.", "Tap a flower, a mushroom or a local.");
       else if (!markers.length) {
-        hint.textContent = "Здесь появятся твои желания и задания.";
-        next.textContent = "К дому";
+        hint.textContent = t("Здесь появятся твои желания и задания.", "Your wishes and quests will appear here.");
+        next.textContent = t("К дому", "Go home");
         next.onclick = () => focus(islands[0]);
       }
       info.append(label, title, hint);
@@ -171,7 +172,7 @@ export function personalMap(root, profile, islands, level, focus, reset) {
         const close = document.createElement("button");
         close.className = "dismiss";
         close.textContent = "×";
-        close.setAttribute("aria-label", "Закрыть");
+        close.setAttribute("aria-label", t("Закрыть", "Close"));
         close.onclick = reset;
         info.append(close);
       }
@@ -180,7 +181,7 @@ export function personalMap(root, profile, islands, level, focus, reset) {
       event.hidden = count < 2;
       if (count > 1)
         event.textContent =
-          "На точке " + count + " · коснись ещё раз для переключения";
+          t("На точке ", "") + count + t(" · коснись ещё раз для переключения", " here · tap again to switch");
     },
     draw(camera, width, height, limit) {
       const used = [];

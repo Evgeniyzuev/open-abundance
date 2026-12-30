@@ -136,6 +136,12 @@ const row = (challengeId, status, daysAgo, isActive = false) => ({ challengeId, 
   const stalled = chooseQuestNudge(input([row("p1", "completed", 5), row("p2", "accepted", 3, true), row("side1", "declined", 4)]), [], NOW - 3600_000, NOW);
   assert.equal(stalled.key, "quest_stalled");
   assert.match(stalled.copy.en.title, /Main wish/);
+  {
+    const PAUSED = Date.parse("2027-01-02T12:00:00Z");
+    const shift = (r) => ({ ...r, updatedAt: r.updatedAt - NOW + PAUSED });
+    const pausedRows = [row("p1", "completed", 5), row("p2", "accepted", 3, true), row("side1", "declined", 4)].map(shift);
+    assert.equal(chooseQuestNudge(input(pausedRows), [], PAUSED - 3600_000, PAUSED), null, "stalled reminder paused 30.12.2026–06.01.2027");
+  }
 
   const comeback = chooseQuestNudge(input([row("p1", "completed", 10), row("p2", "accepted", 10, true), row("side1", "declined", 10)]), [], NOW - 8 * DAY, NOW);
   assert.equal(comeback.key, "quest_comeback");

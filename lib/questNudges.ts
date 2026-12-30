@@ -18,6 +18,8 @@ export type QuestNudgeKey = (typeof QUEST_NUDGE_KEYS)[number];
 
 export const QUEST_NUDGE_WEEK_LIMIT = 3;
 export const QUEST_STALLED_AFTER_MS = 2 * DAY_MS;
+/** Week-long pause of the stalled-quest reminder (30.12.2026): it moved people less than the control group 3 days in a row; compare after. */
+export const QUEST_STALLED_PAUSE = { from: Date.parse("2026-12-30T00:00:00Z"), until: Date.parse("2027-01-06T00:00:00Z") };
 export const QUEST_COMEBACK_AFTER_MS = 7 * DAY_MS;
 /** A quest that opened within this time is still news. */
 export const QUEST_UNLOCK_NEWS_MS = 3 * DAY_MS;
@@ -194,7 +196,8 @@ export function chooseQuestNudge(input: QuestNudgeInput, sends: QuestSend[], las
   }
 
   // 5. The active quest has not moved for two days. Once per quiet spell, no more often than every three days.
-  if (active && activeQuest && now - active.updatedAt >= QUEST_STALLED_AFTER_MS && now - lastCompletionAt >= QUEST_STALLED_AFTER_MS) {
+  const stalledPaused = now >= QUEST_STALLED_PAUSE.from && now < QUEST_STALLED_PAUSE.until;
+  if (!stalledPaused && active && activeQuest && now - active.updatedAt >= QUEST_STALLED_AFTER_MS && now - lastCompletionAt >= QUEST_STALLED_AFTER_MS) {
     const lastAsk = sends.filter((send) => send.step === "quest_stalled").reduce((latest, send) => Math.max(latest, send.at), 0);
     if (lastAsk < active.updatedAt || now - lastAsk >= 3 * DAY_MS) return nudge("quest_stalled", activeQuest);
   }

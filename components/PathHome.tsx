@@ -18,7 +18,6 @@ import WishOutcomeCheck from "@/components/WishOutcomeCheck";
 import NovaFindCard from "@/components/NovaFindCard";
 import ExplainToFriendCard from "@/components/ExplainToFriendCard";
 import CoordinatorAskCard from "@/components/CoordinatorAskCard";
-import FirstStepQuickCard from "@/components/FirstStepQuickCard";
 import { firstStepToFinish } from "@/lib/firstStepQuick";
 import TaskFeed from "@/components/TaskFeed";
 import { OPEN_TASK_FEED_EVENT } from "@/lib/taskFeed";
@@ -379,13 +378,12 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
   const walletHint = goal ? t(payable ? "mentor.payNow" : "mentor.payLater", {
     task: displayName(goal), amount: money.format(Number(goal.wallet_reward_amount))
   }) : undefined;
-  // GL-001: answer «Первый шаг» right here instead of finding it in the tasks tab.
+  // Whether «Первый шаг» is still open: gates ExplainToFriendCard (the GL-001 one-tap card was reverted 30.12).
   const firstStep = firstStepToFinish(rows);
 
   return (
     <section className="path-home" aria-label={ui("myWish")}>
       <CoordinatorAskCard active={active} />
-      {firstStep ? <FirstStepQuickCard challengeId={firstStep.id} onDone={() => void reloadRows()} /> : null}
       <ExplainToFriendCard ready={rows !== null && rows !== undefined && !firstStep} />
       <NovaFindCard active={active} />
       <FirstMoneyRoute active={active} refreshNonce={refreshNonce} onOpenScreen={onOpenScreen} onOpenWishes={onOpenWishes} />

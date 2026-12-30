@@ -24,6 +24,7 @@ export function islandPoints(
   wishes: IslandWish[],
   challenges: (JourneyChallenge & { user_challenge_active?: boolean | null })[],
   bloom: Record<string, number> = {},
+  locale = "ru",
 ): IslandPoint[] {
   const points: IslandPoint[] = wishes.map((wish) => ({
     ...wish,
@@ -34,10 +35,10 @@ export function islandPoints(
     points.push({
       id: row.id,
       title:
-        row.title?.ru ||
-        row.title?.en ||
+        row.title?.[locale] ||
+        (locale === "ru" ? row.title?.ru || row.title?.en : row.title?.en || row.title?.ru) ||
         Object.values(row.title ?? {}).find(Boolean) ||
-        "Задание",
+        (locale === "ru" ? "Задание" : "Quest"),
       kind: "task",
       level: Number(row.difficulty_level ?? 0),
       done: row.user_challenge_status === "completed",

@@ -154,7 +154,7 @@ type UiKey = "myWish" | "chooseWish" | "change" | "toGoal" | "next" | "nothing" 
   | "kind.goal" | "kind.wish" | "kind.caught" | "kind.own" | "kind.note" | "state.fog"
   | "cluster.path" | "cluster.calls" | "cluster.wishes" | "cluster.caught" | "cluster.own" | "cluster.notes"
   | "fog.path" | "fog.calls" | "fog.wishes" | "fog.caught" | "fog.own" | "fog.notes"
-  | "goWish" | "goPost" | "goNote" | "goExplore" | "mapAria" | "mapHint" | "zoomIn" | "zoomOut" | "resetView" | "expandMap" | "collapseMap" | "explored" | "kind.find" | "findTitle" | "findLocked" | "findReady" | "findOpen" | "findGoTask" | "findStep";
+  | "goWish" | "goPost" | "goNote" | "goExplore" | "mapAria" | "mapHint" | "zoomIn" | "zoomOut" | "resetView" | "expandMap" | "collapseMap" | "explored" | "kind.find" | "findTitle" | "findLocked" | "findReady" | "findOpen" | "findGoTask" | "findStep" | "islands" | "islandsLoading";
 
 const UI: Record<"ru" | "en", Record<UiKey, string>> = {
   ru: {
@@ -171,7 +171,8 @@ const UI: Record<"ru" | "en", Record<UiKey, string>> = {
     goWish: "Открыть желание", goPost: "Открыть", goNote: "К заметкам", goExplore: "Открыть место",
     mapAria: "Карта пути: желание в центре, тропа заданий и созвездия вокруг", mapHint: "Двигай пальцем, разводи двумя, чтобы приблизить и повернуть. Тапни звезду.",
     zoomIn: "Приблизить", zoomOut: "Отдалить", resetView: "Вернуть вид", expandMap: "На весь экран", collapseMap: "Свернуть карту", explored: "Исследовано {n} из {m}",
-    "kind.find": "Звезда дня", findTitle: "Находка в тумане", findLocked: "Сделай сегодня любое задание, и находка откроется.", findReady: "Задание сделано, находка ждёт.", findOpen: "Открыть находку", findGoTask: "К заданию", findStep: "Шаг на сегодня:"
+    "kind.find": "Звезда дня", findTitle: "Находка в тумане", findLocked: "Сделай сегодня любое задание, и находка откроется.", findReady: "Задание сделано, находка ждёт.", findOpen: "Открыть находку", findGoTask: "К заданию", findStep: "Шаг на сегодня:",
+    islands: "Острова", islandsLoading: "Загружаем острова…"
   },
   en: {
     myWish: "My wish", chooseWish: "Choose the wish you are walking to", change: "Change", toGoal: "{saved} of {target}",
@@ -187,7 +188,8 @@ const UI: Record<"ru" | "en", Record<UiKey, string>> = {
     goWish: "Open the wish", goPost: "Open", goNote: "To notes", goExplore: "Open the place",
     mapAria: "Path map: the wish in the centre, the quest trail and constellations around it", mapHint: "Drag to move, pinch to zoom and turn. Tap a star.",
     zoomIn: "Zoom in", zoomOut: "Zoom out", resetView: "Reset view", expandMap: "Full screen", collapseMap: "Close full screen", explored: "Explored {n} of {m}",
-    "kind.find": "Star of the day", findTitle: "A find in the fog", findLocked: "Do any task today and the find opens.", findReady: "Task done, the find is waiting.", findOpen: "Open the find", findGoTask: "To a task", findStep: "Step for today:"
+    "kind.find": "Star of the day", findTitle: "A find in the fog", findLocked: "Do any task today and the find opens.", findReady: "Task done, the find is waiting.", findOpen: "Open the find", findGoTask: "To a task", findStep: "Step for today:",
+    islands: "Islands", islandsLoading: "Loading the islands…"
   }
 };
 

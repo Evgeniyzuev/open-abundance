@@ -18,38 +18,40 @@ import {
 import { MAX_LEVEL, sea, slots, HOME_SIZE, band, worldRadius } from "./sea";
 import { wildlife } from "./wildlife";
 import { boat } from "./boat";
+import { setLang, t } from "./lang.js";
 
-const themes = [
+const themeList = () => [
   [
     "home",
-    "Дом",
-    "Собирай грибы и цветы касанием. Загляни в сундук или погладь монстрика.",
+    t("Дом", "Home"),
+    t("Собирай грибы и цветы касанием. Загляни в сундук или погладь монстрика.", "Tap mushrooms and flowers to collect them. Look into the chest or pet the little monster."),
   ],
   [
     "studio",
-    "Продать первую чашку",
-    "Сними чашку у окна и выбери кадр для объявления.",
+    t("Продать первую чашку", "Sell your first cup"),
+    t("Сними чашку у окна и выбери кадр для объявления.", "Take a photo of a cup by the window and pick a shot for the listing."),
   ],
   [
     "garden",
-    "Вырастить сад",
-    "Выбери одно растение для солнечного подоконника.",
+    t("Вырастить сад", "Grow a garden"),
+    t("Выбери одно растение для солнечного подоконника.", "Pick one plant for a sunny windowsill."),
   ],
-  ["forest", "Ночь у костра", "Пригласи друзей в поход на выходные."],
-  ["beach", "Отдых у океана", "Найди две даты для поездки и сравни цены."],
-  ["japan", "Увидеть сакуру", "Выбери город и узнай сроки цветения."],
-  ["harbor", "Выйти под парусом", "Найди вводное занятие в яхт-клубе."],
-  ["hills", "Покорить вершину", "Наметь первый пеший маршрут."],
-  ["stars", "Увидеть Сатурн", "Проверь расписание местной обсерватории."],
-  ["cafe", "Открыть кофейню", "Посчитай себестоимость одной чашки."],
-  ["forest", "Жить среди сосен", "Подбери три места для своего дома."],
-  ["lake", "Собрать близких", "Определи дату общего ужина."],
-  ["beach", "Научиться плавать", "Узнай, где проходят занятия для начинающих."],
-  ["hills", "Встретить рассвет в горах", "Выбери смотровую площадку."],
-  ["beach", "Путешествие вдоль берега", "Отметь три остановки на карте."],
-  ["stars", "Снять Млечный Путь", "Найди место без городской засветки."],
+  ["forest", t("Ночь у костра", "A night by the campfire"), t("Пригласи друзей в поход на выходные.", "Invite friends on a weekend hike.")],
+  ["beach", t("Отдых у океана", "A holiday by the ocean"), t("Найди две даты для поездки и сравни цены.", "Find two dates for the trip and compare prices.")],
+  ["japan", t("Увидеть сакуру", "See the cherry blossoms"), t("Выбери город и узнай сроки цветения.", "Pick a city and find out when they bloom.")],
+  ["harbor", t("Выйти под парусом", "Go sailing"), t("Найди вводное занятие в яхт-клубе.", "Find an intro lesson at a sailing club.")],
+  ["hills", t("Покорить вершину", "Climb a peak"), t("Наметь первый пеший маршрут.", "Plan your first hiking route.")],
+  ["stars", t("Увидеть Сатурн", "See Saturn"), t("Проверь расписание местной обсерватории.", "Check the schedule of a local observatory.")],
+  ["cafe", t("Открыть кофейню", "Open a coffee shop"), t("Посчитай себестоимость одной чашки.", "Work out what one cup costs to make.")],
+  ["forest", t("Жить среди сосен", "Live among the pines"), t("Подбери три места для своего дома.", "Pick three places for your home.")],
+  ["lake", t("Собрать близких", "Bring your loved ones together"), t("Определи дату общего ужина.", "Set a date for a family dinner.")],
+  ["beach", t("Научиться плавать", "Learn to swim"), t("Узнай, где проходят занятия для начинающих.", "Find out where beginner lessons are held.")],
+  ["hills", t("Встретить рассвет в горах", "Watch a sunrise in the mountains"), t("Выбери смотровую площадку.", "Pick a viewpoint.")],
+  ["beach", t("Путешествие вдоль берега", "A trip along the coast"), t("Отметь три остановки на карте.", "Mark three stops on the map.")],
+  ["stars", t("Снять Млечный Путь", "Photograph the Milky Way"), t("Найди место без городской засветки.", "Find a place away from city lights.")],
 ];
 function buildPlaces(max) {
+  const themes = themeList();
   return [
     themes[0],
     ...Array.from(
@@ -65,33 +67,34 @@ function buildPlaces(max) {
   ];
 }
 const vec = (...a) => new T.Vector3(...a);
-/** @param {HTMLElement} root @param {number} [initialLevel] @param {(() => void) | null} [onExit] @param {{points: import("../../lib/islandPoints").IslandPoint[],open:(point:import("../../lib/islandPoints").IslandPoint)=>void} | null} [profile] */
+/** @param {HTMLElement} root @param {number} [initialLevel] @param {(() => void) | null} [onExit] @param {{points: import("../../lib/islandPoints").IslandPoint[],locale?:string,open:(point:import("../../lib/islandPoints").IslandPoint)=>void} | null} [profile] */
 export function mountIslands(
   root,
   initialLevel = 1,
   onExit = null,
   profile = null,
 ) {
+  setLang(profile?.locale ?? "ru");
   const max = profile
     ? Math.max(MAX_LEVEL, initialLevel, ...profile.points.map((p) => p.level))
     : MAX_LEVEL;
   const places = buildPlaces(max);
   const exit = onExit
-    ? '<button class="glass" data-exit aria-label="Вернуться на Путь">‹ Путь</button>'
-    : '<b class="glass">Острова</b>';
+    ? `<button class="glass" data-exit aria-label="${t("Вернуться на Путь", "Back to Path")}">‹ ${t("Путь", "Path")}</button>`
+    : `<b class="glass">${t("Острова", "Islands")}</b>`;
   const { tier, pixelRatio, reduced } = worldQuality();
   let renderer;
   try {
     renderer = new T.WebGLRenderer({ antialias: tier !== "low", alpha: true });
   } catch {
-    root.innerHTML = `<header>${exit}</header><section class="dock glass">Для карты нужен WebGL 2. Открой страницу в Safari или Chrome с аппаратным ускорением.</section>`;
+    root.innerHTML = `<header>${exit}</header><section class="dock glass">${t("Для карты нужен WebGL 2. Открой страницу в Safari или Chrome с аппаратным ускорением.", "The map needs WebGL 2. Open the page in Safari or Chrome with hardware acceleration.")}</section>`;
     if (onExit) root.querySelector("[data-exit]").onclick = onExit;
     return;
   }
   root.innerHTML = `<div class="markers"></div>
- <header>${exit}<button class="glass" data-night aria-label="Ночной режим" aria-pressed="false">☾</button><button class="glass" data-home aria-label="Вернуться к Ядру"><span class="sun"></span><span id="rank"></span></button></header>
- <aside><button class="glass" data-reset aria-label="Центрировать камеру и вернуть панели" title="Центрировать камеру и вернуть панели">⛶</button><div class="zoom glass"><button aria-label="Приблизить" data-in>+</button><button aria-label="Отдалить" data-out>−</button></div></aside>
- <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>Уровень</b><input type="range" min="1" max="${MAX_LEVEL}" value="1" aria-label="Демонстрационный уровень Ядра"><b id="num"></b></div><div class="event"></div><button class="next"></button></section>`;
+ <header>${exit}<button class="glass" data-night aria-label="${t("Ночной режим", "Night mode")}" aria-pressed="false">☾</button><button class="glass" data-home aria-label="${t("Вернуться к Ядру", "Back to the Core")}"><span class="sun"></span><span id="rank"></span></button></header>
+ <aside><button class="glass" data-reset aria-label="${t("Центрировать камеру и вернуть панели", "Center the camera and bring back the panels")}" title="${t("Центрировать камеру и вернуть панели", "Center the camera and bring back the panels")}">⛶</button><div class="zoom glass"><button aria-label="${t("Приблизить", "Zoom in")}" data-in>+</button><button aria-label="${t("Отдалить", "Zoom out")}" data-out>−</button></div></aside>
+ <section class="dock glass"><div class="info" aria-live="polite"></div><div class="range"><b>${t("Уровень", "Level")}</b><input type="range" min="1" max="${MAX_LEVEL}" value="1" aria-label="${t("Демонстрационный уровень Ядра", "Demo Core level")}"><b id="num"></b></div><div class="event"></div><button class="next"></button></section>`;
   const $ = (s) => root.querySelector(s),
     canvas = renderer.domElement;
   if (onExit) $("[data-exit]").onclick = onExit;
@@ -312,20 +315,20 @@ export function mountIslands(
             : coast || snow
               ? 1
               : 0,
-      friend: ["Листик", "Капля", "Снежок"][species],
+      friend: [t("Листик", "Leafy"), t("Капля", "Droplet"), t("Снежок", "Snowball")][species],
       biome: snow
-        ? "Высокогорье"
+        ? t("Высокогорье", "Highlands")
         : kind === "harbor"
-          ? "Гавань"
+          ? t("Гавань", "Harbor")
           : coast
-            ? "Тропики"
+            ? t("Тропики", "Tropics")
             : kind === "japan"
-              ? "Сакура"
+              ? t("Сакура", "Sakura")
               : kind === "hills"
-                ? "Холмы"
+                ? t("Холмы", "Hills")
                 : kind === "lake"
-                  ? "Озеро"
-                  : "Лес",
+                  ? t("Озеро", "Lake")
+                  : t("Лес", "Forest"),
 
       level,
       name,
@@ -501,7 +504,7 @@ export function mountIslands(
       return;
     }
     const count = islands.filter((x) => x.level > 0 && x.level <= level).length;
-    $("#rank").textContent = "Радиус " + level;
+    $("#rank").textContent = t("Радиус ", "Radius ") + level;
 
     $("#num").textContent = level + " / " + MAX_LEVEL;
     $("input").value = level;
@@ -509,36 +512,38 @@ export function mountIslands(
     const upcoming = level < MAX_LEVEL ? level + 1 : null;
     const title = selected
       ? locked
-        ? "Остров в тумане"
+        ? t("Остров в тумане", "Island in the fog")
         : selected.name
       : level < 3
-        ? "Домашний остров · " + level + " из 3"
-        : "Открыто · " + count + " из " + (islands.length - 1);
-    const progress = districts[level - 21] ?? stages[stageAt(level)][1];
+        ? t("Домашний остров · ", "Home island · ") + level + t(" из 3", " of 3")
+        : t("Открыто · ", "Open · ") + count + t(" из ", " of ") + (islands.length - 1);
+    const district = districts[level - 21];
+    const stage = stages[stageAt(level)];
+    const progress = district ? t(...district) : t(stage[1], stage[2]);
     const event = $(".event");
     event.hidden = !!locked;
     const place = selected ?? islands[0];
-    const gift = ["Сад", "Скамейка с фонарём", "Лавка", "Пагода"][place.reward];
+    const gift = [t("Сад", "Garden"), t("Скамейка с фонарём", "Bench with a lantern"), t("Лавка", "Shop"), t("Пагода", "Pagoda")][place.reward];
     event.textContent = selected
       ? [
           place.biome,
           place.friend + (place.met ? " ✓" : ""),
-          finds.has(place) ? gift + " ✓" : "Найди сундук",
+          finds.has(place) ? gift + " ✓" : t("Найди сундук", "Find the chest"),
         ].join(" · ")
-      : "Нажми «Радиус», чтобы рассмотреть дом";
+      : t("Нажми «Радиус», чтобы рассмотреть дом", "Tap «Radius» to look at your home");
     const hint =
       night && (!selected || !selected.level)
-        ? "Лепестки закрыты. Ядро продолжает работать, пока город отдыхает."
+        ? t("Лепестки закрыты. Ядро продолжает работать, пока город отдыхает.", "The petals are closed. The Core keeps working while the town rests.")
         : selected
           ? locked
-            ? "Свет Ядра достигнет острова на уровне " + selected.level + "."
+            ? t("Свет Ядра достигнет острова на уровне ", "The Core's light reaches this island at level ") + selected.level + "."
             : selected.desc
           : level < 3
-            ? "Расширяй свет, чтобы открыть берег и увидеть соседние острова."
-            : "Выбери остров, открой сундук и коснись местного жителя.";
+            ? t("Расширяй свет, чтобы открыть берег и увидеть соседние острова.", "Spread the light to open the shore and see the neighbouring islands.")
+            : t("Выбери остров, открой сундук и коснись местного жителя.", "Pick an island, open the chest and tap a local.");
     $(".info").scrollTop = 0;
     $(".info").innerHTML =
-      `<small>Демо · ${progress}</small><h2>` +
+      `<small>${t("Демо", "Demo")} · ${progress}</small><h2>` +
       title +
       "</h2><p>" +
       hint +
@@ -547,24 +552,24 @@ export function mountIslands(
       const close = document.createElement("button");
       close.className = "dismiss";
       close.textContent = "×";
-      close.setAttribute("aria-label", "Закрыть");
+      close.setAttribute("aria-label", t("Закрыть", "Close"));
       close.onclick = reset;
       $(".info").append(close);
     }
     $(".next").textContent = locked
-      ? "Рассеять туман · уровень " + selected.level
+      ? t("Рассеять туман · уровень ", "Clear the fog · level ") + selected.level
       : selected
-        ? "К обзору островов"
+        ? t("К обзору островов", "Back to all islands")
         : upcoming
-          ? "Расширить свет · уровень " + upcoming
-          : "Начать заново";
+          ? t("Расширить свет · уровень ", "Spread the light · level ") + upcoming
+          : t("Начать заново", "Start over");
     for (const item of islands) {
       const hidden = item.level > level;
       item.pin.className =
         "pin" + (hidden ? " lock" : "") + (selected === item ? " chosen" : "");
       item.pin.setAttribute(
         "aria-label",
-        hidden ? "Остров на уровне " + item.level : item.name,
+        hidden ? t("Остров на уровне ", "Island at level ") + item.level : item.name,
       );
     }
     resize();
@@ -665,11 +670,11 @@ export function mountIslands(
         refresh();
         $(".info p").textContent =
           island.friend +
-          " теперь твой друг! " +
+          t(" теперь твой друг! ", " is your friend now! ") +
           (island.level === 3
             ? finds.has(island)
-              ? "Берег соединился с домом."
-              : "Открой сундук, чтобы соединить берега."
+              ? t("Берег соединился с домом.", "The shore is now linked to your home.")
+              : t("Открой сундук, чтобы соединить берега.", "Open the chest to link the shores.")
             : "");
       }
       if (interaction === "chest") {
@@ -678,15 +683,15 @@ export function mountIslands(
           island.pin.querySelector("i").textContent = "✓";
           refresh();
           $(".info p").textContent =
-            "Найден кристалл! " +
+            t("Найден кристалл! ", "Crystal found! ") +
             [
-              "Здесь вырос сад.",
-              "У берега появилась скамейка с фонарём.",
-              "Здесь открылась лавка.",
-              "Среди сакур появилась пагода.",
+              t("Здесь вырос сад.", "A garden grew here."),
+              t("У берега появилась скамейка с фонарём.", "A bench with a lantern appeared by the shore."),
+              t("Здесь открылась лавка.", "A shop opened here."),
+              t("Среди сакур появилась пагода.", "A pagoda appeared among the cherry trees."),
             ][island.reward] +
             (island.level === 3 && !island.met
-              ? " Коснись жителя, чтобы соединить берега."
+              ? t(" Коснись жителя, чтобы соединить берега.", " Tap the local to link the shores.")
               : "");
         }
       }

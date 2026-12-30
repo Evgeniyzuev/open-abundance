@@ -35,20 +35,20 @@ export const growthFactor = (level) => 1 + 0.2 * (level - 1);
 export const floorsAt = (level) => (level < 9 ? 1 : level < 15 ? 2 : 3);
 const metre = 0.36;
 export const stages = [
-  [1, "Шалаш"],
-  [2, "Палатка"],
-  [3, "Бытовка"],
-  [4, "Избушка"],
-  [5, "Хижина"],
-  [6, "Коттедж"],
-  [7, "Веранда"],
-  [8, "Мастерская"],
-  [9, "Второй этаж"],
-  [11, "Зимний сад"],
-  [13, "Башенка"],
-  [15, "Особняк"],
-  [18, "Бельведер"],
-  [20, "Усадьба"],
+  [1, "Шалаш", "Hut"],
+  [2, "Палатка", "Tent"],
+  [3, "Бытовка", "Cabin"],
+  [4, "Избушка", "Log cabin"],
+  [5, "Хижина", "Lodge"],
+  [6, "Коттедж", "Cottage"],
+  [7, "Веранда", "Veranda"],
+  [8, "Мастерская", "Workshop"],
+  [9, "Второй этаж", "Second floor"],
+  [11, "Зимний сад", "Winter garden"],
+  [13, "Башенка", "Turret"],
+  [15, "Особняк", "Mansion"],
+  [18, "Бельведер", "Belvedere"],
+  [20, "Усадьба", "Estate"],
 ];
 export const stageAt = (level) => stages.findLastIndex(([n]) => level >= n);
 function shelter(stage, box, column) {
@@ -243,16 +243,16 @@ function residence(stage) {
   });
 }
 export const districts = [
-  "Поселение",
-  "Площадь",
-  "Пристань",
-  "Парусная гавань",
-  "Сады",
-  "Город",
-  "Воздушный порт",
-  "Обсерватория",
-  "Небоскрёбы",
-  "Город будущего",
+  ["Поселение", "Settlement"],
+  ["Площадь", "Square"],
+  ["Пристань", "Pier"],
+  ["Парусная гавань", "Sailing harbor"],
+  ["Сады", "Gardens"],
+  ["Город", "Town"],
+  ["Воздушный порт", "Airport"],
+  ["Обсерватория", "Observatory"],
+  ["Небоскрёбы", "Skyscrapers"],
+  ["Город будущего", "City of the future"],
 ];
 
 function buildCity(home, add) {

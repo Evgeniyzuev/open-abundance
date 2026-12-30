@@ -1,3 +1,4 @@
+// ru-only-file: the mentors' pages /alina and /mark are in Russian only for now
 import { loadMentorCore } from "@/lib/mentorCoreServer";
 import { MentorPortrait } from "./ProfilePortrait";
 import { MentorGrowth } from "./ProfileGrowth";

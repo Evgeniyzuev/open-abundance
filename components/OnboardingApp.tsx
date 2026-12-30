@@ -594,7 +594,7 @@ function OnboardingApp({
               {inviter ? <InviterPathCard text={onboardingText(onboardingContent.guest.invitedBy, locale).replace("{name}", inviter)} path={inviterPath} locale={locale} /> : null}
             </div>
             <a className="oa-why-link" href="/why" target="_blank" rel="noopener">{t("why.open")}</a>
-            {locale === "ru" && <a className="oa-why-link" href="/duo">{duoRu.entry}</a>}
+            <a className="oa-why-link" href="/duo">{locale === "ru" ? duoRu.entry : "How well do you know me? · A game for two (RU)"}</a>
             <FirstStepQuest
               art={GUEST_QUEST_ART}
               guest

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/verify-locale-gates.mjs && next build",
     "start": "next start",
     "lint": "next lint",
     "analytics:daily": "node --experimental-strip-types scripts/daily-analytics.mjs",
@@ -169,6 +169,7 @@
     "test:first-screen": "node --experimental-strip-types scripts/verify-first-screen.mjs",
     "test:google-direct": "node --experimental-strip-types scripts/verify-google-direct.mjs",
     "test:play-game": "node --experimental-strip-types scripts/verify-play-game.mjs",
+    "test:locale-gates": "node scripts/verify-locale-gates.mjs",
     "test:wishmap-share": "node --experimental-strip-types scripts/verify-wishmap-share.mjs"
   },
   "dependencies": {

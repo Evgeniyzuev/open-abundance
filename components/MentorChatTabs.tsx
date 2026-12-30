@@ -1,4 +1,5 @@
 "use client";
+// ru-only-file: the mentors' pages /alina and /mark are in Russian only for now
 
 import { useState } from "react";
 import AlinaChat from "@/components/AlinaChat";

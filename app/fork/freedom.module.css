@@ -1,0 +1,133 @@
+.story {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  border: none;
+  margin: auto;
+  width: min(100%, 560px);
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100%;
+  color: #fffaf0;
+  background: #09252e;
+  overscroll-behavior: contain;
+}
+.story::backdrop {
+  background: #061d23ef;
+}
+.frame {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: no-repeat center top / cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .art {
+    animation: reveal 650ms ease-out;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: max(16px, env(safe-area-inset-top)) 16px 48px;
+  background: linear-gradient(#00172099, transparent);
+}
+.story .top span {
+  white-space: nowrap;
+  text-shadow: 0 1px 5px #00181d;
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.frame button,
+.frame a {
+  font: inherit;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  border: 1px solid #fff6;
+  background: #08242bc9;
+  width: 100%;
+  cursor: pointer;
+  border-radius: 17px;
+  padding: 12px;
+  text-decoration: none;
+  margin: 0;
+}
+.story .top button {
+  flex: 0 0 44px;
+  background: #08242bc9;
+  border: 1px solid #fff6;
+  margin: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+}
+.frame button:focus-visible,
+.frame a:focus-visible {
+  outline: 3px solid #ffdc93;
+  outline-offset: 2px;
+}
+.frame button.gold {
+  color: #153135;
+  background: #ffdc93;
+  border-color: transparent;
+}
+.body {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding: max(110px, 17dvh) clamp(18px, 6vw, 34px) max(24px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #051e29ea max(105px, 16dvh), #051e29 100%);
+}
+.frame .body h2 {
+  font:
+    normal clamp(26px, 6.8vw, 36px)/1.13 Georgia,
+    serif;
+  margin: 0 0 10px;
+  text-wrap: balance;
+}
+.frame .body p {
+  font-size: 18px;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.frame .body small {
+  opacity: 1;
+  color: #ffe5b6;
+  margin: 0;
+}
+.frame .body textarea {
+  display: block;
+  box-sizing: border-box;
+  margin-top: 8px;
+  resize: vertical;
+}
+@media (max-height: 620px) {
+  .top {
+    padding-bottom: 8px;
+  }
+  .frame .body {
+    padding-top: 72px;
+  }
+}

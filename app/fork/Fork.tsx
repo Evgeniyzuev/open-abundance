@@ -9,6 +9,8 @@ import { loadMyInviteCode, withInviteCode } from "@/lib/myInviteCode";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { forkRu as ui, mornings, trials } from "@/lib/messages/fork";
 import type { Trait } from "@/lib/playGame";
+import Freedom from "./Freedom";
+import { freedom } from "@/lib/messages/freedom";
 import s from "./fork.module.css";
 
 const KEY = "oa.fork.v1";
@@ -77,6 +79,7 @@ export default function Fork() {
   const [saved, setSaved] = useState("");
   const [code, setCode] = useState("");
   const [ready, setReady] = useState(false);
+  const [story, setStory] = useState(false);
   const [preview, setPreview] = useState<"intro" | "menu" | Trait>("intro");
   const [started, setStarted] = useState(false);
   const [url, setUrl] = useState("");
@@ -92,6 +95,7 @@ export default function Fork() {
 
   useEffect(() => {
     let active = true;
+    if (location.hash === "#freedom") setStory(true);
     const link = new URL("/fork", location.origin).href;
     setUrl(link);
     const params = new URLSearchParams(location.search);
@@ -223,8 +227,13 @@ export default function Fork() {
     }
   }
 
+  const openDay = <button className={s.storyEntry} onClick={() => setStory(true)}>{freedom.entry} →</button>;
   return (
     <main className={s.page} lang="ru">
+      {story && <Freedom account={account} url={url} close={() => {
+        setStory(false);
+        if (location.hash === "#freedom") history.replaceState(history.state, "", location.pathname + location.search);
+      }} />}
       <header>
         <a href="/">Open Abundance</a>
         <a href="/duo">{duoRu.brand} ↗</a>
@@ -237,7 +246,8 @@ export default function Fork() {
               <small>{ui.monday}</small>
               <h1>{ui.title}</h1>
               <p>{ui.intro}</p>
-              <button onClick={() => setPreview("menu")}>{ui.short} →</button>
+              {openDay}
+              <button className={s.outline} onClick={() => setPreview("menu")}>{ui.short} →</button>
               <button className={s.outline} disabled={!ready} onClick={() => choose("")}>{ui.full}</button>
               <p>{ui.hint}</p>
             </div>
@@ -288,6 +298,7 @@ export default function Fork() {
             <p>{result.reading}</p>
             <small>Это подсказка для размышления. Решать, что тебе подходит, только тебе.</small>
           </section>
+          {openDay}
           <Pair first={result.first} second={result.second} />
           <section>
             <h2>Три версии будущего</h2>

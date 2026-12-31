@@ -33,3 +33,101 @@ test("guest can try a morning privately and then take the original route", async
   expect(await saved()).toEqual("0".repeat(12));
   expect(await fits()).toBe(true);
 });
+
+test("freedom story keeps decisions private and leaves the route intact", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /\/api\/(wishes|ai)\b/.test(r.url())) writes.push(r.url());
+  });
+  await page.addInitScript(() => localStorage.setItem("oa.fork.v1", "012"));
+  await page.goto("/fork#freedom", { waitUntil: "domcontentloaded" });
+  const story = page.getByRole("dialog");
+  const click = (name: string) => story.getByRole("button", { name, exact: true }).click();
+  await expect(story).toBeVisible();
+  await expect(story.locator("audio")).toHaveJSProperty("paused", true);
+  await click("Включить музыку");
+  await expect(story.locator("audio")).toHaveJSProperty("paused", false);
+  await click("Выключить музыку");
+  await click("Дальше →");
+  await click("Создать что-то своё");
+  await expect(story.getByText(/Первая попытка/)).toBeVisible();
+  await click("Назад");
+  await click("Пойти куда потянет");
+  await click("Дальше →");
+  await click("Кого-то близкого");
+  await click("Дальше →");
+  await click("Не моё");
+  await expect(story.getByRole("textbox")).toHaveCount(0);
+  await click("Попробовать другой вариант");
+  await click("Создать что-то своё");
+  await click("Дальше →");
+  await click("Побыть наедине с собой");
+  await click("Дальше →");
+  await click("Хочу попробовать");
+  await expect(story.getByRole("textbox")).toHaveValue(/самостоятельно/);
+  await story.getByRole("textbox").fill("Снять маленький фильм");
+  await click("Подготовить вопрос Нове");
+  await expect(story.getByText(/Снять маленький фильм\. Предложи/)).toBeVisible();
+  expect(await story.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await click("Закрыть историю");
+  await expect(story).toHaveCount(0);
+  await expect(page.getByRole("progressbar")).toHaveAttribute("value", "4");
+  expect(await page.evaluate(() => localStorage.getItem("oa.fork.v1"))).toBe("012");
+  expect(writes).toEqual([]);
+});
+
+test("signed-in story submits only the confirmed private title", async ({ page }) => {
+  test.skip(!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, "Requires a build with the Supabase browser client");
+  const project = new URL(
+    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://bsikxrsguwketlloflgi.supabase.co",
+  ).hostname.split(".")[0];
+  const requests: unknown[] = [];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/*.supabase.co/**", (route) => route.abort());
+  await page.route("**/api/**", async (route) => {
+    if (new URL(route.request().url()).pathname === "/api/wishes") {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({ json: { wish: { id: "local-test" } } });
+    } else await route.fulfill({ json: {} });
+  });
+  await page.addInitScript(
+    (key) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          access_token: "mock",
+          refresh_token: "mock",
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: "local-test", user_metadata: {} },
+        }),
+      );
+    },
+    "sb-" + project + "-auth-token",
+  );
+  await page.goto("/fork", { waitUntil: "domcontentloaded" });
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("button", { name: "12 выборов с Алиной" })).toBeEnabled();
+  await click("Примерить свободный день →");
+  await click("Дальше →");
+  await click("Никуда не спешить");
+  await click("Дальше →");
+  await click("Решить по ходу дня");
+  await click("Дальше →");
+  await click("Оставить как желание");
+  await page.getByRole("textbox").fill("Тихое утро");
+  expect(requests).toEqual([]);
+  await click("Сохранить в мои желания · лично");
+  await expect(page.getByRole("button", { name: "Сохранено в личных желаниях" })).toBeDisabled();
+  expect(requests).toEqual([{ title: "Тихое утро", visibility: "private", publishToFeed: false }]);
+});
+
+test("story controls leave the scene counter on one line on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/fork#freedom", { waitUntil: "domcontentloaded" });
+  const story = page.getByRole("dialog");
+  await expect(story.getByRole("button", { name: "Закрыть историю" })).toHaveCSS("width", "44px");
+  const counter = story.getByText("1 / 6", { exact: true });
+  await expect(counter).toHaveCSS("white-space", "nowrap");
+  expect(await counter.evaluate(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true);
+});

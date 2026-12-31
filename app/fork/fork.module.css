@@ -208,3 +208,8 @@
   padding: 10px;
   min-height: 44px;
 }
+.page button.storyEntry {
+  margin-bottom:10px;
+  color:#113438;
+  background:linear-gradient(110deg,#ffdf94,#ffcb93);
+}

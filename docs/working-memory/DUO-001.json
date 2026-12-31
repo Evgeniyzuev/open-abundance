@@ -1,10 +1,10 @@
 {
   "id": "DUO-001",
-  "revision": 2,
-  "updated": "2026-12-28T17:10:30.127Z",
+  "revision": 3,
+  "updated": "2026-12-31T09:42:50.689Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "Between Us has optional notes and signatures, six preset social previews, local photo cards and a reply envelope. V1 links remain readable.",
-  "next": "Verify Telegram and iOS share behavior, then observe return and role reversal without collecting personal notes.",
-  "evidence": "scripts/verify-duo.mjs"
+  "finding": "Draft Alina v2 link verified at 375px. Local capture observed friend start, finish, author start. No recorded duo events from Dec 28 to Dec 31 09:40 UTC. No outreach.",
+  "next": "Verify live event receipt with a volunteer. Distinguish hero demo from human replies before distribution, check handoff to a third player.",
+  "evidence": "docs/LIFE_LOOP_PLAN.md"
 }

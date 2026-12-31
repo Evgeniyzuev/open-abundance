@@ -2,13 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Music, VolumeX, X, ChevronLeft } from "lucide-react";
-import { days, freedom as ui } from "@/lib/messages/freedom";
+import { boat, boats, additions, tinySteps, days, freedom as ui } from "@/lib/messages/freedom";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import s from "./freedom.module.css";
 
-type Reply = "yes" | "keep" | "no" | "unsure";
+import { storyOrder, type Reply } from "@/lib/storyRoute";
 
-export default function Freedom({ account, url, close }: { account: string; url: string; close: () => void }) {
+export default function Freedom({
+  account,
+  url,
+  close,
+  direct,
+  route,
+}: {
+  direct: boolean;
+  route: Parameters<typeof storyOrder>[2];
+  account: string;
+  url: string;
+  close: () => void;
+}) {
   const box = useRef<HTMLDialogElement>(null);
   const player = useRef<HTMLAudioElement>(null);
   const [sound, setSound] = useState(false);
@@ -21,8 +33,29 @@ export default function Freedom({ account, url, close }: { account: string; url:
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string[]>([]);
-  const day = days[choice];
-  const image = [0, 1, day.image, 2, 3, 3][page];
+  const [chapter, setChapter] = useState(direct);
+  const [previous, setPrevious] = useState<{ reply: Reply; wish: string } | null>(null);
+  const [branch, setBranch] = useState(0);
+  const [take, setTake] = useState(0);
+  const day = chapter ? boats[branch] : days[choice];
+  const order = chapter ? storyOrder(choice, previous?.reply ?? null, route) : [0, 1, 2];
+  const text = chapter ? boat : ui;
+  const action = chapter
+    ? take === 2
+      ? day.pair
+      : day.action + " " + tinySteps[take]
+    : company === "together"
+      ? day.pair
+      : day.action;
+  function back() {
+    if (chapter && !page && previous) {
+      setChapter(false);
+      go(5);
+      setWish(previous.wish);
+      setReply(previous.reply);
+    } else go(reply ? page : page - 1);
+  }
+  const image = chapter ? [0, 0, day.image, day.image, 3, 3][page] : [0, 1, day.image, 2, 3, 3][page];
   const prompt = [wish.trim(), ui.prompt].join(". ");
   useEffect(() => {
     const dialog = box.current!;
@@ -92,7 +125,7 @@ export default function Freedom({ account, url, close }: { account: string; url:
   return (
     <dialog
       ref={box}
-      aria-label={ui.title}
+      aria-label={text.title}
       className={s.story}
       onCancel={(e) => {
         e.preventDefault();
@@ -100,13 +133,13 @@ export default function Freedom({ account, url, close }: { account: string; url:
       }}
     >
       <div className={s.frame}>
-        <div key={page} className={s.art} style={{ backgroundImage: "url(/fork/day-" + image + ".webp)" }} />
+        <div
+          key={page}
+          className={s.art}
+          style={{ backgroundImage: "url(/fork/" + (chapter ? "boat-" : "day-") + image + ".webp)" }}
+        />
         <div className={s.top}>
-          <button
-            disabled={busy || (!page && !reply)}
-            aria-label={ui.back}
-            onClick={() => go(reply ? page : page - 1)}
-          >
+          <button disabled={busy || (!page && !(chapter && previous))} aria-label={ui.back} onClick={back}>
             <ChevronLeft />
           </button>
           <span>{page + 1} / 6</span>
@@ -139,23 +172,24 @@ export default function Freedom({ account, url, close }: { account: string; url:
         <div className={s.body} aria-live="polite">
           {page === 0 && (
             <>
-              <small>{ui.intro}</small>
-              <h2>{ui.title}</h2>
-              <p>{ui.morning}</p>
+              <small>{text.intro}</small>
+              <h2>{text.title}</h2>
+              <p>{chapter ? boat[previous?.reply === "no" ? "open" : company] : ui.morning}</p>
             </>
           )}
           {page === 1 && (
             <>
-              <h2>{ui.start}</h2>
-              {days.map((d, i) => (
+              <h2>{text.start}</h2>
+              {order.map((i) => (
                 <button
-                  key={d.label}
+                  key={(chapter ? boats : days)[i].label}
                   onClick={() => {
-                    setChoice(i);
+                    if (chapter) setBranch(i);
+                    else setChoice(i);
                     go(2);
                   }}
                 >
-                  {d.label}
+                  {(chapter ? boats : days)[i].label}
                 </button>
               ))}
             </>
@@ -166,7 +200,24 @@ export default function Freedom({ account, url, close }: { account: string; url:
               <h2>{day.moment}</h2>
             </>
           )}
-          {page === 3 && (
+          {page === 3 && chapter && (
+            <>
+              <h2>{boat.question}</h2>
+              {boat.answers.map((answer, i) => (
+                <button
+                  key={answer}
+                  onClick={() => {
+                    setTake(i);
+                    setWish(day.wish + additions[i]);
+                    go(4);
+                  }}
+                >
+                  {answer}
+                </button>
+              ))}
+            </>
+          )}
+          {page === 3 && !chapter && (
             <>
               <h2>{ui.company}</h2>
               {(["solo", "together", "open"] as const).map((key) => (
@@ -185,8 +236,12 @@ export default function Freedom({ account, url, close }: { account: string; url:
           )}
           {page === 4 && (
             <>
-              <small>{ui.evening}</small>
-              <h2>{ui[(company + "Text") as "soloText" | "togetherText" | "openText"]}</h2>
+              <small>{text.evening}</small>
+              <h2>
+                {chapter
+                  ? boats[branch].endings[take]
+                  : ui[(company + "Text") as "soloText" | "togetherText" | "openText"]}
+              </h2>
             </>
           )}
           {[0, 2, 4].includes(page) && (
@@ -196,7 +251,7 @@ export default function Freedom({ account, url, close }: { account: string; url:
           )}
           {page === 5 && !reply && (
             <>
-              <h2>{ui.ask}</h2>
+              <h2>{text.ask}</h2>
               {(["yes", "keep", "unsure", "no"] as const).map((key) => (
                 <button
                   className={key === "yes" ? s.gold : undefined}
@@ -213,7 +268,7 @@ export default function Freedom({ account, url, close }: { account: string; url:
           )}
           {(reply === "no" || reply === "unsure") && (
             <>
-              <h2>{reply === "no" ? ui.skip : ui.wait}</h2>
+              <h2>{reply === "no" ? text.skip : text.wait}</h2>
               <button onClick={() => go(1)}>{ui.rethink}</button>
             </>
           )}
@@ -222,7 +277,7 @@ export default function Freedom({ account, url, close }: { account: string; url:
               {reply === "yes" && (
                 <>
                   <small>{ui.step}</small>
-                  <p>{company === "together" ? day.pair : day.action}</p>
+                  <p>{action}</p>
                 </>
               )}
               <label>
@@ -261,6 +316,19 @@ export default function Freedom({ account, url, close }: { account: string; url:
                 </>
               )}
             </>
+          )}
+          {!chapter && reply && (
+            <button
+              className={s.gold}
+              disabled={busy}
+              onClick={() => {
+                setPrevious({ reply, wish });
+                setChapter(true);
+                go(0);
+              }}
+            >
+              {boat.next}
+            </button>
           )}
           {notice && <p role="status">{notice}</p>}
           {reply && (

@@ -131,3 +131,41 @@ test("story controls leave the scene counter on one line on a narrow phone", asy
   await expect(counter).toHaveCSS("white-space", "nowrap");
   expect(await counter.evaluate(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true);
 });
+
+test("the second chapter remembers the day but leaves all directions open", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/fork#freedom", { waitUntil: "domcontentloaded" });
+  const story = page.getByRole("dialog");
+  const click = (name: string) => story.getByRole("button", { name, exact: true }).click();
+  const next = () => click("Дальше →");
+  await next();
+  await click("Создать что-то своё");
+  await next();
+  await click("Кого-то близкого");
+  await next();
+  await click("Оставить как желание");
+  await story.getByRole("textbox").fill("Мой черновик");
+  const chapter = () => click("Глава 2 · Куда плывёт кораблик →");
+  await chapter();
+  await expect(story.getByText(/два бумажных кораблика/)).toBeVisible();
+  await click("Назад");
+  await expect(story.getByRole("textbox")).toHaveValue("Мой черновик");
+  await chapter();
+  await next();
+  await expect(story.getByRole("button").nth(3)).toHaveText("Сложить ещё один");
+  await click("Пустить его по тихой воде");
+  await next();
+  await click("Чьё-то тепло");
+  await expect(story.getByText(/как хорошо поговорили/)).toBeVisible();
+  await next();
+  await click("Хочу попробовать");
+  await expect(story.getByRole("textbox")).toHaveValue("Хочу чаще находить тихие минуты вместе с кем-то близким");
+  expect(await story.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("boat deep link works without a previous chapter", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/fork#boat", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("dialog", { name: "Куда плывёт кораблик" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Назад" })).toBeDisabled();
+});

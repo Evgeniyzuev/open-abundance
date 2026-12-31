@@ -15,6 +15,7 @@ import { ChestIcon, DailyChestCard, useChestState } from "@/components/DailyChes
 import FocusToday from "@/components/FocusToday";
 import FirstMoneyRoute from "@/components/FirstMoneyRoute";
 import WishOutcomeCheck from "@/components/WishOutcomeCheck";
+import { storyEntry } from "@/lib/messages/freedom";
 import NovaFindCard from "@/components/NovaFindCard";
 import ExplainToFriendCard from "@/components/ExplainToFriendCard";
 import CoordinatorAskCard from "@/components/CoordinatorAskCard";
@@ -423,6 +424,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
       </button>
 
       {!(guided && firstWeek) && <WishOutcomeCheck active={active} />}
+      {!wish && <a className="oa-why-link" href="/fork#freedom">{storyEntry[locale === "ru" ? "ru" : "en"]}</a>}
 
       {userId && rows?.length ? (
         <NovaSeason key={userId} owner={userId} rows={rows} locale={locale} onOpen={onOpenChallenge} onNova={onOpenNova} />

@@ -45,3 +45,22 @@ for (const key of TRAITS) {
 assert.equal(new Set(Object.values(trials).map(t => t.action)).size, 8);
 assert.ok(forkRu.pause && forkRu.pass && forkRu.privacy);
 console.log("Morning preview OK: four options and eight distinct exercises");
+
+import { storyOrder } from "../lib/storyRoute.ts";
+import { boats, boat } from "../lib/messages/freedom.ts";
+
+assert.deepEqual(storyOrder(0, null), [0, 1, 2]);
+assert.deepEqual(storyOrder(0, "unsure", { first: "calm", second: "create" }), [2, 1, 0]);
+for (const first of TRAITS) for (const second of TRAITS) {
+  for (const i of [0, 1, 2]) {
+    const route = { first, second };
+    for (const answer of ["yes", "keep", "no", "unsure"]) {
+      const order = storyOrder(i, answer, route);
+      assert.deepEqual([...order].sort(), [0, 1, 2]);
+      if (answer !== "unsure") assert.equal(order[answer === "no" ? 2 : 0], i);
+    }
+  }
+}
+assert.equal(new Set(boats.flatMap(b => b.endings)).size, 3 * boat.answers.length);
+for (const i of [0, ...boats.map(b => b.image)]) assert.ok(existsSync("public/fork/boat-" + i + ".webp"));
+console.log("Chapter two OK: 768 route combinations, nine endings and all images");

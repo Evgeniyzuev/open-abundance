@@ -1,10 +1,10 @@
 {
   "id": "FORK-001",
-  "revision": 3,
-  "updated": "2026-12-31T05:37:25.096Z",
+  "revision": 4,
+  "updated": "2026-12-31T06:29:20.908Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "Six-scene Freedom story opens via /fork#freedom. Guest and mock private wish requests tested, narrow header verified. Nova transfer uses clipboard.",
-  "next": "Check iOS sound and real private wish visibility on a test account. Ask what felt too specific and whether a small action followed.",
+  "finding": "PathHome offers an optional day before a main wish is selected. Chapter two at /fork#boat ranks all three options by current feedback and Fork traits, with nine endings and no new persistent data.",
+  "next": "Check if readers recognize themselves, feel free to switch direction and find a minute-long action useful. Consider opt-in topic memory.",
   "evidence": "docs/USER_JOURNEY.md"
 }

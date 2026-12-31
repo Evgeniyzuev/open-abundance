@@ -95,7 +95,7 @@ export default function Fork() {
 
   useEffect(() => {
     let active = true;
-    if (location.hash === "#freedom") setStory(true);
+    if (["#freedom", "#boat"].includes(location.hash)) setStory(true);
     const link = new URL("/fork", location.origin).href;
     setUrl(link);
     const params = new URLSearchParams(location.search);
@@ -230,9 +230,9 @@ export default function Fork() {
   const openDay = <button className={s.storyEntry} onClick={() => setStory(true)}>{freedom.entry} →</button>;
   return (
     <main className={s.page} lang="ru">
-      {story && <Freedom account={account} url={url} close={() => {
+      {story && <Freedom direct={location.hash === "#boat"} route={result} account={account} url={url} close={() => {
         setStory(false);
-        if (location.hash === "#freedom") history.replaceState(history.state, "", location.pathname + location.search);
+        if (["#freedom", "#boat"].includes(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
       }} />}
       <header>
         <a href="/">Open Abundance</a>

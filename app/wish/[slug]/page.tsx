@@ -40,8 +40,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const headline = pick(intro.headline, locale);
   const title = name
     ? locale === "ru"
-      ? mode === "together" ? `${name} бросает курить и зовёт тебя` : `${name} прислал(а) это тебе`
-      : mode === "together" ? `${name} is quitting and invites you` : `${name} sent you this`
+      ? mode === "together" ? `${name} зовёт тебя: ${headline}` : `${name} прислал(а) это тебе`
+      : mode === "together" ? `${name} invites you: ${headline}` : `${name} sent you this`
     : headline;
   const description = name ? `${headline}. ${pick(intro.text, locale)}` : pick(intro.text, locale);
   const image = { url: `/og/wish-${helper.slug}-${locale}.jpg?v=1`, width: 1200, height: 630, alt: headline };

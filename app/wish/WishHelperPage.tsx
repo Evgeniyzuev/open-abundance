@@ -20,6 +20,7 @@ import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { trackClientEvent } from "@/lib/clientAnalytics";
 import { rememberNoticed, rememberReturn } from "@/lib/wishHelperReturn";
+import { storageKey as firstMoneyKey } from "@/lib/firstMoney";
 import s from "./wish.module.css";
 
 type View = "intro" | "questions" | "plan" | "home" | "urge" | "slip";
@@ -34,8 +35,8 @@ const UI = {
     step: (i: number, n: number) => `Вопрос ${i} из ${n}`,
     startToday: "Начинаю сегодня",
     startTomorrow: "Начну завтра",
-    why: "Ради чего ты бросаешь? (по желанию)",
-    whyPlaceholder: "например, чтобы бегать с детьми",
+    why: "Ради чего тебе это? (по желанию)",
+    whyPlaceholder: "например, чтобы больше времени с семьёй",
     go: "Поехали",
     day: (n: number) => (n ? `День ${n}` : "Старт завтра"),
     tip: "Мысль дня",
@@ -45,21 +46,37 @@ const UI = {
     checked: "День отмечен",
     urges: (n: number) => `Переждано тяг: ${n}`,
     save: "Сохранить план и включить напоминания",
-    saveText: "Нова будет писать утром и вечером, считать дни и деньги. План не потеряется.",
+    saveText: "Войди, и план останется в аккаунте, а Нова будет напоминать утром и вечером.",
     keep: "Чтобы план не потерялся",
-    remind: "Напоминать в 9:00 и 21:00",
-    reminding: "Напоминания включены: 9:00 и 21:00",
+    saveOffer: "Войди, и предложение станет карточкой в Маркете со своей ссылкой, а Нова поведёт по шагам к первому клиенту.",
+    remind: (times: string) => `Напоминать в ${times}`,
+    reminding: (times: string) => `Напоминания включены: ${times}`,
     remindFail: "Не получилось включить напоминания. Попробуй позже.",
     who: "Кому ещё это поможет?",
     whoText: "Перешли тому, кому это будет полезно. Без упрёков: или «это для тебя», или «давай вместе».",
     sendFor: "Это для тебя",
-    sendTogether: "Давай бросим вместе",
     copied: "Ссылка скопирована",
     copy: "Скопировать ссылку",
     manual: "Скопируй ссылку:",
     timer: "Осталось",
     nextStep: "Следующий шаг",
-    passedToast: (n: number) => `Ты переждал(а) тягу. Уже ${n}. Каждая следующая слабее.`,
+    offer: "Твоё первое предложение",
+    includes: "Что входит",
+    message: "Текст, который можно отправить",
+    about: "Одна фраза о себе",
+    aboutPlaceholder: "например, 5 лет веду соцсети для друзей",
+    copyMessage: "Скопировать текст",
+    sentOne: "Отправил(а) одному +1",
+    publish: "Опубликовать в своей мастерской",
+    publishText: "Карточка появится в Маркете со своей ссылкой. Оплата через приложение, цену можно поменять.",
+    price: "Цена для первых клиентов, $",
+    publishing: "Публикую…",
+    published: "Карточка опубликована",
+    openCard: "Открыть мою карточку",
+    shareCard: "Отправить ссылку на карточку",
+    publishFail: "Не получилось опубликовать",
+    needAbout: "Добавь фразу о себе: так предложение станет твоим",
+    route: "Открыть шаги к первому клиенту",
     continue: "Продолжаю",
     reset: "Начать план заново",
     resetConfirm: "Начать заново? Счётчик дней обнулится.",
@@ -75,8 +92,8 @@ const UI = {
     step: (i: number, n: number) => `Question ${i} of ${n}`,
     startToday: "Start today",
     startTomorrow: "Start tomorrow",
-    why: "Why are you quitting? (optional)",
-    whyPlaceholder: "e.g. to run with my kids",
+    why: "What is it for? (optional)",
+    whyPlaceholder: "e.g. more time with my family",
     go: "Let's go",
     day: (n: number) => (n ? `Day ${n}` : "Starts tomorrow"),
     tip: "Thought of the day",
@@ -86,21 +103,37 @@ const UI = {
     checked: "Day checked",
     urges: (n: number) => `Cravings ridden out: ${n}`,
     save: "Save the plan and turn on reminders",
-    saveText: "Nova will write morning and evening, counting days and money. Your plan won't get lost.",
+    saveText: "Sign in and your plan stays on your account, with Nova reminding you morning and evening.",
     keep: "Keep your plan",
-    remind: "Remind me at 9:00 and 21:00",
-    reminding: "Reminders on: 9:00 and 21:00",
+    saveOffer: "Sign in and your offer becomes a Market card with its own link, and Nova guides you step by step to the first client.",
+    remind: (times: string) => `Remind me at ${times}`,
+    reminding: (times: string) => `Reminders on: ${times}`,
     remindFail: "Couldn't turn on reminders. Try again later.",
     who: "Who else would this help?",
     whoText: "Send it to someone it would help. No lectures: either «this is for you» or «let's do it together».",
     sendFor: "This is for you",
-    sendTogether: "Let's quit together",
     copied: "Link copied",
     copy: "Copy link",
     manual: "Copy the link:",
     timer: "Left",
     nextStep: "Next step",
-    passedToast: (n: number) => `You rode out a craving. That's ${n}. Each one gets weaker.`,
+    offer: "Your first offer",
+    includes: "What's included",
+    message: "A message you can send",
+    about: "One line about yourself",
+    aboutPlaceholder: "e.g. I've run social pages for friends for 5 years",
+    copyMessage: "Copy the message",
+    sentOne: "Sent to one person +1",
+    publish: "Publish to my workshop",
+    publishText: "The card appears in the Market with its own link. Payment inside the app, you can change the price.",
+    price: "Price for the first clients, $",
+    publishing: "Publishing…",
+    published: "Card published",
+    openCard: "Open my card",
+    shareCard: "Send the link to my card",
+    publishFail: "Couldn't publish",
+    needAbout: "Add a line about yourself: it makes the offer yours",
+    route: "Open the steps to the first client",
     continue: "Carry on",
     reset: "Restart the plan",
     resetConfirm: "Start over? The day counter resets.",
@@ -133,6 +166,9 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
   const synced = useRef("");
 
   const remindersKey = `${storageKey(slug)}.remind`;
+  const timesText = helper.remind.times.join(locale === "ru" ? " и " : " and ");
+  const [publishing, setPublishing] = useState(false);
+  const [offerDraft, setOfferDraft] = useState<NonNullable<HelperState["offer"]> | null>(null);
 
   // Restore: the device copy first, then the account copy if the device has none.
   useEffect(() => {
@@ -206,7 +242,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
       rememberNoticed(payload.id, slug);
       try { localStorage.setItem(remindersKey, "1"); } catch { /* shown for this visit */ }
       setReminding(true);
-      flash(t.reminding);
+      flash(t.reminding(timesText));
       void trackClientEvent("wish_helper_reminders_on", { slug });
     } catch {
       flash(t.remindFail);
@@ -228,6 +264,10 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
       setQIndex(qIndex + 1);
       setNumberDraft("");
     } else {
+      if (helper.offer) {
+        const o = helper.offer(next, locale);
+        setOfferDraft({ title: o.title, message: o.message, about: "", price: o.price });
+      }
       setView("plan");
       void trackClientEvent("wish_helper_planned", { slug });
     }
@@ -237,7 +277,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
 
   function begin() {
     const moment = new Date();
-    const next: HelperState = { answers, start: startDate(moment, startsToday), why: why.trim() || undefined, urges: 0, slips: 0, checkins: [] };
+    const next: HelperState = { answers, start: startDate(moment, startsToday), why: why.trim() || undefined, urges: 0, slips: 0, checkins: [], ...(offerDraft ? { offer: offerDraft } : {}) };
     setNow(moment);
     setState(next);
     setView("home");
@@ -270,13 +310,95 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
     const urges = (state?.urges ?? 0) + 1;
     if (state) setState({ ...state, urges });
     setView(state ? "home" : "intro");
-    flash(t.passedToast(urges));
+    flash(pick(helper.urge.passedToast, locale));
     void trackClientEvent("wish_helper_urge_passed", { slug });
   }
   function urgeSlip() {
     if (state) setState({ ...state, slips: state.slips + 1 });
     setView("slip");
     void trackClientEvent("wish_helper_slip", { slug });
+  }
+
+  // ── offer ──
+  async function copyMessage(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      flash(t.copied);
+    } catch {
+      setManualLink(text);
+    }
+    void trackClientEvent("wish_helper_offer_copied", { slug });
+  }
+  function sentOne() {
+    if (!state) return;
+    setState({ ...state, urges: state.urges + 1 });
+    flash(pick(helper.urge.passedToast, locale));
+    void trackClientEvent("wish_helper_offer_sent", { slug, n: state.urges + 1 });
+  }
+  function offerText(offer: NonNullable<HelperState["offer"]>): string {
+    return offer.about.trim() ? `${offer.message}\n\n${offer.about.trim()}` : offer.message;
+  }
+  async function publish() {
+    if (!state?.offer || publishing || !helper.offer) return;
+    const offer = state.offer;
+    if (offer.about.trim().length < 8) { flash(t.needAbout); return; }
+    const base = helper.offer(state.answers, locale);
+    setPublishing(true);
+    try {
+      const description = [offer.about.trim(), `${t.includes}: ${base.includes.join(", ")}.`, `${base.forWhom}.`].join("\n\n");
+      const response = await fetchWithSupabaseAuth("/api/marketplace/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingKind: "service", title: offer.title.trim(), description, priceAmount: offer.price, fulfillmentDays: 7, category: base.category, reusable: true })
+      }, { authRequired: true });
+      const payload = (await response.json().catch(() => ({}))) as { listing?: { id?: string }; error?: string };
+      const id = payload.listing?.id;
+      if (!response.ok || !id) throw new Error(payload.error || t.publishFail);
+      setState({ ...state, offer: { ...offer, listingId: id } });
+      // The in-app route «Первые деньги с ИИ за 14 дней» picks up from here (lib/firstMoney.ts keeps it on the device).
+      if (userId) {
+        try {
+          const key = firstMoneyKey(userId);
+          if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ choice: "route", startedAt: new Date(state.start).getTime(), marked: ["skill"], pitches: Math.min(state.urges, 5), closed: false }));
+        } catch { /* the route starts from its own card */ }
+      }
+      flash(t.published);
+      void trackClientEvent("wish_helper_published", { slug });
+    } catch (error) {
+      flash(`${t.publishFail}: ${(error as Error).message}`.slice(0, 160));
+    } finally {
+      setPublishing(false);
+    }
+  }
+  async function shareCardLink(listingId: string) {
+    const link = withInviteCode(new URL(`/m/${listingId}`, location.origin).toString(), inviteCode);
+    const text = state?.offer ? state.offer.message : "";
+    try {
+      if (navigator.share) await navigator.share({ text, url: link });
+      else { await navigator.clipboard.writeText(`${text}\n${link}`); flash(t.copied); }
+      void trackClientEvent("wish_helper_card_shared", { slug });
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") setManualLink(`${text}\n${link}`);
+    }
+  }
+
+  function offerEditor(offer: NonNullable<HelperState["offer"]>, change: (next: NonNullable<HelperState["offer"]>) => void, compact: boolean) {
+    const base = helper.offer ? helper.offer(state?.answers ?? answers, locale) : null;
+    return (
+      <section className={s.card + " " + s.offer}>
+        <small>{t.offer}</small>
+        <textarea className={s.offerTitle} rows={2} value={offer.title} maxLength={120} onChange={(e) => change({ ...offer, title: e.target.value.replace(/\n/g, " ") })} aria-label={t.offer} />
+        {base && !compact ? (
+          <>
+            <p className={s.note}>{base.forWhom}</p>
+            <ul className={s.includes}>{base.includes.map((item) => <li key={item}>{item}</li>)}</ul>
+          </>
+        ) : null}
+        <label className={s.field}>{t.about}<input value={offer.about} maxLength={300} placeholder={t.aboutPlaceholder} onChange={(e) => change({ ...offer, about: e.target.value })} /></label>
+        <label className={s.field}>{t.message}<textarea value={offer.message} maxLength={1000} rows={5} onChange={(e) => change({ ...offer, message: e.target.value })} /></label>
+        <button className={s.secondary} onClick={() => void copyMessage(offerText(offer))}><Copy size={18} />{t.copyMessage}</button>
+      </section>
+    );
   }
 
   // ── share ──
@@ -301,7 +423,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
       <h3>{t.who}</h3>
       <p>{t.whoText}</p>
       <button className={s.cta} onClick={() => void share("for")}><Heart size={18} />{t.sendFor}</button>
-      <button className={s.secondary} onClick={() => void share("together")}><Users size={18} />{t.sendTogether}</button>
+      <button className={s.secondary} onClick={() => void share("together")}><Users size={18} />{pick(helper.togetherLabel, locale)}</button>
       {manualLink ? (
         <label className={s.manual}>{t.manual}<textarea readOnly value={manualLink} onFocus={(e) => e.target.select()} /></label>
       ) : null}
@@ -314,11 +436,13 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
 
   const footer = (
     <footer className={s.footer}>
-      <p>{pick(helper.notDoctor, locale)}</p>
-      <details>
-        <summary>{t.sources}</summary>
-        <ul>{helper.sources.map((src) => <li key={src.url}><a href={src.url} target="_blank" rel="noreferrer">{src.title}</a></li>)}</ul>
-      </details>
+      <p>{pick(helper.disclaimer, locale)}</p>
+      {helper.sources.length ? (
+        <details>
+          <summary>{t.sources}</summary>
+          <ul>{helper.sources.map((src) => <li key={src.url}><a href={src.url} target="_blank" rel="noreferrer">{src.title}</a></li>)}</ul>
+        </details>
+      ) : null}
       <a href="/">{t.openApp}</a>
     </footer>
   );
@@ -340,6 +464,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
           <small>{urgeStep + 1} / {helper.urge.steps.length}</small>
           <h2>{pick(step.title, locale)}</h2>
           <p>{isWhy && state?.why ? `«${state.why}». ` : ""}{pick(step.detail, locale)}</p>
+          {state?.offer && urgeStep === 1 ? <button className={s.secondary} onClick={() => void copyMessage(offerText(state.offer!))}><Copy size={18} />{t.copyMessage}</button> : null}
           {urgeStep < helper.urge.steps.length - 1 ? <button className={s.secondary} onClick={() => setUrgeStep(urgeStep + 1)}>{t.nextStep}</button> : null}
         </section>
         <button className={s.cta} onClick={urgePassed}><Check size={18} />{pick(helper.urge.passed, locale)}</button>
@@ -350,7 +475,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
   } else if (view === "slip") {
     body = (
       <>
-        <h2>{locale === "ru" ? "Это не конец" : "This is not the end"}</h2>
+        <h2>{pick(helper.urge.slipTitle, locale)}</h2>
         <p className={s.lead}>{pick(helper.urge.slipText, locale)}</p>
         <button className={s.cta} onClick={() => setView(state ? "home" : "intro")}>{t.continue}</button>
       </>
@@ -394,6 +519,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
         <ol className={s.steps}>
           {plan.steps.map((step) => <li key={step.title}><b>{step.title}</b>{step.detail ? <span>{step.detail}</span> : null}</li>)}
         </ol>
+        {offerDraft ? offerEditor(offerDraft, setOfferDraft, false) : null}
         <label className={s.why}>{t.why}<input value={why} maxLength={140} onChange={(e) => setWhy(e.target.value)} placeholder={t.whyPlaceholder} /></label>
         <button className={s.cta} onClick={begin}>{t.go}</button>
       </>
@@ -401,8 +527,9 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
   } else if (view === "home" && state) {
     const hours = (now.getTime() - new Date(state.start).getTime()) / 3_600_000;
     const day = dayNumber(state.start, now);
-    const stats = helper.stats(state.answers, hours, locale);
-    const body0 = helper.milestone(Math.max(hours, 0), locale);
+    const stats = helper.stats(state.answers, hours, { done: state.urges, checkins: state.checkins.length }, locale);
+    const body0 = helper.milestone ? helper.milestone(Math.max(hours, 0), locale) : { now: null, next: null };
+    const offer = state.offer;
     const checkedToday = state.checkins.includes(localDay(now));
     const shareDay = helper.shareDays.includes(day);
     const todayPlan = helper.plan(state.answers, day >= 1, locale);
@@ -414,7 +541,28 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
           <div className={s.stats}>{stats.map((stat) => <div key={stat.label}><b>{stat.value}</b><span>{stat.label}</span></div>)}</div>
         ) : null}
         {urgeButton}
-        {state.urges ? <p className={s.note}>{t.urges(state.urges)}</p> : null}
+        {state.urges && !offer ? <p className={s.note}>{t.urges(state.urges)}</p> : null}
+        {offer ? (
+          <>
+            {offerEditor(offer, (next) => setState({ ...state, offer: next }), true)}
+            <button className={s.secondary} onClick={sentOne}><Check size={18} />{t.sentOne}</button>
+            {offer.listingId ? (
+              <section className={s.card}>
+                <small>{t.published}</small>
+                <button className={s.cta} onClick={() => void shareCardLink(offer.listingId!)}><Share2 size={18} />{t.shareCard}</button>
+                <a className={s.secondary} href={`/m/${offer.listingId}`}>{t.openCard}</a>
+                <a className={s.quietLink} href="/">{t.route}</a>
+              </section>
+            ) : userId ? (
+              <section className={s.card}>
+                <h3>{t.publish}</h3>
+                <p>{t.publishText}</p>
+                <label className={s.field}>{t.price}<input inputMode="decimal" value={String(offer.price)} onChange={(e) => { const n = Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")); setState({ ...state, offer: { ...offer, price: Number.isFinite(n) ? Math.min(n, 100_000) : 0 } }); }} /></label>
+                <button className={s.cta} disabled={publishing} onClick={() => void publish()}>{publishing ? t.publishing : t.publish}</button>
+              </section>
+            ) : null}
+          </>
+        ) : null}
         {shareDay ? shareCard : null}
         <section className={s.card}>
           <small>{day >= 1 ? t.tip : todayPlan.headline}</small>
@@ -423,7 +571,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
           )}
           {day >= 1 ? (
             <button className={checkedToday ? s.done : s.secondary} disabled={checkedToday} onClick={() => setState({ ...state, checkins: [...state.checkins, localDay(now)] })}>
-              <Check size={18} />{checkedToday ? t.checked : t.checkin}
+              <Check size={18} />{checkedToday ? t.checked : pick(helper.checkin, locale)}
             </button>
           ) : null}
         </section>
@@ -437,13 +585,13 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
         {!userId ? (
           <section className={s.card}>
             <h3>{t.keep}</h3>
-            <p>{t.saveText}</p>
+            <p>{helper.offer ? t.saveOffer : t.saveText}</p>
             <button className={s.cta} onClick={goSignIn}><Bell size={18} />{t.save}</button>
           </section>
         ) : reminding ? (
-          <p className={s.note}><Bell size={14} /> {t.reminding}</p>
+          <p className={s.note}><Bell size={14} /> {t.reminding(timesText)}</p>
         ) : (
-          <button className={s.secondary} onClick={() => void turnOnReminders()}><Bell size={18} />{t.remind}</button>
+          <button className={s.secondary} onClick={() => void turnOnReminders()}><Bell size={18} />{t.remind(timesText)}</button>
         )}
         {!shareDay ? shareCard : null}
         <button className={s.quiet} onClick={() => { if (window.confirm(t.resetConfirm)) { setState(null); setAnswers({}); setQIndex(0); setView("intro"); try { localStorage.removeItem(storageKey(slug)); } catch { /* ok */ } } }}>{t.reset}</button>
@@ -459,7 +607,7 @@ export default function WishHelperPage({ slug, locale, mode, sender }: { slug: s
         <p className={s.lead}>{pick(intro.text, locale)}</p>
         <button className={s.cta} onClick={() => { setView("questions"); setQIndex(0); void trackClientEvent("wish_helper_begin", { slug, mode }); }}>{t.start}</button>
         <p className={s.note}>{t.noSignup}</p>
-        {urgeButton}
+        {helper.offer ? null : urgeButton}
         {shareCard}
       </>
     );

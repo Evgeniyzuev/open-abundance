@@ -72,6 +72,7 @@
 .option { background: #ffffff12; color: #f4fbf8; border: 1px solid #ffffff26 !important; font-size: 17px; margin: 4px 0; }
 .numberForm label { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 22px 0 8px; font-size: 24px; }
 .numberForm input, .why input, .manual textarea {
+  font-size: 16px;
   font: inherit;
   background: #ffffff14;
   color: #f4fbf8;
@@ -111,7 +112,7 @@
 @media (prefers-reduced-motion: reduce) { .breath span { animation: none; } }
 .timer { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .manual { display: grid; gap: 6px; font-size: 13px; color: #a8c7bd; }
-.manual textarea { min-height: 90px; font-size: 13px; }
+.manual textarea { min-height: 90px; font-size: 16px; }
 .toast {
   position: fixed;
   left: 50%;
@@ -129,3 +130,34 @@
 .footer p { font-size: 13px; color: #8fb2a7 !important; }
 .footer details { margin: 10px 0; color: #8fb2a7; }
 .footer ul { text-align: left; padding-left: 18px; }
+.offer { text-align: left; }
+.offer small { text-align: center; }
+.offerTitle {
+  width: 100%;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  background: none;
+  color: #f4fbf8;
+  border: none;
+  border-bottom: 1px dashed #ffffff40;
+  padding: 8px 0;
+  margin: 8px 0;
+  resize: none;
+  line-height: 1.2;
+}
+.includes { margin: 6px 0 10px; padding-left: 20px; color: #cfe5de; }
+.field { display: grid; gap: 6px; font-size: 13px; color: #a8c7bd; margin: 12px 0; }
+.field input, .field textarea {
+  font: inherit;
+  font-size: 16px;
+  background: #ffffff14;
+  color: #f4fbf8;
+  border: 1px solid #ffffff33;
+  border-radius: 14px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+a.secondary { text-decoration: none; color: #f4fbf8; }
+.quietLink { display: block; margin: 8px 0 2px; font-size: 14px; }
+.cta:disabled { opacity: 0.6; }

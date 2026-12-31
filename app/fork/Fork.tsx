@@ -9,6 +9,8 @@ import { loadMyInviteCode, withInviteCode } from "@/lib/myInviteCode";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { forkRu as ui, mornings, trials } from "@/lib/messages/fork";
 import type { Trait } from "@/lib/playGame";
+import Possibilities from "./Possibilities";
+import { mapRu } from "@/lib/messages/possibilities";
 import Freedom from "./Freedom";
 import { freedom } from "@/lib/messages/freedom";
 import s from "./fork.module.css";
@@ -79,6 +81,7 @@ export default function Fork() {
   const [saved, setSaved] = useState("");
   const [code, setCode] = useState("");
   const [ready, setReady] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [story, setStory] = useState(false);
   const [preview, setPreview] = useState<"intro" | "menu" | Trait>("intro");
   const [started, setStarted] = useState(false);
@@ -96,6 +99,7 @@ export default function Fork() {
   useEffect(() => {
     let active = true;
     if (["#freedom", "#boat"].includes(location.hash)) setStory(true);
+    if (location.hash === "#map") setMapOpen(true);
     const link = new URL("/fork", location.origin).href;
     setUrl(link);
     const params = new URLSearchParams(location.search);
@@ -230,12 +234,17 @@ export default function Fork() {
   const openDay = <button className={s.storyEntry} onClick={() => setStory(true)}>{freedom.entry} →</button>;
   return (
     <main className={s.page} lang="ru">
-      {story && <Freedom direct={location.hash === "#boat"} route={result} account={account} url={url} close={() => {
+      {mapOpen && ready && <Possibilities key={account} account={account} preferences={result ? [result.first, result.second] : []} close={() => {
+        setMapOpen(false);
+        if (location.hash === "#map") history.replaceState(history.state, "", location.pathname + location.search);
+      }} />}
+      {story && <Freedom openMap={() => setMapOpen(true)} direct={location.hash === "#boat"} route={result} account={account} url={url} close={() => {
         setStory(false);
         if (["#freedom", "#boat"].includes(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
       }} />}
       <header>
         <a href="/">Open Abundance</a>
+        <button className={s.mapLink} onClick={() => setMapOpen(true)}>{mapRu.title}</button>
         <a href="/duo">{duoRu.brand} ↗</a>
       </header>
       {!started ? (

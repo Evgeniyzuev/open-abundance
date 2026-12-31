@@ -169,3 +169,39 @@ test("boat deep link works without a previous chapter", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Куда плывёт кораблик" })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Назад" })).toBeDisabled();
 });
+
+test("map keeps only opted-in marks, lets guests reconsider and forget", async ({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/fork#map",{waitUntil:"domcontentloaded"});
+  const map = page.getByRole("dialog",{name:"Карта себя"});
+  const click = (name:string)=>map.getByRole("button",{name,exact:true}).click();
+  const saved = ()=>page.evaluate(()=>localStorage.getItem("oa.map.v1.guest"));
+  await click("Не могу тратить деньги →");
+  await map.getByRole("button",{name:/Снять кино/}).click();
+  await click("Да, хочу продолжить");
+  await expect(map.getByText("Алина · догадка")).toBeVisible();
+  expect(await saved()).toBeNull();
+  await click("Запомнить мои отметки здесь");
+  expect(JSON.parse((await saved())!)).toEqual({create:"more"});
+  await click("Закрыть карту");
+  await page.getByRole("button",{name:"Карта себя",exact:true}).click();
+  await map.getByRole("button",{name:/Снять кино/}).click();
+  await click("Изменить ответ");
+  await click("Не моё");
+  expect(JSON.parse((await saved())!)).toEqual({create:"pass"});
+  await click("Стереть отметки с устройства");
+  await click("Удалить");
+  expect(await saved()).toBeNull();
+  expect(await map.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await click("Карта себя");
+});
+
+test("map opens over the story and returns to the same ending",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/fork#boat",{waitUntil:"domcontentloaded"});
+  const story=page.getByRole("dialog",{name:"Куда плывёт кораблик"});
+  const click=(name:string)=>story.getByRole("button",{name,exact:true}).click();
+  for(const name of ["Дальше →","Сложить ещё один","Дальше →","Время для себя","Дальше →","Пока не знаю","Что ещё мне доступно?"])await click(name);
+  await page.getByRole("button",{name:"Закрыть карту"}).click();
+  await expect(story.getByText(/Пусть кораблик/)).toBeVisible();
+});

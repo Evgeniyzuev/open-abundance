@@ -1,10 +1,10 @@
 {
   "id": "FORK-001",
-  "revision": 4,
-  "updated": "2026-12-31T06:29:20.908Z",
+  "revision": 5,
+  "updated": "2026-12-31T09:22:05.295Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "PathHome offers an optional day before a main wish is selected. Chapter two at /fork#boat ranks all three options by current feedback and Fork traits, with nine endings and no new persistent data.",
-  "next": "Check if readers recognize themselves, feel free to switch direction and find a minute-long action useful. Consider opt-in topic memory.",
+  "finding": "Map at /fork#map and story endings. Four doors, eight activities, reversible local marks by opt-in. Four mobile browser checks and build passed. Existing AI contract fails independently on secretary route.",
+  "next": "With five volunteers, ask which option became feasible and whether it was easy to decline and delete. No automatic sharing.",
   "evidence": "docs/USER_JOURNEY.md"
 }

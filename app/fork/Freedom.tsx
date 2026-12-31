@@ -6,15 +6,18 @@ import { boat, boats, additions, tinySteps, days, freedom as ui } from "@/lib/me
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import s from "./freedom.module.css";
 
+import { mapRu } from "@/lib/messages/possibilities";
 import { storyOrder, type Reply } from "@/lib/storyRoute";
 
 export default function Freedom({
   account,
   url,
   close,
+  openMap,
   direct,
   route,
 }: {
+  openMap: () => void;
   direct: boolean;
   route: Parameters<typeof storyOrder>[2];
   account: string;
@@ -330,6 +333,7 @@ export default function Freedom({
               {boat.next}
             </button>
           )}
+          {reply && <button disabled={busy} onClick={openMap}>{mapRu.entry}</button>}
           {notice && <p role="status">{notice}</p>}
           {reply && (
             <>

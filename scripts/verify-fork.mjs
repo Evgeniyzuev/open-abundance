@@ -64,3 +64,20 @@ for (const first of TRAITS) for (const second of TRAITS) {
 assert.equal(new Set(boats.flatMap(b => b.endings)).size, 3 * boat.answers.length);
 for (const i of [0, ...boats.map(b => b.image)]) assert.ok(existsSync("public/fork/boat-" + i + ".webp"));
 console.log("Chapter two OK: 768 route combinations, nine endings and all images");
+
+import { doors, optionsFor, readMarks } from "../lib/possibilities.ts";
+import { mapRu } from "../lib/messages/possibilities.ts";
+assert.deepEqual(readMarks("["), {});
+assert.deepEqual(readMarks('{"create":"more","unknown":"pass","calm":"secret","text":"private"}'), { create: "more" });
+assert.deepEqual([...new Set(Object.values(doors).flat())].sort(), [...TRAITS].sort());
+for (const [door, paths] of Object.entries(doors)) {
+  assert.equal(new Set(paths).size, 3);
+  assert.ok(mapRu.doors[door]);
+  for (const id of paths) {
+    assert.ok(mapRu.guessText[id] && trials[id].next);
+    assert.equal(optionsFor(door, {}, [id])[0], id);
+    assert.equal(optionsFor(door, { [id]: "pass" }, [id])[2], id);
+    assert.notEqual(optionsFor(door, { [id]: "more" }, [id])[0], id);
+  }
+}
+console.log("Possibility map OK: four starting points, eight paths, reversible priorities, whitelisted memory");

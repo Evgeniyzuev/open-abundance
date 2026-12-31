@@ -174,3 +174,37 @@
 .page article b {
   color: #11675e;
 }
+.intro button.outline {
+  background: transparent;
+  color: #fff;
+  border: 1px solid #ffffff70;
+}
+.page .preview {
+  margin: 10px 0;
+}
+.preview > img {
+  width: calc(100% + 40px);
+  max-width: none;
+  height: clamp(110px, 21dvh, 220px);
+  object-fit: cover;
+  display: block;
+  margin: -20px -20px 16px;
+}
+.trial .exercise {
+  background: #fff2d6;
+  color: #503715;
+  padding: 14px;
+  border-radius: 14px;
+}
+.replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.replies button {
+  flex: 1 1 112px;
+  margin: 0;
+  padding: 10px;
+  min-height: 44px;
+}

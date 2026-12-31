@@ -1,10 +1,10 @@
 {
   "id": "FORK-001",
-  "revision": 1,
-  "updated": "2026-12-25T10:35:42.522Z",
+  "revision": 2,
+  "updated": "2026-12-31T03:37:11.761Z",
   "owner": "Codex",
   "state": "handoff",
-  "finding": "Fork V1 uses 32 existing illustrations. All eight outcomes pass deterministic checks.",
-  "next": "Check sign-in return and referral QR on a phone.",
+  "finding": "Private Monday preview and two optional exercises on /fork. Guest route tested in Chromium at 375x812. Preview does not write route storage.",
+  "next": "Check sign-in return and referral QR on a phone. Ask volunteers what they tried and whether they felt free to decline.",
   "evidence": "scripts/verify-fork.mjs"
 }

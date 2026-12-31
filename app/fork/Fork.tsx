@@ -7,6 +7,8 @@ import { describeRoute, readRoute, rounds } from "@/lib/fork";
 import { capturePendingReferral } from "@/lib/guestIdentity";
 import { loadMyInviteCode, withInviteCode } from "@/lib/myInviteCode";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
+import { forkRu as ui, mornings, trials } from "@/lib/messages/fork";
+import type { Trait } from "@/lib/playGame";
 import s from "./fork.module.css";
 
 const KEY = "oa.fork.v1";
@@ -23,11 +25,59 @@ function store(key: string, value: string) {
   }
 }
 
+function Trial({ trait }: { trait: Trait }) {
+  const [reply, setReply] = useState<"yes" | "no" | "later" | null>(null);
+  const item = trials[trait];
+  return (
+    <div className={s.trial} aria-live="polite">
+      <small>{ui.try}</small>
+      <h2>{item.label}</h2>
+      <p>{item.moment}</p>
+      <p className={s.exercise}>{item.action}</p>
+      {reply ? (
+        <>
+          <p>{reply === "yes" ? item.next : reply === "no" ? ui.pass : ui.pause}</p>
+          <button className={s.light} onClick={() => setReply(null)}>{ui.again}</button>
+        </>
+      ) : (
+        <>
+          <b>{ui.question}</b>
+          <div className={s.replies}>
+            {(["yes", "no", "later"] as const).map(key => (
+              <button key={key} className={key === "yes" ? undefined : s.light} onClick={() => setReply(key)}>
+                {ui[key]}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <small>{ui.privacy}</small>
+    </div>
+  );
+}
+
+function Pair({ first, second }: { first: Trait; second: Trait }) {
+  const [selected, select] = useState(first);
+  return (
+    <section>
+      <h2>{ui.result}</h2>
+      <div className={s.replies}>
+        {[first, second].map(key => (
+          <button key={key} aria-pressed={key === selected} className={key === selected ? undefined : s.light}
+            onClick={() => select(key)}>{trials[key].label}</button>
+        ))}
+      </div>
+      <Trial key={selected} trait={selected} />
+    </section>
+  );
+}
+
 export default function Fork() {
   const [account, setAccount] = useState("");
   const [saved, setSaved] = useState("");
   const [code, setCode] = useState("");
   const [ready, setReady] = useState(false);
+  const [preview, setPreview] = useState<"intro" | "menu" | Trait>("intro");
   const [started, setStarted] = useState(false);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,6 +137,7 @@ export default function Fork() {
   }, []);
 
   function choose(next: string, start = true) {
+    setPreview("intro");
     setStarted(start);
     setCode(next);
     setDraft("");
@@ -179,27 +230,48 @@ export default function Fork() {
         <a href="/duo">{duoRu.brand} ↗</a>
       </header>
       {!started ? (
-        <section className={s.intro}>
-          <img src={scene("first_step_motive")} alt="Тропа в горах" />
-          <div>
-            <small>12 выборов · около 2 минут</small>
-            <h1>Куда тебя тянет?</h1>
-            <p>
-              Я Алина. Покажу тебе четыре картинки за раз. Выбирай ту, в которой хочется оказаться. А потом вместе
-              заглянем в три версии твоего будущего.
-            </p>
-            <button disabled={!ready} onClick={() => choose("")}>
-              Начать путешествие →
-            </button>
-            <p>Бесплатно · Без регистрации</p>
+        preview === "intro" ? (
+          <section className={s.intro}>
+            <img src={scene("first_step_motive")} alt="" />
+            <div>
+              <small>{ui.monday}</small>
+              <h1>{ui.title}</h1>
+              <p>{ui.intro}</p>
+              <button onClick={() => setPreview("menu")}>{ui.short} →</button>
+              <button className={s.outline} disabled={!ready} onClick={() => choose("")}>{ui.full}</button>
+              <p>{ui.hint}</p>
+            </div>
+          </section>
+        ) : (
+          <div aria-live="polite">
+            <button className={s.light} onClick={() => {setPreview("intro"); window.scrollTo(0,0)}}>{ui.back}</button>
+            {preview === "menu" ? (
+              <>
+                <h1>{ui.choose}</h1>
+                <div className={s.grid}>
+                  {mornings.map(key => (
+                    <button key={key} onClick={() => {setPreview(key); window.scrollTo(0,0)}}>
+                      <img alt="" src={scene(trials[key].image)} />
+                      <span>{trials[key].label}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <section className={s.preview}>
+                <img alt="" src={scene(trials[preview].image)} />
+                <Trial trait={preview} />
+                <button className={s.light} onClick={() => {setPreview("menu"); window.scrollTo(0,0)}}>{ui.other}</button>
+              </section>
+            )}
+            <button disabled={!ready} onClick={() => choose("")}>{ui.full} →</button>
           </div>
-        </section>
+        )
       ) : result ? (
         <>
           <button disabled={busy} className={s.light} onClick={() => choose(code.slice(0, -1))}>
             ← Изменить последний выбор
           </button>
-          <section><a href="/duo">{duoRu.entry} →</a></section>
           <section className={s.hero}>
             <img src={scene(result.image)} alt="" />
             <div>
@@ -216,6 +288,7 @@ export default function Fork() {
             <p>{result.reading}</p>
             <small>Это подсказка для размышления. Решать, что тебе подходит, только тебе.</small>
           </section>
+          <Pair first={result.first} second={result.second} />
           <section>
             <h2>Три версии будущего</h2>
             {result.futures.map(([title, text], i) => (
@@ -289,7 +362,8 @@ export default function Fork() {
             </small>
             <a href={url}>{url}</a>
           </section>
-          <button className={s.light} disabled={busy} onClick={() => choose("")}>
+          <section><a href="/duo">{duoRu.entry} →</a></section>
+          <button className={s.light} disabled={busy} onClick={() => choose("", false)}>
             Пройти заново
           </button>
         </>

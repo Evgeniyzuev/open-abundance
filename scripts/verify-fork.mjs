@@ -32,3 +32,16 @@ for (const input of ["1234",null,{},[],123,"0".repeat(13),"<script>"]) assert.eq
 assert.equal(readRoute("0031"),"0031");
 assert.equal(describeRoute("0031"),null);
 console.log("Fork OK: 12 rounds, 32 scenes, all 8 archetypes reachable, valid drafts");
+
+import { trials, mornings, forkRu } from "../lib/messages/fork.ts";
+assert.deepEqual(Object.keys(trials).sort(), [...TRAITS].sort());
+assert.equal(new Set(mornings).size, 4);
+assert.ok(mornings.includes("calm"));
+for (const key of TRAITS) {
+  const item = trials[key];
+  assert.ok(item.label && item.moment && item.action && item.next);
+  assert.ok(scenes.has(item.image), key);
+}
+assert.equal(new Set(Object.values(trials).map(t => t.action)).size, 8);
+assert.ok(forkRu.pause && forkRu.pass && forkRu.privacy);
+console.log("Morning preview OK: four options and eight distinct exercises");

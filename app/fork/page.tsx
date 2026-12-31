@@ -1,8 +1,9 @@
+import { forkRu } from "@/lib/messages/fork";
 import Fork from "./Fork";
 
 export const metadata = {
-  title: "Развилка · 12 выборов с Алиной",
-  description: "Выбери близкие тебе сцены и посмотри на три варианта своего будущего. Бесплатно, без регистрации.",
+  title: forkRu.title + " · Развилка",
+  description: forkRu.description,
   alternates: { canonical: "/fork" },
 };
 

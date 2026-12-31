@@ -1,3 +1,4 @@
+import { mentorTitle } from "@/lib/mentorTitles";
 import { loadMentorCore } from "@/lib/mentorCoreServer";
 import { mentorBySystemAccount } from "@/lib/mentors";
 import { NextRequest, NextResponse } from "next/server";
@@ -264,11 +265,13 @@ export async function GET(request: NextRequest) {
         reviewSummary,
         posts: visiblePostRows.map((post) => {
           const translation = translations.get(post.id) ?? null;
+          const englishTitle = locale === "en" && translation?.body ? mentorTitle(post.source_key) : undefined;
           const systemStory = systemStoryMetadataByPostId.get(post.id) ?? null;
           const repost = post.repost_of_post_id ? repostSources.get(post.repost_of_post_id) ?? null : null;
           return {
             ...post,
             ...(publicView ? { snapshot_id: null } : {}),
+            ...(englishTitle ? { title: englishTitle, originalRu: { title: post.title, body: post.body } } : {}),
             body: translation?.body ?? post.body,
             authorName: translation?.author_name ?? post.author_label,
             author: profiles.find((item) => item.user_id === post.author_user_id) ?? null,

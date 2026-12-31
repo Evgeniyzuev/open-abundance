@@ -37,3 +37,9 @@
 Дни 21–26 привязаны к записям в ленте. На дни 27–28 подготовлены изображения в R2. При постановке текстов через `season:queue` с `--api` или `--sql` они подставляются из `reservedCovers` в [seasonQueue.ts](../../lib/seasonQueue.ts). Перед постановкой проверьте соответствие сюжету. День 27 — Марк проверяет правку меню, Алина снимает в кафе. День 28 — общая съёмка в мастерской, в кадре один Марк за ремонтом колеса самоката. Если сцена изменилась, замените ссылку и обе подписи в резерве.
 
 Для сохранения внешности героев брать из R2 обложки Алины за дни 10, 7 и 18, Марка за дни 2, 5 и 16. Для Алины основной портрет — разговор в белой студии в день 10.
+
+### English editions of the two reality series
+
+Keep the Russian original on the existing post. For each new episode supply the English body alongside it (locale `en` in `feed_post_translations`, same post ID, English author name) and append the English headline at the corresponding season day in `lib/mentorTitles.ts`. Preserve the narrator’s voice, dates, amounts and qualifications. Verify the Russian and English feed and the original-text disclosure before release. Missing translations fall back to Russian. Never duplicate a post or advance its publication time for translation.
+
+For a video episode, attach the preview image and one video to the same post. The image is the video poster in the reader and remains available to the grid. Check full screen and return on mobile.

@@ -5,6 +5,8 @@ import { getAccessToken, formatDate, formatProfileName, localizedMediaAlt, local
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Edit3, Ellipsis, ExternalLink, GalleryVertical, LayoutGrid, Send, Star, Trash2, UserRound, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { StoryVideo } from "./StoryVideo";
+import { mentorFeed } from "@/lib/messages/mentorFeed";
 import { StoryEnding } from "@/components/StoryStep";
 import { communityLang, futureUi, FUTURE_SLUG } from "@/lib/communities";
 import { whyStory } from "@/lib/whyStories";
@@ -822,7 +824,7 @@ export function PostDetailModal({
           </button>
         ) : null}
         {swipeSignals && showSwipeHint ? <p className="post-swipe-hint">{t("social.feed.swipeHint")}</p> : null}
-        {hasVisualMedia && !videoLayout ? <PostMedia media={editorial ? post.media.slice(0, 1) : post.media} locale={locale} showSource /> : null}
+        {hasVisualMedia && !videoLayout ? <PostMedia media={editorial ? post.media.slice(0, 1) : post.media} portrait={post.post_type === "abundance_story"} locale={locale} showSource /> : null}
         {fallbackCover ? <div className="post-detail-cover"><img alt="" src={fallbackCover} /></div> : null}
         {videoLayout ? <div className="post-detail-video"><ExternalLinkPreview post={post} locale={locale} t={t} /></div> : null}
         <div className="post-detail-content">
@@ -882,6 +884,10 @@ export function PostDetailModal({
               </div>
             </div>
           ) : videoLayout && !post.body?.trim() ? null : <p className="post-detail-body">{post.body ?? t("social.post.detail")}</p>}
+          {post.originalRu && <details className="oa-mentor-original" key={post.id}>
+            <summary>{mentorFeed[locale === "ru" ? "ru" : "en"].original}</summary>
+            <div lang="ru" dir="ltr"><strong>{post.originalRu.title}</strong><p className="post-detail-body">{post.originalRu.body}</p></div>
+          </details>}
           {editorial && <StoryEnding source={post.source_key} />}
           {post.projectReview && !editingReview ? <small className="project-review-reward-note">{t("social.review.rewarded", { reward: formatMoney(3, locale) })}</small> : null}
           {videoLayout ? (
@@ -1018,7 +1024,7 @@ export function RepostSourcePreview({
       <small>{t("social.feed.repost")}</small>
       <strong>{source.authorName ?? t("social.feed.manualPost")}</strong>
       {source.body ? <p>{source.body}</p> : null}
-      <PostMedia media={source.media} locale={locale} />
+      <PostMedia media={source.media} portrait={source.postType === "abundance_story"} locale={locale} />
     </section>
   );
 }
@@ -1132,7 +1138,7 @@ export function PostAuthor({
         {isSystemStory ? <img alt="" src={post.systemStory?.account?.avatar_url ?? "/icons/twenty-levels-app-icon-192.png"} /> : post.author?.avatar_url ? <img alt="" src={post.author.avatar_url} style={{ objectPosition: post.author.avatar_position ?? "50% 50%" }} /> : <UserRound size={18} />}
       </span>
       {isSystemStory ? (
-        <span>{post.systemStory?.account?.display_name ?? post.authorName ?? "Open Abundance"}</span>
+        <span>{(post.originalRu && post.authorName) || (post.systemStory?.account?.display_name ?? post.authorName ?? "Open Abundance")}</span>
       ) : (
         <UserNameWithLevel
           label={post.author ? t("profile.levelBadge", { level: post.author.level }) : undefined}
@@ -1164,6 +1170,16 @@ export function PostAuthor({
 export function PostMedia({ media, locale, onOpen, portrait = false, showSource = false }: { media: FeedMedia[]; locale: AppLocale; onOpen?: () => void; portrait?: boolean; showSource?: boolean }) {
   const playableMedia = media.filter((item) => (item.media_type === "image" || item.media_type === "video") && Boolean(item.media_url));
   if (!playableMedia.length) return null;
+  const film = playableMedia.find(item => item.media_type === "video");
+  const cover = playableMedia.find(item => item.media_type === "image");
+  if (portrait && film?.media_url && (playableMedia.length === 1 || (cover && playableMedia.length === 2))) {
+    return <div className="feed-post-media">
+      <figure>
+        <StoryVideo key={film.id} src={film.media_url} poster={cover?.media_url || film.thumbnail_url || undefined} locale={locale} />
+        {showSource && film.source_url && <figcaption><a href={film.source_url} target="_blank" rel="noreferrer">{film.source_label ?? "Source"}</a></figcaption>}
+      </figure>
+    </div>;
+  }
 
   return (
     <div className={`feed-post-media${playableMedia.length > 1 ? " multiple" : ""}${portrait ? " portrait" : ""}`}>

@@ -158,6 +158,7 @@ export type FeedRepostSource = {
 };
 
 export type FeedPost = {
+  originalRu?: { title: string | null; body: string | null };
   id: string;
   author_user_id: string | null;
   author_label: string | null;

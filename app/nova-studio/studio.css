@@ -309,3 +309,10 @@
   font-size: 11px;
   opacity: 0.7;
 }
+.ns-modes:not(.ns-mocap) button {
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 2px 0;
+  font-size: clamp(10px, 3vw, 13px);
+}

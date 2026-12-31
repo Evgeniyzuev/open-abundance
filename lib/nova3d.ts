@@ -1,4 +1,5 @@
 import { studioShorts } from "./novaStudioShorts";
+import { heartPop, HEART_BPM } from "./heartPop";
 import { footSupport, prepareDance } from "./novaDance";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -146,7 +147,7 @@ export type Nova3DPerformance = {
   /** Tempo of the music: a recorded dance far from its own tempo moves in half or double time instead. */
   bpm?: number;
   dancing: boolean;
-  routine: "portrait" | "groove" | "wave" | "robot" | MocapName;
+  routine: "hearts" | "portrait" | "groove" | "wave" | "robot" | MocapName;
   open: number;
   round: number;
   mood?: "smile" | "wink" | "wow" | "focus" | "laugh";
@@ -407,7 +408,7 @@ export function loadMocap(name: MocapName): Promise<MocapClip> {
 }
 const isMocap = (r: string): r is MocapName => r in MOCAP_CLIPS;
 /** The demo track's tempo for a routine: a recorded dance plays at its dancer's own speed, our routines at 120. */
-export const mocapTempo = (routine: string) => (isMocap(routine) ? MOCAP_CLIPS[routine].bpm : 120);
+export const mocapTempo = (routine: string) => routine === "hearts" ? HEART_BPM : (isMocap(routine) ? MOCAP_CLIPS[routine].bpm : 120);
 
 export function loadNova3D(): Promise<Nova3DScene> {
   if (!scenePromise) {
@@ -658,7 +659,7 @@ async function createScene(): Promise<Nova3DScene> {
       foot.quaternion.premultiply(qFix.copy(qShin).invert().multiply(qWorld).multiply(qShin));
     });
   }
-  // Hands: no pose moves the fingers, so they stay as modelled, often flat like a mannequin's. Curl them once into a
+  // Hands: save the resting curl so a studio gesture can release it again. Start with a
   // relaxed hand (more toward the little finger), minus whatever bend the model already has.
   for (const side of ["left", "right"] as const) {
     (["Index", "Middle", "Ring", "Little"] as const).forEach((finger, i) => {
@@ -713,6 +714,28 @@ async function createScene(): Promise<Nova3DScene> {
   let focus = 1;
   let paused = false;
   let fixed: { width: number; height: number } | null = null;
+  // Some avatars have no finger bones. Keep their wrist and shoulder cues.
+  const fingers = (["left", "right"] as const).flatMap(side => {
+    const sign = side === "left" ? 1 : -1;
+    const joints = [
+      ["ThumbMetacarpal", 0.45, -0.26, -0.34],
+      ["ThumbProximal", 0.22, 0.52, -0.28],
+      ["ThumbDistal", 0, 0.27, -0.13],
+      ["IndexProximal", 0, -0.26, -0.38],
+      ["IndexIntermediate", 0, 0, -0.58],
+      ["IndexDistal", 0, 0, -0.24],
+      ...["Middle", "Ring", "Little"].flatMap(f => [
+        [f + "Proximal", 0, 0, -1.15], [f + "Intermediate", 0, 0, -1.45], [f + "Distal", 0, 0, -0.7],
+      ] as const),
+    ] as const;
+    return joints.flatMap(([joint, x, y, z]) => {
+      const node = bone((side + joint) as VRMHumanBoneName);
+      if (!node) return [];
+      const target = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, sign * y, sign * z));
+      return [{ side, node, rest: node.quaternion.clone(), target }];
+    });
+  });
+  let releasing = false;
   let preset: Nova3DCamera = null;
 
   const resizeObserver = new ResizeObserver(() => fit());
@@ -814,7 +837,7 @@ async function createScene(): Promise<Nova3DScene> {
       ease("happy", m === "smile" || m === "laugh" || m === "wink" ? (m === "laugh" ? 1 : 0.6) : drive.dancing ? (drive.routine === "robot" ? 0.1 : 0.45 + 0.1 * Math.sin(drive.beat * Math.PI / 4)) : 0, 8, dt);
       ease("surprised", m === "wow" ? 0.8 : 0, 8, dt);
       ease("angry", m === "focus" ? 0.35 : 0, 8, dt);
-      vrm!.expressionManager?.setValue("blinkLeft", m === "wink" ? 1 : 0);
+      vrm!.expressionManager?.setValue("blinkLeft", m === "wink" ? 1 : !m && drive.dancing && drive.routine === "hearts" && !still ? heartPop(drive.beat).wink : 0);
     } else {
       const open = still ? 0 : state.mouth?.() ?? 0;
       for (const v of VOWELS) ease(v, open > 0 ? (v === "aa" ? open * .8 : 0) : v === vowel ? vowelTarget : 0, 18, dt);
@@ -870,6 +893,11 @@ async function createScene(): Promise<Nova3DScene> {
     }
 
     const dancing = Boolean(drive?.dancing && !still);
+    const heart = dancing && drive?.routine === "hearts" ? heartPop(drive.beat) : null;
+    if (heart || releasing) {
+      for (const f of fingers) f.node.quaternion.slerpQuaternions(f.rest, f.target, heart?.[f.side] ?? 0);
+      releasing = !!heart;
+    }
     if (dancing) dance(drive!, dt);
     else idleLegs(t, body.get("shift") / 0.011, calm);
     for (const f of restFix) bone(f.name)?.quaternion.premultiply(f.parent).multiply(f.own);
@@ -991,6 +1019,32 @@ async function createScene(): Promise<Nova3DScene> {
     if (d.routine === "robot") { robot(d.beat); return; }
     if (isMocap(d.routine)) { if (mocap(d.routine, d.beat, d.bpm)) return; motion = "loading"; }
     const set = (name: VRMHumanBoneName, x: number, y: number, z: number) => bone(name)?.rotation.set(x, y, z);
+    if (d.routine === "hearts") {
+      const h = heartPop(d.beat);
+      const roll = -0.067 * h.sway;
+      const shift = 0.052 * h.sway;
+      const bend = 0.16 + 0.09 * h.dip;
+      if (hips) {
+        hips.position.set(hipsRest.x + shift, hipsRest.y, hipsRest.z);
+        hips.rotation.set(0, 0.085 * h.turn, roll);
+      }
+      set("spine", 0.02, -0.055 * h.turn, -roll * 0.7);
+      set("chest", 0.01, -0.09 * h.turn, -roll);
+      set("head", 0.035 * h.dip, 0.05 * h.turn, 0.11 * (h.right - h.left) - 0.06 * h.turn);
+      for (const side of ["left", "right"] as const) {
+        const sign = side === "left" ? 1 : -1;
+        const k = bend - sign * 0.042 * h.sway;
+        const lean = sign * 0.065 - shift / 0.84;
+        set(`${side}UpperLeg`, -k, -0.085 * h.turn, lean - roll);
+        set(`${side}LowerLeg`, 2 * k, 0, 0);
+        set(`${side}Foot`, -k, 0, -lean);
+        const lift = h[side];
+        set(`${side}UpperArm`, -0.12 - 0.72 * lift, 0, sign * (-1.35 + 0.1 * lift + 0.045 * h.turn));
+        set(`${side}LowerArm`, 0, -sign * (0.32 + 1.72 * lift + 0.08 * h.dip), -sign * 0.05 * lift);
+        set(`${side}Hand`, 0.6 * lift, -sign * 0.26 * lift, sign * (0.12 * h.sway - 0.16 * lift));
+      }
+      return;
+    }
     const a = d.beat * Math.PI;
     const sway = Math.sin(a / 2);
     const bounce = (1 - Math.cos(2 * a)) / 2;

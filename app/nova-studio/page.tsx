@@ -33,13 +33,17 @@ const PLACES: [Nova3DRoom, string, string][] = [
 const PLACE_KEY = "oa.nova.studio.place";
 import "./studio.css";
 
+function demoFor(mode: Routine) {
+  return mode === "hearts" ? "/heart-pop.wav" : demoAudio(mocapTempo(mode));
+}
+
 export default function NovaStudio() {
   const mount = useRef<HTMLDivElement>(null),
     audio = useRef<HTMLAudioElement>(null),
     file = useRef<HTMLInputElement>(null);
   const scene = useRef<ReturnType<typeof studio>>();
   const [en, setEn] = useState(false);
-  const [mode, setMode] = useState<Routine>("portrait"),
+  const [mode, setMode] = useState<Routine>("hearts"),
     [place, setPlace] = useState<Nova3DRoom>("office");
   const [playing, setPlaying] = useState(false),
     [muted, setMuted] = useState(false),
@@ -85,7 +89,7 @@ export default function NovaStudio() {
   }, []);
   // A recorded dance gets the demo at its own tempo, so the dancer moves at her real speed.
   const demoBpm = mocapTempo(mode),
-    demoTempo = useRef(120);
+    demoTempo = useRef(mocapTempo("hearts"));
   useEffect(() => {
     scene.current?.configure(mode, place, track ? tempo : demoBpm, moving);
   }, [mode, place, tempo, moving, track, demoBpm]);
@@ -106,7 +110,7 @@ export default function NovaStudio() {
     if (demoTempo.current === bpm) return;
     demoTempo.current = bpm;
     const resume = !el.paused;
-    scene.current.load(demoAudio(bpm), true);
+    scene.current.load(demoFor(next), true);
     if (resume) scene.current.play().catch(() => setError(true));
   }
   const t = (ru: string, eng: string) => (en ? eng : ru);
@@ -120,7 +124,7 @@ export default function NovaStudio() {
     try {
       if (!audio.current.getAttribute("src")) {
         demoTempo.current = demoBpm;
-        scene.current.load(demoAudio(demoBpm), true);
+        scene.current.load(demoFor(mode), true);
       }
       await scene.current.play();
     } catch {
@@ -132,7 +136,7 @@ export default function NovaStudio() {
     setTrack(f?.name ?? "");
     setTempo(120);
     demoTempo.current = demoBpm;
-    scene.current?.load(f ?? demoAudio(demoBpm), !f);
+    scene.current?.load(f ?? demoFor(mode), !f);
   }
   return (
     <main
@@ -207,6 +211,7 @@ export default function NovaStudio() {
         <div className="ns-modes">
           {(
             [
+              ["hearts", Heart, "Сердечки", "Hearts"],
               ["portrait", ScanFace, "Липсинк", "Lip sync"],
               ["groove", PersonStanding, "Кач", "Groove"],
               ["wave", Waves, "Волна", "Wave"],
@@ -266,7 +271,7 @@ export default function NovaStudio() {
             )}
           </button>
           <div>
-            <strong>{track || "Nova · Daylight"}</strong>
+            <strong>{track || (mode === "hearts" ? "Nova · Heart Pop" : "Nova · Daylight")}</strong>
             <small>
               {track
                 ? t("Липсинк по звуку", "Audio reactive")

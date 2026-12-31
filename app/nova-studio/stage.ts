@@ -72,7 +72,7 @@ export function studio(
     const beat = ((looped + time) * bpm) / 60;
     let shape = { open: 0, round: 0 };
     if (playing) {
-      if (demo) shape = syllable(beat);
+      if (demo) { if (routine !== "hearts") shape = syllable(beat); }
       else if (analyser && context) {
         analyser.getByteFrequencyData(bins);
         shape = voiceShape(bins, context.sampleRate / analyser.fftSize);
@@ -107,11 +107,11 @@ export function studio(
   audio.addEventListener("pause", kick);
 
   let url = "";
-  function load(blob: Blob, isDemo: boolean) {
+  function load(blob: Blob | string, isDemo: boolean) {
     audio.pause();
     if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(blob);
-    audio.src = url;
+    url = typeof blob === "string" ? "" : URL.createObjectURL(blob);
+    audio.src = typeof blob === "string" ? blob : url;
     demo = isDemo;
     looped = previous = 0;
     kick();

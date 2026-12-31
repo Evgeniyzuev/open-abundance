@@ -1,0 +1,10 @@
+{
+  "id": "WORLD-002",
+  "revision": 1,
+  "updated": "2026-12-31T07:02:33.647Z",
+  "owner": "Codex",
+  "state": "handoff",
+  "finding": "Heart Pop is the default Studio routine. 108 BPM, 32 beats, original track. Guest phone-width playback confirmed, pose capture timed out. OA voice guide linked from avatars and secretary.",
+  "next": "Check gesture silhouette and thumb crossing on signed-in Riya on a phone. Compare with relaxed hands after pausing.",
+  "evidence": "docs/CHARACTERS_AND_AVATARS.md"
+}

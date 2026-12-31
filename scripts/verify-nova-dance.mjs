@@ -50,3 +50,23 @@ assert.ok(foot.update(0, p, 1/30).length() < 0.05);
 assert.ok(foot.update(1, p, 1/30).length() < 0.03);
 foot.reset();
 assert.equal(foot.update(1, p, 1/30).length(), 0);
+
+import { heartPop, HEART_BPM } from "../lib/heartPop.ts";
+const wav = readFileSync("public/heart-pop.wav");
+assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+const data = wav.indexOf("data");
+assert.ok(data > 0);
+const duration = wav.readUInt32LE(data + 4) / wav.readUInt32LE(28);
+assert.ok(Math.abs(duration * HEART_BPM / 60 - 32) < 0.0001);
+assert.deepEqual(heartPop(0), heartPop(32));
+assert.equal(heartPop(4).left, 1);
+assert.equal(heartPop(9).right, 1);
+for (const beat of [14, 29]) {
+  const { left, right, wink } = heartPop(beat);
+  assert.equal(left * right * wink, 1);
+}
+for (let frame = 0; frame < 3200; frame++) {
+  const a = heartPop(frame / 100), b = heartPop((frame + 1) / 100);
+  for (const key of Object.keys(a)) assert.ok(Math.abs(a[key] - b[key]) < 0.05, key);
+}
+console.log("Heart Pop: loop length, gestures and continuous beat cues verified");

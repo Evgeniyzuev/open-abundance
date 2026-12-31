@@ -57,7 +57,7 @@ export function checkSeasonQueue(posts: SeasonPost[]): string[] {
     const id = `${post.mentor} day ${post.day}`;
     if (seen.has(id)) problems.push(`${id}: twice in the queue`);
     seen.add(id);
-    if (post.day < 1 || post.day > 30) problems.push(`${id}: day must be 1-30`);
+    if (post.day < 1 || post.day > 60) problems.push(`${id}: day must be 1-60 (season 1: 1-30, season 2: 31-60)`);
     if (post.body.length < 400) problems.push(`${id}: body is too short`);
     if (post.body.length > 6000) problems.push(`${id}: body is too long`);
     if (post.mentor === "mark" && !/P\.S\./.test(post.body)) problems.push(`${id}: Mark ends with a P.S.`);

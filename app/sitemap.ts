@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 0.7
     },
+    { url: `${SITE_URL}/wish/start-business`, changeFrequency: "monthly", priority: 0.7 },
     {
       url: `${SITE_URL}/why`,
       changeFrequency: "monthly",

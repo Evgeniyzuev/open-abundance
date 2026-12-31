@@ -6,6 +6,7 @@ import Sheet from "@/components/ui/Sheet";
 import { Confetti } from "@/components/ui/Celebration";
 import { playUiSound } from "@/lib/ui/sound";
 import { capturePendingDuo } from "@/lib/duoInvite";
+import { takeWishHelperReturn } from "@/lib/wishHelperReturn";
 import { recoverFromStaleChunks } from "@/components/ChunkErrorReload";
 import { claimReferralAfterAuth, claimRegistrationAfterAuth, getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
@@ -169,6 +170,14 @@ export function UserProvider({ children, publicPreview }: { children: ReactNode;
         console.warn("Failed to capture referral code.", referralError);
       });
   }, []);
+
+  // A wish helper page (/wish/<slug>) sent this person to sign in: once the account is loaded, go back there.
+  const profileLoaded = Boolean(user && profile);
+  useEffect(() => {
+    if (!profileLoaded) return;
+    const path = takeWishHelperReturn();
+    if (path) window.location.assign(path);
+  }, [profileLoaded]);
 
   const locale = normalizeLocale(profile?.default_locale ?? guestLocale);
   currentLocaleRef.current = locale;

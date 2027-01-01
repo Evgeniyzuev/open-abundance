@@ -3,6 +3,8 @@
 // and the last card is a question to take along. Pure rules shared by components/TaskFeed.tsx and
 // scripts/verify-task-feed-contract.mjs.
 
+import type { InterestTopic } from "./interestProfile.ts";
+
 export type FeedMode = "watch" | "try" | "think" | "recall";
 export type FeedStart =
   | { type: "note"; prefill: string; placeholder: string }
@@ -29,6 +31,8 @@ export type FeedCard = {
   chain?: string;
   /** Long text that opens after a short pause only when the person's own promise is done. */
   gateable?: boolean;
+  /** Life sphere of the card: what the person does with it teaches lib/interestProfile.ts what interests them. */
+  topic?: InterestTopic;
 };
 
 export type FeedPrefs = { watchPerTry: number; notMine: string[]; more: string[] };
@@ -214,6 +218,9 @@ export const CHAINS: ChainDef[] = [
   }
 ];
 
+/** Topic of each ready chain, for the interest profile. */
+export const CHAIN_TOPIC: Record<string, InterestTopic> = { "ai-service": "business", idle: "purchases", breath: "health", thanks: "relations" };
+
 /** The wish chain: the smallest step to a wish, then when — the answer becomes the person's own task (the promise). */
 export function wishChain(title: string, step: string): ChainStep[] {
   return [
@@ -224,7 +231,7 @@ export function wishChain(title: string, step: string): ChainStep[] {
 
 export function chainCard(chain: ChainDef, locale: string, hook?: string): FeedCard {
   const l = lang(locale);
-  return { id: `chain:${chain.key}`, mode: "try", kind: chain.key === "breath" ? "practice" : "chain", ref: chain.key, title: chain.title[l], body: chain.body[l], chain: chain.key, hook };
+  return { id: `chain:${chain.key}`, mode: "try", kind: chain.key === "breath" ? "practice" : "chain", ref: chain.key, title: chain.title[l], body: chain.body[l], chain: chain.key, hook, topic: CHAIN_TOPIC[chain.key] };
 }
 
 export function stepCards(chainKey: string, steps: ChainStep[], locale: string): FeedCard[] {

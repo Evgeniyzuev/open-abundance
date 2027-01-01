@@ -159,6 +159,7 @@
     "test:first-money": "node --experimental-strip-types scripts/verify-first-money-contract.mjs",
     "test:focus-today": "node --experimental-strip-types scripts/verify-focus-today-contract.mjs",
     "test:task-feed": "node --experimental-strip-types scripts/verify-task-feed-contract.mjs",
+    "test:interest-profile": "node --experimental-strip-types scripts/verify-interest-profile.mjs",
     "test:settlement-funnel": "node --experimental-strip-types scripts/verify-settlement-funnel.mjs",
     "test:shared-resources": "node --experimental-strip-types scripts/verify-shared-resources.mjs",
     "test:nova-characters": "node --experimental-strip-types scripts/verify-nova-characters.mjs",

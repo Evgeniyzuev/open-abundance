@@ -17,6 +17,7 @@ import { trackProductEvent } from "@/lib/productAnalytics";
 import { wishMapYear } from "@/lib/wishMapShare";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import { playUiSound } from "@/lib/ui/sound";
+import { INTEREST_STORAGE, isTopic, readProfile, recordSignal } from "@/lib/interestProfile";
 
 const SWIPE_DISTANCE = 90;
 
@@ -194,6 +195,10 @@ export default function DreamFeed({ locale, round = 1, freeUserId, onExplore, ma
       try { localStorage.setItem(`oa.freeRecent.${freeUserId}`, JSON.stringify(recent.current)); } catch { /* Session only. */ }
     }
     setLeaving(direction);
+    // A swipe is a choice of content, so it teaches the feed what interests the person (lib/interestProfile.ts).
+    if (isTopic(card.sphere)) {
+      try { localStorage.setItem(INTEREST_STORAGE, JSON.stringify(recordSignal(recordSignal(readProfile(localStorage.getItem(INTEREST_STORAGE)), card.sphere, "view"), card.sphere, direction === "right" ? "want" : "notMine"))); } catch { /* device only */ }
+    }
     if (direction === "right") {
       playUiSound("correct");
       try { navigator.vibrate?.(12); } catch { /* no vibration */ }

@@ -6,6 +6,10 @@ import { ArrowRight, Check, Eye, Hand, Layers, Lightbulb, Lock, Sparkles, Thumbs
 import { Confetti } from "@/components/ui/Celebration";
 import { useUserContext } from "@/components/UserProvider";
 import { dreamStepFor, sphereOfCategory, type DreamState } from "@/lib/dreamRounds";
+import {
+  dwellSignal, guessTopic, INTEREST_STORAGE, interestHook, orderByInterest, readProfile, recordSignal, topInterests, withPrior,
+  type InterestSignal
+} from "@/lib/interestProfile";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import type { TaskView } from "@/lib/projectTasks";
 import type { DailyPair } from "@/lib/sharedResources";
@@ -64,6 +68,9 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const chainStarted = useRef<number>(0);
+  // The card on screen and since when: leaving it turns the time into an interest signal (no questions asked).
+  const shown = useRef<{ card: FeedCard; at: number } | null>(null);
+  const cardRef = useRef<FeedCard | null>(null);
 
   useEffect(() => {
     setPrefs(readPrefs(storageGet(FEED_STORAGE.prefs)));
@@ -72,6 +79,16 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
 
   const saveState = useCallback((next: FeedState) => { setFeedState(next); storageSet(FEED_STORAGE.state, JSON.stringify(next)); }, []);
   const savePrefs = useCallback((next: FeedPrefs) => { setPrefs(next); storageSet(FEED_STORAGE.prefs, JSON.stringify(next)); }, []);
+  // What the person does with a card moves the score of its topic (lib/interestProfile.ts), kept on the device.
+  const learn = useCallback((card: FeedCard | null | undefined, signal: InterestSignal) => {
+    if (!card?.topic) return;
+    storageSet(INTEREST_STORAGE, JSON.stringify(recordSignal(readProfile(storageGet(INTEREST_STORAGE)), card.topic, signal)));
+  }, []);
+  const leaveCard = useCallback(() => {
+    const was = shown.current;
+    shown.current = null;
+    if (was) learn(was.card, dwellSignal(Date.now() - was.at));
+  }, [learn]);
   const flash = useCallback((text: string) => { setToast(text); window.setTimeout(() => setToast(null), 2200); }, []);
   // What the person does with a card goes to the operators' summary (fire and forget; the feed never waits for it).
   const report = useCallback((card: Pick<FeedCard, "kind" | "ref" | "title" | "chain"> | { kind: string; ref: string }, action: string, extraFields: Record<string, unknown> = {}) => {
@@ -111,19 +128,19 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       if (!title) continue;
       const media = post.media?.[0];
       const id = `post:${post.id}`;
-      list.push({ id, mode: "watch", kind: "post", ref: post.id, title, body: text.slice(0, 160) + (text.length > 160 ? "…" : ""), image: media?.thumbnail_url ?? media?.media_url ?? null, author: post.authorName ?? post.author_label, gateable: text.length > 200 });
+      list.push({ id, mode: "watch", kind: "post", ref: post.id, title, body: text.slice(0, 160) + (text.length > 160 ? "…" : ""), image: media?.thumbnail_url ?? media?.media_url ?? null, author: post.authorName ?? post.author_label, gateable: text.length > 200, topic: guessTopic(`${title} ${text}`) ?? undefined });
       more[id] = { fullText: text };
     }
     for (const wish of (dreams?.wishes ?? []).slice(0, 6)) {
       const id = `wish:${wish.id}`;
       const hook = wish.level > (dreams?.level ?? 0) ? ui("wishLevel", { n: wish.level, l: dreams?.level ?? 0 }) : undefined;
-      list.push({ id, mode: "watch", kind: "wish", ref: wish.id, title: wish.title, body: dreamStepFor(wish.title, locale), image: wish.imageUrl, hook, chain: `wish:${wish.id}` });
+      list.push({ id, mode: "watch", kind: "wish", ref: wish.id, title: wish.title, body: dreamStepFor(wish.title, locale), image: wish.imageUrl, hook, chain: `wish:${wish.id}`, topic: sphereOfCategory(wish.category) });
       more[id] = { wishTitle: wish.title };
     }
     if (resources?.available && resources.pair) {
       const pair = resources.pair;
       const id = `pair:${pair.resource.id}`;
-      list.push({ id, mode: "watch", kind: "pair", ref: pair.resource.id, title: pair.resource.title, body: pair.kind === "get" ? ui("pairGet") : `${ui("pairGive")}: «${pair.requestText}»` });
+      list.push({ id, mode: "watch", kind: "pair", ref: pair.resource.id, title: pair.resource.title, body: pair.kind === "get" ? ui("pairGet") : `${ui("pairGive")}: «${pair.requestText}»`, topic: "purchases" });
       more[id] = { pair };
     }
     for (const chain of CHAINS) {
@@ -134,7 +151,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
     if (openTask) {
       const id = `project:${openTask.id}`;
       const reward = [openTask.coreReward > 0 ? `+${money.format(openTask.coreReward)} Core` : "", openTask.walletReward > 0 ? `+${money.format(openTask.walletReward)} Wallet` : ""].filter(Boolean).join(" · ") || undefined;
-      list.push({ id, mode: "try", kind: "project", ref: openTask.id, title: openTask.title, body: openTask.body, reward, start: { type: "note", prefill: "", placeholder: ui("send") } });
+      list.push({ id, mode: "try", kind: "project", ref: openTask.id, title: openTask.title, body: openTask.body, reward, start: { type: "note", prefill: "", placeholder: ui("send") }, topic: "business" });
       more[id] = { projectTaskId: openTask.id };
     }
 
@@ -143,12 +160,23 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
     const think: FeedCard = { id: `think:${today}`, mode: "think", kind: "think", ref: today, title: question, body: ui("thinkLead") };
     const recallText = recallFor(state, today);
     const recall: FeedCard | null = recallText ? { id: `recall:${state.think?.day}`, mode: "recall", kind: "recall", ref: state.think?.day ?? "", title: recallText, start: { type: "note", prefill: "", placeholder: ui("recallPlaceholder") } } : null;
-    const built = buildFeed(list, readPrefs(storageGet(FEED_STORAGE.prefs)), state, think, recall);
+    // Interests: what the person did with earlier cards plus the wishes they already picked. Topics they linger on come
+    // more often, a share of the rest keeps coming so they can discover something new.
+    const profile = withPrior(readProfile(storageGet(INTEREST_STORAGE)), sphereLikes);
+    const top = topInterests(profile);
+    const ordered = orderByInterest(list, (card) => card.topic, profile);
+    // The honest line goes on the first card of each top topic that actually made it into tonight's feed.
+    const told = new Set<string>();
+    const built = buildFeed(ordered, readPrefs(storageGet(FEED_STORAGE.prefs)), state, think, recall).map((card) => {
+      if (card.hook || !card.topic || !top.includes(card.topic) || told.has(card.topic)) return card;
+      told.add(card.topic);
+      return { ...card, hook: interestHook(card.topic, locale) };
+    });
     setExtra(more);
     setCards(built);
     setIndex(0);
     setLoading(false);
-    trackProductEvent("task_feed_built", { cards: built.length, watch: built.filter((card) => card.mode === "watch").length, try: built.filter((card) => card.mode === "try").length });
+    trackProductEvent("task_feed_built", { cards: built.length, watch: built.filter((card) => card.mode === "watch").length, try: built.filter((card) => card.mode === "try").length, top: top.join(",") || null });
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale, money, refreshDone, today, userId]);
@@ -162,6 +190,13 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   }, [show]);
   useEffect(() => { if (open && userId) void load(); }, [open, userId, load]);
   useEffect(() => { if (!active) setOpen(false); }, [active]);
+  // Closing the feed (or leaving the page) ends the time on the last card.
+  useEffect(() => {
+    if (!open) { leaveCard(); return; }
+    const onHide = () => { if (document.visibilityState === "hidden") leaveCard(); else if (!shown.current && cardRef.current) shown.current = { card: cardRef.current, at: Date.now() }; };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [open, leaveCard]);
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
@@ -170,6 +205,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   }, [open]);
 
   const current = cards[index] ?? null;
+  cardRef.current = finish ? null : current;
   const promise = pendingPromise(feedState, today, doneTasks);
 
   // A fresh card: reset the inline start (the note is already filled with its first words; the timer runs by itself).
@@ -180,7 +216,9 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
     setNote(current?.start?.type === "note" ? current.start.prefill : "");
     setTimerLeft(current?.start?.type === "timer" ? current.start.seconds : null);
     if (current) saveState(markSeen(readState(storageGet(FEED_STORAGE.state)), [current.id]));
-  }, [current, saveState]);
+    leaveCard();
+    if (current) shown.current = { card: current, at: Date.now() };
+  }, [current, saveState, leaveCard]);
 
   useEffect(() => {
     if (timerLeft === null || timerLeft <= 0) return;
@@ -211,6 +249,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   function want(card: FeedCard) {
     trackProductEvent("task_feed_want", { kind: card.kind });
     report(card, "want");
+    learn(card, "want");
     if (card.kind === "pair") { setOpen(false); onOpenScreen?.("people.create"); return; }
     if (!card.chain) { next(); return; }
     let steps: FeedCard[] = [];
@@ -222,6 +261,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       if (def) steps = stepCards(def.key, def.steps, locale);
     }
     if (!steps.length) { next(); return; }
+    steps = steps.map((step) => ({ ...step, topic: card.topic }));
     chainStarted.current = Date.now();
     setCards((list) => [...list.slice(0, index + 1), ...steps, ...list.slice(index + 1)]);
     setIndex((value) => value + 1);
@@ -230,6 +270,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   function notMine(card: FeedCard, reason?: string) {
     trackProductEvent("task_feed_not_mine", { kind: card.kind, reason: reason ?? "none" });
     report(card, "not_mine", { reason: reason ?? null });
+    learn(card, "notMine");
     // Only a reason on a thing to try mutes its kind; a post or a wish is just skipped (one post must not hide them all).
     if (reason && card.mode === "try" && card.kind !== "step") savePrefs(tuneKind(prefs, card.kind, "notMine"));
     next();
@@ -238,6 +279,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
   function moreLike(card: FeedCard) {
     trackProductEvent("task_feed_more", { kind: card.kind });
     report(card, "more");
+    learn(card, "more");
     savePrefs(tuneKind(prefs, card.kind, "more"));
     flash(ui("more"));
   }
@@ -262,6 +304,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       } catch { setFailed(true); }
     }
     if (isLast) {
+      learn(card, "done");
       const def = CHAINS.find((chain) => chain.key === chainKey);
       attempt();
       if (savedTask) flash(savedTask);

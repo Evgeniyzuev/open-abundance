@@ -12,6 +12,7 @@ import type { Trait } from "@/lib/playGame";
 import Possibilities from "./Possibilities";
 import { mapRu } from "@/lib/messages/possibilities";
 import Freedom from "./Freedom";
+import { learnTraits, updateStoredProfile } from "@/lib/interestProfile";
 import { freedom } from "@/lib/messages/freedom";
 import s from "./fork.module.css";
 
@@ -95,6 +96,16 @@ export default function Fork() {
   const result = describeRoute(code);
   const round = rounds[code.length];
   const storage = account ? KEY + "." + account : KEY;
+  // A finished «Развилка» teaches the feed once per route (lib/interestProfile.ts): its two leading motives.
+  useEffect(() => {
+    const route = describeRoute(code);
+    if (!route) return;
+    try {
+      if (localStorage.getItem("oa.interestProfile.fork") === code) return;
+      localStorage.setItem("oa.interestProfile.fork", code);
+    } catch { return; }
+    updateStoredProfile((profile) => learnTraits(profile, [{ trait: route.first, signal: "want" }, { trait: route.second, signal: "more" }]));
+  }, [code]);
 
   useEffect(() => {
     let active = true;

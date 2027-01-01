@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Compass, ArrowLeft } from "lucide-react";
 import { TRAITS, type Trait } from "@/lib/playGame";
+import { learnTraits, updateStoredProfile } from "@/lib/interestProfile";
 import {
   doors,
   optionsFor,
@@ -69,6 +70,8 @@ export default function Possibilities({
   function mark(id: Trait, value: Reaction) {
     const next = { ...marks, [id]: value };
     setMarks(next);
+    // A mark on the map is a choice of content: it teaches the feed (lib/interestProfile.ts), changed marks count again.
+    if (marks[id] !== value) updateStoredProfile((profile) => learnTraits(profile, [{ trait: id, signal: value === "more" ? "want" : value === "pass" ? "notMine" : "glance" }]));
     answer(true);
     if (remember) write(next);
   }

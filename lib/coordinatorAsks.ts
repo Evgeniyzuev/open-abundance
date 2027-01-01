@@ -20,10 +20,16 @@ export type AskRow = {
   approach_note: string;
   answered_at: string | null;
   created_at: string;
+  steps?: AskStep[] | null;
+  step_index?: number | null;
 };
 
-export type AskView = Pick<AskRow, "id" | "title" | "body" | "why" | "question"> & { dueOn: string | null };
-export type NewAsk = { title: string; body: string; why: string; question: string; loopRef: string | null; dueOn: string | null };
+/** One action of a step plan: what to do, an optional link to open and an optional text to copy. */
+export type AskStep = { title: string; text: string; link: string | null; copy: string };
+export const ASK_STEPS_MAX = 30;
+
+export type AskView = Pick<AskRow, "id" | "title" | "body" | "why" | "question"> & { dueOn: string | null; steps: AskStep[] | null; stepIndex: number };
+export type NewAsk = { title: string; body: string; why: string; question: string; loopRef: string | null; dueOn: string | null; steps: AskStep[] | null };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -55,7 +61,54 @@ export function normalizeNewAsk(payload: Record<string, unknown> | null | undefi
   if (loopRef && !/^GL-\d{3,}$/.test(loopRef)) return { error: "loopRef must look like GL-001." };
   const dueOn = typeof payload?.dueOn === "string" && payload.dueOn ? payload.dueOn : null;
   if (dueOn && !DATE.test(dueOn)) return { error: "dueOn must be YYYY-MM-DD." };
-  return { ask: { title, body, why, question, loopRef, dueOn } };
+  let steps: AskStep[] | null = null;
+  if (payload?.steps !== undefined && payload?.steps !== null) {
+    const parsed = normalizeSteps(payload.steps);
+    if ("error" in parsed) return parsed;
+    steps = parsed.steps;
+  }
+  return { ask: { title, body, why, question, loopRef, dueOn, steps } };
+}
+
+/** Only https links: they open outside the app and must not run anything. */
+export function safeLink(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" && value.trim().length <= 500 ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Validates a step plan: 1 to ASK_STEPS_MAX steps, each with a title, optional text, https link and text to copy. */
+export function normalizeSteps(value: unknown): { steps: AskStep[] } | { error: string } {
+  if (!Array.isArray(value) || value.length < 1 || value.length > ASK_STEPS_MAX) return { error: `steps: 1 to ${ASK_STEPS_MAX} steps.` };
+  const steps: AskStep[] = [];
+  for (const [index, raw] of value.entries()) {
+    const item = (raw ?? {}) as Record<string, unknown>;
+    const title = clip(item.title, 140);
+    if (!title || title.length < 3) return { error: `steps[${index}].title: 3 to 140 characters.` };
+    const text = clip(item.text, 1200);
+    if (text === null) return { error: `steps[${index}].text: at most 1200 characters.` };
+    const copy = clip(item.copy, 3000);
+    if (copy === null) return { error: `steps[${index}].copy: at most 3000 characters.` };
+    const link = item.link === undefined || item.link === null || item.link === "" ? null : safeLink(item.link);
+    if (item.link && !link) return { error: `steps[${index}].link must be an https URL up to 500 characters.` };
+    steps.push({ title, text, link, copy });
+  }
+  return { steps };
+}
+
+/** The step the card shows: how many steps are passed, kept inside the plan. */
+export function clampStepIndex(value: unknown, total: number): number {
+  const index = Math.floor(Number(value));
+  if (!Number.isFinite(index) || index < 0) return 0;
+  return Math.min(index, total);
+}
+
+export function isStepPlan(row: Pick<AskRow, "steps">): boolean {
+  return Array.isArray(row.steps) && row.steps.length > 0;
 }
 
 /** The ask to show: the newest active, unanswered one whose deadline has not passed. */
@@ -67,7 +120,8 @@ export function pickOpenAsk<T extends Pick<AskRow, "is_active" | "answered_at" |
 }
 
 export function toView(row: AskRow): AskView {
-  return { id: row.id, title: row.title, body: row.body, why: row.why, question: row.question, dueOn: row.due_on };
+  const steps = isStepPlan(row) ? (row.steps as AskStep[]) : null;
+  return { id: row.id, title: row.title, body: row.body, why: row.why, question: row.question, dueOn: row.due_on, steps, stepIndex: steps ? clampStepIndex(row.step_index, steps.length) : 0 };
 }
 
 /** Push text for a new ask. */

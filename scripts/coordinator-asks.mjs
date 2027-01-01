@@ -2,7 +2,8 @@
 // «Дело от координатора» for the growth-loop strategist (docs/GROWTH_LOOP.md).
 //   node scripts/coordinator-asks.mjs --list [--days=7]          asks of the last days with Evgen's answers
 //   node scripts/coordinator-asks.mjs --create=ask.json [--dry]  give Evgen one new ask (push + Telegram copy)
-//     ask.json: { "title", "body"?, "why", "question"?, "loopRef"?, "dueOn"?, "replace"? }
+//     ask.json: { "title", "body"?, "why", "question"?, "loopRef"?, "dueOn"?, "replace"?, "steps"? }
+//     steps: [{ "title", "text"?, "link"? (https), "copy"? }] makes a step plan; it stands beside the one plain ask.
 // Needs CLAUDE_ACTIONS_TOKEN; OA_BASE_URL defaults to https://open-abundance.vercel.app.
 import "./lib/envProxy.mjs";
 import { readFileSync } from "node:fs";
@@ -25,7 +26,8 @@ if (args.list) {
   const { asks } = await call(`/api/internal/coordinator/asks?days=${Number(args.days) || 7}`, { method: "GET" });
   if (!asks.length) console.log("NO_ASKS");
   for (const ask of asks) {
-    console.log(`- ${ask.createdAt.slice(0, 10)} ${ask.loopRef ?? ""} «${ask.title}» → ${ask.answeredAt ? ask.outcome : ask.active ? "ждёт ответа" : "снято"}`);
+    const steps = ask.steps ? ` [шаги ${ask.stepIndex}/${ask.steps}]` : "";
+    console.log(`- ${ask.createdAt.slice(0, 10)} ${ask.loopRef ?? ""} «${ask.title}»${steps} → ${ask.answeredAt ? ask.outcome : ask.active ? "ждёт ответа" : "снято"}`);
     if (ask.answer) console.log(`  ответ: ${ask.answer}`);
     if (ask.approachNote) console.log(`  мешало в подходе: ${ask.approachNote}`);
   }

@@ -31,15 +31,17 @@ export async function GET(request: NextRequest) {
   const asks = ((data ?? []) as AskRow[]).map((row) => ({
     id: row.id, to: row.user_id === founder ? "founder" : "member", title: row.title, why: row.why, question: row.question,
     loopRef: row.loop_ref, dueOn: row.due_on, active: row.is_active, createdAt: row.created_at,
-    outcome: row.outcome, answer: row.answer, approachNote: row.approach_note, answeredAt: row.answered_at
+    outcome: row.outcome, answer: row.answer, approachNote: row.approach_note, answeredAt: row.answered_at,
+    steps: row.steps?.length ?? 0, stepIndex: row.step_index ?? 0
   }));
   return json({ asks });
 }
 
 /**
- * POST /api/internal/coordinator/asks { title, body?, why, question?, loopRef?, dueOn?, replace?, dryRun? }
+ * POST /api/internal/coordinator/asks { title, body?, why, question?, loopRef?, dueOn?, steps?, replace?, dryRun? }
  * Gives the founder one new ask and sends a push (with its Telegram copy). One open ask at a time: with an open
- * unanswered ask the call is refused unless replace is true, which retires the old one.
+ * unanswered ask the call is refused unless replace is true, which retires the old one. A step plan (steps: [{ title,
+ * text?, link?, copy? }]) counts apart: one open plan and one open plain ask can stand side by side.
  */
 export async function POST(request: NextRequest) {
   const auth = await authorizeClaudeOrOperator(request);
@@ -50,14 +52,15 @@ export async function POST(request: NextRequest) {
   const userId = founderId();
   if (!userId) return json({ error: "GROWTH_OPERATOR_USER_IDS is not set." }, 500);
   const db = createServiceSupabaseClient() as any;
-  const { data: open, error: openError } = await db.from("coordinator_asks").select("id,title").eq("user_id", userId).eq("is_active", true).is("answered_at", null);
+  const { ask } = parsed;
+  const sameKind = db.from("coordinator_asks").select("id,title").eq("user_id", userId).eq("is_active", true).is("answered_at", null);
+  const { data: open, error: openError } = await (ask.steps ? sameKind.not("steps", "is", null) : sameKind.is("steps", null));
   if (openError) return json({ error: openError.message }, 500);
   if ((open ?? []).length && payload?.replace !== true) return json({ error: "An unanswered ask is still open.", open }, 409);
   if (payload?.dryRun === true) return json({ dryRun: true, ask: parsed.ask, wouldRetire: (open ?? []).length });
   if ((open ?? []).length) await db.from("coordinator_asks").update({ is_active: false }).in("id", (open ?? []).map((row: { id: string }) => row.id));
-  const { ask } = parsed;
   const { data: row, error } = await db.from("coordinator_asks")
-    .insert({ user_id: userId, title: ask.title, body: ask.body, why: ask.why, question: ask.question, loop_ref: ask.loopRef, due_on: ask.dueOn })
+    .insert({ user_id: userId, title: ask.title, body: ask.body, why: ask.why, question: ask.question, loop_ref: ask.loopRef, due_on: ask.dueOn, ...(ask.steps ? { steps: ask.steps, step_index: 0 } : {}) })
     .select("id").single();
   if (error || !row) return json({ error: error?.message ?? "Could not save." }, 500);
   const push = askPushText(ask.title);

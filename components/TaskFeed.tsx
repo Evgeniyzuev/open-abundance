@@ -5,10 +5,9 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight, Check, Eye, Hand, Layers, Lightbulb, Lock, Sparkles, ThumbsDown, X } from "lucide-react";
 import { Confetti } from "@/components/ui/Celebration";
 import { useUserContext } from "@/components/UserProvider";
-import { catalogIdeas, dreamStepFor, sphereOfCategory, type DreamState } from "@/lib/dreamRounds";
-import type { DreamCard } from "@/lib/dreamFeed";
+import { dreamStepFor, sphereOfCategory, type DreamState } from "@/lib/dreamRounds";
 import {
-  dwellSignal, guessTopic, INTEREST_STORAGE, interestHook, isTopic, orderByInterest, readProfile, recordSignal, topInterests, withPrior,
+  dwellSignal, guessTopic, INTEREST_STORAGE, interestHook, orderByInterest, readProfile, recordSignal, topInterests, withPrior,
   type InterestSignal
 } from "@/lib/interestProfile";
 import { trackProductEvent } from "@/lib/productAnalytics";
@@ -17,7 +16,7 @@ import type { DailyPair } from "@/lib/sharedResources";
 import type { FeedPayload, FeedPost } from "@/lib/socialFeed";
 import { fetchWithSupabaseAuth } from "@/lib/supabaseAuthFetch";
 import {
-  addLater, addPromise, buildFeed, CHAINS, chainCard, FEED_OPENED_STORAGE, FEED_STORAGE, feedUi, GATE_DELAY_MS, hookFor, keepPromise, markSeen,
+  addLater, addPromise, buildFeed, CHAINS, chainCard, FEED_STORAGE, feedUi, GATE_DELAY_MS, hookFor, keepPromise, markSeen,
   OPEN_TASK_FEED_EVENT, pendingPromise, promiseDay, readPrefs, readState, recallFor, stepCards, thinkFor, tuneKind, wishChain,
   type FeedCard, type FeedPrefs, type FeedState, type FeedUiKey
 } from "@/lib/taskFeed";
@@ -32,7 +31,7 @@ function storageSet(key: string, value: string) {
   try { window.localStorage.setItem(key, value); } catch { /* storage off: the feed still works for this visit */ }
 }
 
-type Extra = { wishTitle?: string; projectTaskId?: string; pair?: DailyPair; fullText?: string; idea?: DreamCard };
+type Extra = { wishTitle?: string; projectTaskId?: string; pair?: DailyPair; fullText?: string };
 type Finish = { chain: string; title: string; leads?: "market" | "create" | "nova" };
 const REASONS = ["boring", "hard", "time", "faith"] as const;
 const RATINGS = ["😕", "😐", "🙂", "😃", "🔥"];
@@ -138,15 +137,6 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
       list.push({ id, mode: "watch", kind: "wish", ref: wish.id, title: wish.title, body: dreamStepFor(wish.title, locale), image: wish.imageUrl, hook, chain: `wish:${wish.id}`, topic: sphereOfCategory(wish.category) });
       more[id] = { wishTitle: wish.title };
     }
-    // Ready wish ideas (what people commonly want), so even a brand-new person has plenty to scroll and the feed learns.
-    for (const idea of catalogIdeas(locale, (dreams?.wishes ?? []).map((wish) => wish.title))) {
-      const id = `idea:${idea.id}`;
-      const chain = `wish:idea-${idea.id}`;
-      const cost = idea.cost ? ` · ${idea.cost}` : "";
-      list.push({ id, mode: "watch", kind: "idea", ref: idea.id, title: idea.title, body: `${idea.imageUrl ? "" : `${idea.emoji ?? ""} `}${idea.description}${cost}`.trim(), image: idea.imageUrl, chain, topic: isTopic(idea.sphere) ? idea.sphere : undefined });
-      more[id] = { wishTitle: idea.title, idea };
-      more[chain] = { wishTitle: idea.title };
-    }
     if (resources?.available && resources.pair) {
       const pair = resources.pair;
       const id = `pair:${pair.resource.id}`;
@@ -186,12 +176,12 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
     setCards(built);
     setIndex(0);
     setLoading(false);
-    trackProductEvent("task_feed_built", { cards: built.length, watch: built.filter((card) => card.mode === "watch").length, try: built.filter((card) => card.mode === "try").length, ideas: built.filter((card) => card.kind === "idea").length, top: top.join(",") || null });
+    trackProductEvent("task_feed_built", { cards: built.length, watch: built.filter((card) => card.mode === "watch").length, try: built.filter((card) => card.mode === "try").length, top: top.join(",") || null });
     // ui depends only on locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale, money, refreshDone, today, userId]);
 
-  const show = useCallback((source: string) => { setOpen(true); storageSet(FEED_OPENED_STORAGE, todayKey()); trackProductEvent("task_feed_opened", { source }); }, []);
+  const show = useCallback((source: string) => { setOpen(true); trackProductEvent("task_feed_opened", { source }); }, []);
   useEffect(() => {
     const onEvent = () => show("event");
     if (new URLSearchParams(window.location.search).get("feed") === "tasks") show("link");
@@ -260,13 +250,6 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
     trackProductEvent("task_feed_want", { kind: card.kind });
     report(card, "want");
     learn(card, "want");
-    const idea = extra[card.id]?.idea;
-    // A ready idea becomes the person's own (private) wish, like a right swipe in «Лента мечты».
-    if (idea) {
-      void fetchWithSupabaseAuth("/api/wishes", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: idea.title, description: idea.description, category: idea.category, imageUrl: idea.imageUrl ?? undefined, targetAmount: idea.price > 0 ? idea.price : undefined, locale, visibility: "private" }) }, { authRequired: true })
-        .then((response) => { if (response.ok) { flash(ui("ideaSaved")); trackProductEvent("task_feed_idea_saved", { topic: card.topic ?? null }); } })
-        .catch(() => null);
-    }
     if (card.kind === "pair") { setOpen(false); onOpenScreen?.("people.create"); return; }
     if (!card.chain) { next(); return; }
     let steps: FeedCard[] = [];

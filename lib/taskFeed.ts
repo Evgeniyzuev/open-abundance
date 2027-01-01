@@ -16,7 +16,7 @@ export type FeedCard = {
   id: string;
   mode: FeedMode;
   /** For «Не моё» / «Ещё такого»: the person tunes kinds, not single cards. */
-  kind: "post" | "wish" | "idea" | "pair" | "chain" | "project" | "practice" | "think" | "recall" | "step";
+  kind: "post" | "wish" | "pair" | "chain" | "project" | "practice" | "think" | "recall" | "step";
   ref: string;
   title: string;
   body?: string;
@@ -50,8 +50,6 @@ export type FeedState = {
 
 export const FEED_STORAGE = { prefs: "oa.taskFeed.prefs", state: "oa.taskFeed.state" } as const;
 export const OPEN_TASK_FEED_EVENT = "oa:open-task-feed";
-/** The day the feed was last opened: the Path card (components/InterestNudge.tsx) stops inviting once it's today. */
-export const FEED_OPENED_STORAGE = "oa.taskFeed.openedDay";
 export const FEED_LENGTH = 20;
 export const GATE_DELAY_MS = 1000;
 const WATCH_PER_TRY_MIN = 1;
@@ -316,7 +314,7 @@ const UI = {
     reasons: "Почему?", "reason.boring": "Неинтересно", "reason.hard": "Сложно", "reason.time": "Нет времени", "reason.faith": "Не верю, что сработает",
     slider: "Смотреть ↔ делать", every: "Дело через каждые {n}", toMarket: "Выставить в Маркет", toCreate: "Отметить в «Создавать»", toNova: "Написать с Новой",
     promise: "Сделать: {step}", savedTask: "Добавил в твои задачи на {day}", pairGet: "У участника есть то, что ты ищешь", pairGive: "Твоё может помочь",
-    ask: "Попросить через Нову", answer: "Ответить", project: "Задача для проекта", wishLevel: "Откроется на уровне {n}, у тебя {l}", ideaSaved: "Добавила в твои желания",
+    ask: "Попросить через Нову", answer: "Ответить", project: "Задача для проекта", wishLevel: "Откроется на уровне {n}, у тебя {l}",
     timerLeft: "{s} с", error: "Не получилось, попробуй ещё раз", empty: "Пока пусто. Загляни позже.", loading: "Собираю ленту…", shelf: "На полке: {n}"
   },
   en: {
@@ -331,7 +329,7 @@ const UI = {
     reasons: "Why?", "reason.boring": "Not interesting", "reason.hard": "Too hard", "reason.time": "No time", "reason.faith": "Don't think it'll work",
     slider: "Watch ↔ do", every: "A thing every {n}", toMarket: "List it in Market", toCreate: "Add it in Create", toNova: "Write it with Nova",
     promise: "Do: {step}", savedTask: "Added to your tasks for {day}", pairGet: "A member has what you're looking for", pairGive: "Yours could help",
-    ask: "Ask through Nova", answer: "Answer", project: "Task for the project", wishLevel: "Opens at level {n}, you're at {l}", ideaSaved: "Added to your wishes",
+    ask: "Ask through Nova", answer: "Answer", project: "Task for the project", wishLevel: "Opens at level {n}, you're at {l}",
     timerLeft: "{s} s", error: "That didn't work, try again", empty: "Nothing here yet. Come back later.", loading: "Gathering the feed…", shelf: "On the shelf: {n}"
   }
 } as const;

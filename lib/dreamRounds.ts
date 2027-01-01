@@ -165,13 +165,6 @@ export const PEOPLE_CARDS: DreamSeed[] = ([
   { key: "parentstech", sphere: "relations", emoji: "📱", price: 0, title: { ru: "Родители на связи легко", en: "Parents connected with ease" }, description: { ru: "Настроить им видеозвонки и полезные приложения", en: "Set up video calls and useful apps for them" }, step: { ru: "Договориться о часе вместе на выходных", en: "Agree on an hour together this weekend" } }
 ] satisfies MiniSeed[]).map(seed);
 
-/** Every ready wish idea the person doesn't have yet: «Лента дел» shows them as cards to watch, ordered by interest. */
-export function catalogIdeas(locale: string, ownedTitles: string[] = []): DreamCard[] {
-  const key = (text: string) => text.trim().toLowerCase();
-  const owned = new Set(ownedTitles.map(key));
-  return DREAM_CARDS_ALL().filter((seed) => !owned.has(key(seed.title.ru)) && !owned.has(key(seed.title.en))).map((seed) => fromSeed(seed, locale));
-}
-
 function DREAM_CARDS_ALL(): DreamSeed[] {
   return [...DREAM_CARDS, ...CLOSER_CARDS, ...SPECIFIC_CARDS, ...SMALL_CARDS, ...PEOPLE_CARDS];
 }

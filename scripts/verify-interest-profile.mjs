@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 const p = await import("../lib/interestProfile.ts");
 const f = await import("../lib/taskFeed.ts");
-const d = await import("../lib/dreamRounds.ts");
+const g = await import("../lib/playGame.ts");
 
 const NOW = Date.UTC(2027, 0, 1, 12);
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,7 +16,6 @@ assert.equal(p.dwellSignal(5 * 60_000), "view", "a phone put down is not deep re
 // Nothing known at first: no top interests, no card text claims.
 let profile = p.emptyProfile();
 assert.deepEqual(p.topInterests(profile, NOW), []);
-assert.equal(p.noticedLine([], "ru").title, "Лента под тебя");
 
 // Lingering on health, flicking past money: health becomes a top interest, money a cold one.
 for (let i = 0; i < 4; i += 1) profile = p.recordSignal(profile, "health", "read", NOW);
@@ -24,9 +23,7 @@ profile = p.recordSignal(profile, "health", "want", NOW);
 for (let i = 0; i < 4; i += 1) profile = p.recordSignal(profile, "money", "skip", NOW);
 assert.deepEqual(p.topInterests(profile, NOW), ["health"]);
 assert.deepEqual(p.coldTopics(profile, NOW), ["money"]);
-assert.match(p.noticedLine(["health"], "ru").title, /здоровье/);
-assert.equal(p.noticedLine(["health", "business"], "ru").title, "Нова заметила: ты дольше смотришь карточки про здоровье и своё дело");
-assert.match(p.noticedLine(["health", "business"], "en").title, /health and your own business/);
+assert.match(p.interestHook("health", "ru"), /про здоровье/);
 
 // Unknown topic or junk: ignored.
 assert.equal(p.recordSignal(profile, "nonsense", "want", NOW), profile);
@@ -65,11 +62,14 @@ assert.equal(p.guessTopic("Начал бегать по утрам и лучше
 assert.equal(p.guessTopic("Нашла первого клиента на услугу"), "business");
 assert.equal(p.guessTopic("просто так"), null);
 
-// Catalog ideas: plenty for a newcomer, each with a topic; owned ones left out.
-const ideas = d.catalogIdeas("ru");
-assert.ok(ideas.length >= 40, `ideas: ${ideas.length}`);
-assert.ok(ideas.every((idea) => p.isTopic(idea.sphere)));
-assert.equal(d.catalogIdeas("ru", [ideas[0].title]).length, ideas.length - 1);
+// Games before sign-in: every trait maps to a topic; the game's top pick leads the feed afterwards.
+for (const trait of g.TRAITS) assert.ok(p.isTopic(p.TRAIT_TOPIC[trait]), trait);
+const played = p.learnTraits(p.emptyProfile(), [{ trait: "create", signal: "want" }, { trait: "adventure", signal: "more" }, { trait: "nonsense", signal: "want" }], NOW);
+assert.ok(p.topicMean(played, "business", NOW) > p.topicMean(played, "experience", NOW));
+assert.ok(p.topicMean(played, "experience", NOW) > 0);
+const afterGame = p.orderByInterest(cards, (c) => c.topic, played, NOW, () => 0.99);
+assert.equal(afterGame[0].topic, "business");
+assert.deepEqual(p.topInterests(played, NOW), ["business", "experience"]);
 
 // Chains carry a topic.
 assert.equal(f.chainCard(f.CHAINS.find((c) => c.key === "breath"), "ru").topic, "health");

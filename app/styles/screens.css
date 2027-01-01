@@ -2379,10 +2379,3 @@ body:has(.guest-bar) .post-detail-modal > .modal-close { top: calc(96px + var(--
 .feed-post-media .oa-story-player.expanded { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; height:100dvh; }
 .feed-post-media .oa-story-player.expanded video, .feed-post-media .oa-story-player video:fullscreen { height:100%; width:100%; max-height:100dvh; }
 .oa-mentor-original summary { cursor:pointer; padding:12px 0; color:var(--blue); }
-
-/* «Для тебя» (components/InterestNudge.tsx): what the feed learned, or an invitation to just scroll */
-.interest-nudge { position: relative; display: grid; gap: 8px; }
-.interest-nudge p { margin: 0; }
-.interest-nudge strong { padding-right: 28px; }
-.interest-nudge .challenge-primary-action { justify-self: start; }
-.interest-nudge-close { position: absolute; top: 10px; right: 10px; display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--muted, inherit); cursor: pointer; }

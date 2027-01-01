@@ -3,7 +3,7 @@
 // it, «Хочу», «Не моё», «Ещё такого», a finished step: each moves a score for the card's topic (a life sphere). Scores fade
 // with time, so a new interest can overtake an old one. Ordering keeps exploring: topics the person has hardly seen
 // still come up, so the feed never locks them into one bubble. Pure and standalone: components/TaskFeed.tsx,
-// components/DreamFeed.tsx and scripts/verify-interest-profile.mjs share it. Lives on the device (localStorage).
+// components/DreamFeed.tsx, components/PlayGame.tsx, app/fork and scripts/verify-interest-profile.mjs share it. Lives on the device (localStorage).
 
 export const INTEREST_TOPICS = ["health", "relations", "money", "career", "learning", "business", "experience", "purchases"] as const;
 export type InterestTopic = (typeof INTEREST_TOPICS)[number];
@@ -31,7 +31,7 @@ export const HALF_LIFE_MS = 10 * 24 * 60 * 60 * 1000;
 export const EXPLORE_SHARE = 0.2;
 
 type TopicStat = { score: number; shows: number; at: number };
-export type InterestProfile = { v: 1; topics: Partial<Record<InterestTopic, TopicStat>>; /** Day the person was last told what Nova noticed. */ toldDay?: string };
+export type InterestProfile = { v: 1; topics: Partial<Record<InterestTopic, TopicStat>> };
 
 export function emptyProfile(): InterestProfile {
   return { v: 1, topics: {} };
@@ -54,7 +54,7 @@ export function readProfile(raw: string | null): InterestProfile {
       if (![score, shows, at].every(Number.isFinite)) continue;
       topics[key] = { score: Math.max(-50, Math.min(50, score)), shows: Math.max(0, Math.min(10_000, Math.round(shows))), at };
     }
-    return { v: 1, topics, toldDay: typeof value.toldDay === "string" ? value.toldDay : undefined };
+    return { v: 1, topics };
   } catch {
     return emptyProfile();
   }
@@ -107,10 +107,11 @@ function topicShows(profile: InterestProfile, topic: InterestTopic, now: number)
   return decayed(profile.topics[topic], now).shows;
 }
 
-/** Topics Nova can honestly say the person lingers on: enough cards seen and a clear positive lean. Best first, at most `limit`. */
+/** Topics the person clearly leans to: enough evidence and a clear positive lean. Best first, at most `limit`. */
 export function topInterests(profile: InterestProfile, now = Date.now(), limit = 2): InterestTopic[] {
   return INTEREST_TOPICS
-    .filter((topic) => topicShows(profile, topic, now) >= 1.9 && topicMean(profile, topic, now) >= 0.2)
+    // Evidence: two cards seen, or one clear choice («Хочу», a game's pick).
+    .filter((topic) => (topicShows(profile, topic, now) >= 1.9 || decayed(profile.topics[topic], now).score >= 2) && topicMean(profile, topic, now) >= 0.2)
     .sort((a, b) => topicMean(profile, b, now) - topicMean(profile, a, now))
     .slice(0, limit);
 }
@@ -201,28 +202,42 @@ export function topicAbout(topic: InterestTopic, locale: string): string {
   return ABOUT[topic][locale === "ru" ? "ru" : "en"];
 }
 
-function joinAbout(topics: InterestTopic[], locale: string): string {
-  const ru = locale === "ru";
-  const words = topics.map((topic) => topicAbout(topic, locale));
-  return words.length > 1 ? `${words.slice(0, -1).join(", ")} ${ru ? "и" : "and"} ${words.at(-1)}` : words[0] ?? "";
-}
-
-/** The line on a card of a topic the person lingers on. Only from what they did, never invented. */
+/** The line on a card of a topic the person leans to. Only from what they did (cards, games), never invented. */
 export function interestHook(topic: InterestTopic, locale: string): string {
   return locale === "ru"
-    ? `Ты дольше задерживаешься на карточках про ${topicAbout(topic, locale)}, поэтому их стало больше.`
-    : `You stay longer on cards about ${topicAbout(topic, locale)}, so there are more of them now.`;
+    ? `Судя по твоим выборам, тебе интересны карточки про ${topicAbout(topic, locale)}, поэтому их стало больше.`
+    : `Judging by your choices, ${topicAbout(topic, locale)} interests you, so there are more cards like this now.`;
 }
 
-/** The Path card: what Nova noticed, or an invitation to just scroll while nothing is known yet. */
-export function noticedLine(topics: InterestTopic[], locale: string): { title: string; body: string; action: string } {
-  const ru = locale === "ru";
-  if (!topics.length) {
-    return ru
-      ? { title: "Лента под тебя", body: "Ничего не спрашиваю. Просто листай: по тому, на чём ты задержишься, Нова поймёт, что тебе интересно.", action: "Листать" }
-      : { title: "A feed made for you", body: "No questions. Just scroll: from what you linger on, Nova learns what interests you.", action: "Scroll" };
+// ---------- Games before sign-in ----------
+
+/**
+ * /play («Угадай, чего я хочу») and /fork («Развилка», «Карта себя») speak in 8 traits (lib/playGame.ts TRAITS). Their
+ * result lands here as life spheres, so what a guest chose before signing in shapes the feed after it (same device).
+ */
+export const TRAIT_TOPIC: Record<string, InterestTopic> = {
+  freedom: "career",
+  create: "business",
+  warmth: "relations",
+  adventure: "experience",
+  status: "purchases",
+  mastery: "learning",
+  health: "health",
+  calm: "money"
+};
+
+export function learnTraits(profile: InterestProfile, picks: Array<{ trait: string; signal: InterestSignal }>, now = Date.now()): InterestProfile {
+  let out = profile;
+  for (const { trait, signal } of picks) {
+    const topic = TRAIT_TOPIC[trait];
+    if (topic) out = recordSignal(recordSignal(out, topic, "view", now), topic, signal, now);
   }
-  return ru
-    ? { title: `Нова заметила: ты дольше смотришь карточки про ${joinAbout(topics, locale)}`, body: "Собрала сегодняшнюю ленту под это. Немного другого тоже будет, вдруг откроешь новое.", action: "Смотреть" }
-    : { title: `Nova noticed: you linger on cards about ${joinAbout(topics, locale)}`, body: "Today's feed is built around it, with a little of everything else in case you find something new.", action: "Watch" };
+  return out;
+}
+
+/** Reads, updates and stores the device profile; silent when storage is off. */
+export function updateStoredProfile(change: (profile: InterestProfile) => InterestProfile): void {
+  try {
+    window.localStorage.setItem(INTEREST_STORAGE, JSON.stringify(change(readProfile(window.localStorage.getItem(INTEREST_STORAGE)))));
+  } catch { /* storage off: the feed simply learns from scratch */ }
 }

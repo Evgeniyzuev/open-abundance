@@ -31,6 +31,7 @@ import { renderPlayCard } from "@/lib/playShareCard";
 import { getBrowserSupabaseClient } from "@/lib/supabaseClient";
 import { storeGuestQuest } from "@/lib/guestQuest";
 import { consumePlayAfterSignup } from "@/lib/firstScreenTest";
+import { learnTraits, updateStoredProfile } from "@/lib/interestProfile";
 import s from "./PlayGame.module.css";
 
 const STORAGE_KEY = "oa.playGame";
@@ -246,6 +247,8 @@ export default function PlayGame() {
     save(value);
     setSaved(value);
     setPhase("result");
+    // The game's result teaches the feed after sign-in (lib/interestProfile.ts): the guessed want first, the second one after.
+    updateStoredProfile((profile) => learnTraits(profile, [{ trait: final.type, signal: "want" }, { trait: final.second, signal: "more" }]));
     trackProductEvent(day2 ? "play_day2_finished" : "play_finished", { type: final.type, second: final.second, role, likes: all.filter((a) => a.choice === "yes").length, confirmed: confirmed.length });
   }
 

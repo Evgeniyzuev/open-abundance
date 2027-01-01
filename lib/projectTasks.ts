@@ -16,7 +16,17 @@ export type TaskRow = {
   wallet_reward: number;
   needs_review: boolean;
   sort_order: number;
+  /** How the result is checked without a person: null (a person checks), see TaskAutoCheck. Added 20270101130000. */
+  auto_check?: TaskAutoCheck | null;
+  /** Tasks whose rewards share one weekly budget (oa_task_budgets), such as "people". */
+  task_group?: string | null;
 };
+/**
+ * social_post: a link to a public post of the person's own account (from «Мои соцсети») that carries their OA code.
+ * referral_active: someone who came by the person's link did their first task this week (paid by the referral program,
+ * so the task itself carries no reward).
+ */
+export type TaskAutoCheck = "social_post" | "referral_active";
 export type RunStatus = "submitted" | "approved" | "rejected";
 export type TaskView = {
   id: string;
@@ -31,6 +41,8 @@ export type TaskView = {
   status: RunStatus | "todo";
   /** Why the viewer cannot take it yet, if so. */
   locked: { level: number } | { skill: string } | null;
+  /** How the result is checked automatically, if it is. */
+  autoCheck: TaskAutoCheck | null;
   /** Where the task is done: "operator" (operator console), "screen:<main>.<sub>", an app path or an https link. */
   link: string | null;
 };
@@ -97,4 +109,67 @@ export function sortTasks<T extends { audience: TaskAudience; due_on: string | n
     (a.audience === "operator" ? 0 : 1) - (b.audience === "operator" ? 0 : 1)
     || (a.due_on ?? "9999") .localeCompare(b.due_on ?? "9999")
     || a.sort_order - b.sort_order);
+}
+
+// --- People tasks (2027-01-01): tasks where people and their own accounts are needed -----------------------------
+
+export const PEOPLE_TASK_GROUP = "people";
+/** Used when oa_task_budgets has no row for the group. The founder can change the row at any time. */
+export const DEFAULT_WEEKLY_BUDGET = 20;
+
+export function autoCheckOf(value: unknown): TaskAutoCheck | null {
+  return value === "social_post" || value === "referral_active" ? value : null;
+}
+
+export type PostPlatform = "tiktok" | "x" | "telegram" | "youtube";
+
+/** The network of a pasted post link, by its host only; anything else is not a post we can read. */
+export function postPlatformOf(raw: unknown): PostPlatform | null {
+  const text = typeof raw === "string" ? raw.trim().match(/(?:https?:\/\/)?[^\s]+\.[a-z]{2,}\/[^\s]*/i)?.[0] ?? "" : "";
+  if (!text) return null;
+  let host: string;
+  try {
+    host = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`).hostname.toLowerCase().replace(/^(www\.|m\.|mobile\.)/, "");
+  } catch {
+    return null;
+  }
+  if (host === "tiktok.com" || host === "vt.tiktok.com" || host === "vm.tiktok.com") return "tiktok";
+  if (host === "x.com" || host === "twitter.com") return "x";
+  if (host === "t.me" || host === "telegram.me") return "telegram";
+  if (host === "youtube.com" || host === "youtu.be") return "youtube";
+  return null;
+}
+
+/** The first link in a note, as typed. */
+export function firstLinkOf(raw: unknown): string | null {
+  return typeof raw === "string" ? raw.trim().match(/(?:https?:\/\/)?[^\s]+\.[a-z]{2,}\/[^\s]*/i)?.[0] ?? null : null;
+}
+
+/** What is left of the group's weekly budget after the rewards already paid in the last 7 days. */
+export function budgetLeft(weeklyLimit: number, paidLast7Days: number): number {
+  return Math.max(0, Math.round((weeklyLimit - paidLast7Days) * 100) / 100);
+}
+
+/** Whether a reward fits into what is left; a task with no reward always fits. */
+export function fitsBudget(reward: number, left: number): boolean {
+  return reward <= 0 || reward <= left + 1e-9;
+}
+
+export type AutoCheckFailure = "need_link" | "unsupported_network" | "need_account" | "bad_link" | "not_found" | "wrong_account" | "no_code" | "unreachable" | "used_post" | "no_active_referral";
+
+const FAILURE_TEXT: Record<AutoCheckFailure, { ru: string; en: string }> = {
+  need_link: { ru: "Вставь ссылку на свой пост.", en: "Paste a link to your post." },
+  unsupported_network: { ru: "Проверяем посты в TikTok, X, YouTube и публичных каналах Telegram.", en: "We check posts on TikTok, X, YouTube and public Telegram channels." },
+  need_account: { ru: "Сначала добавь этот аккаунт в Профиль → «Мои соцсети»: там твой код OA.", en: "First add this account in Profile → My social accounts: your OA code is there." },
+  bad_link: { ru: "Это не ссылка на пост. Открой пост и скопируй его адрес.", en: "This is not a post link. Open the post and copy its address." },
+  not_found: { ru: "Пост не открылся. Он публичный?", en: "The post did not open. Is it public?" },
+  wrong_account: { ru: "Пост опубликован не с того аккаунта, что в «Мои соцсети».", en: "The post is from another account than the one in My social accounts." },
+  no_code: { ru: "В тексте поста нет твоего кода OA. Добавь его в подпись и проверь снова.", en: "Your OA code is not in the post text. Add it to the caption and check again." },
+  unreachable: { ru: "Сеть сейчас не ответила. Попробуй через пару минут.", en: "The network did not answer. Try again in a couple of minutes." },
+  used_post: { ru: "Этот пост уже засчитан. Нужен новый.", en: "This post has already counted. A new one is needed." },
+  no_active_referral: { ru: "Пока никто из пришедших по твоей ссылке не сделал первое задание на этой неделе.", en: "Nobody who came by your link has done a first task this week yet." }
+};
+
+export function autoCheckFailureText(reason: AutoCheckFailure, locale: string): string {
+  return FAILURE_TEXT[reason][locale === "ru" ? "ru" : "en"];
 }

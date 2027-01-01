@@ -74,7 +74,12 @@ const UI = {
     lockedSkill: "Нужна метка «Могу»: {skill}",
     approve: "Засчитать",
     reject: "Вернуть",
-    error: "Не получилось. Попробуй ещё раз."
+    error: "Не получилось. Попробуй ещё раз.",
+    check: "Проверить",
+    postPlaceholder: "Ссылка на твой пост",
+    yourCodes: "Твой код для подписи поста:",
+    noCodes: "Добавь свой аккаунт в Профиль → «Мои соцсети»: там появится код для подписи поста.",
+    waitingBudget: "Проверено. Награда придёт, когда освободится недельный бюджет заданий."
   },
   en: {
     title: "I want to create",
@@ -102,7 +107,12 @@ const UI = {
     lockedSkill: "Needs the «Can» tag: {skill}",
     approve: "Count it",
     reject: "Return",
-    error: "That did not work. Try again."
+    error: "That did not work. Try again.",
+    check: "Check",
+    postPlaceholder: "Link to your post",
+    yourCodes: "Your code for the post caption:",
+    noCodes: "Add your account in Profile → My social accounts: the code for the post caption appears there.",
+    waitingBudget: "Checked. The reward comes once the weekly task budget frees up."
   }
 } as const;
 

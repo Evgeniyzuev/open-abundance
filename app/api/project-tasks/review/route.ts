@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isGrowthOperator } from "@/lib/growthOperator";
 import { NO_STORE_HEADERS } from "@/lib/httpCache";
+import { approveWithinBudget } from "@/lib/projectTasksServer";
 import { recordProductEvent } from "@/lib/serverAnalytics";
 import { createServiceSupabaseClient, getAuthenticatedUser } from "@/lib/serverSupabase";
 
@@ -16,9 +17,16 @@ export async function POST(request: NextRequest) {
   const payload = (await request.json().catch(() => null)) as { runId?: unknown; approve?: unknown } | null;
   const db = createServiceSupabaseClient() as any;
   const runId = String(payload?.runId ?? "");
-  const { data: run } = await db.from("oa_task_runs").select("user_id").eq("id", runId).maybeSingle();
+  const { data: run } = await db.from("oa_task_runs").select("user_id,task_id").eq("id", runId).maybeSingle();
   if (!run) return json({ error: "Task run was not found." }, 404);
   if (run.user_id === user.id) return json({ error: "Another operator checks your own task." }, 403);
+  // Tasks with a shared weekly budget (people tasks) are paid only while it lasts; otherwise they keep waiting.
+  const { data: task } = await db.from("oa_tasks").select("task_group,core_reward,wallet_reward").eq("id", run.task_id).maybeSingle();
+  if (payload?.approve === true && task?.task_group) {
+    const result = await approveWithinBudget(db, runId, task, user.id);
+    if (result.error) return json({ error: result.error }, 500);
+    return json({ status: result.status, waitingForBudget: result.waitingForBudget, paidCore: result.paidCore, paidWallet: result.paidWallet });
+  }
   const { data, error: reviewError } = await db.rpc("review_oa_task_run", { p_run_id: runId, p_approve: payload?.approve === true, p_reviewer: user.id });
   if (reviewError) return json({ error: reviewError.message }, 500);
   const result = data?.[0] ?? null;

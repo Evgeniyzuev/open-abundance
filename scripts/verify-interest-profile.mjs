@@ -25,7 +25,8 @@ for (let i = 0; i < 4; i += 1) profile = p.recordSignal(profile, "money", "skip"
 assert.deepEqual(p.topInterests(profile, NOW), ["health"]);
 assert.deepEqual(p.coldTopics(profile, NOW), ["money"]);
 assert.match(p.noticedLine(["health"], "ru").title, /здоровье/);
-assert.match(p.noticedLine(["health", "business"], "en").title, /health.*and.*your own business/);
+assert.equal(p.noticedLine(["health", "business"], "ru").title, "Нова заметила: ты дольше смотришь карточки про здоровье и своё дело");
+assert.match(p.noticedLine(["health", "business"], "en").title, /health and your own business/);
 
 // Unknown topic or junk: ignored.
 assert.equal(p.recordSignal(profile, "nonsense", "want", NOW), profile);

@@ -174,13 +174,14 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
     // more often, a share of the rest keeps coming so they can discover something new.
     const profile = withPrior(readProfile(storageGet(INTEREST_STORAGE)), sphereLikes);
     const top = topInterests(profile);
+    const ordered = orderByInterest(list, (card) => card.topic, profile);
+    // The honest line goes on the first card of each top topic that actually made it into tonight's feed.
     const told = new Set<string>();
-    const ordered = orderByInterest(list, (card) => card.topic, profile).map((card) => {
+    const built = buildFeed(ordered, readPrefs(storageGet(FEED_STORAGE.prefs)), state, think, recall).map((card) => {
       if (card.hook || !card.topic || !top.includes(card.topic) || told.has(card.topic)) return card;
       told.add(card.topic);
       return { ...card, hook: interestHook(card.topic, locale) };
     });
-    const built = buildFeed(ordered, readPrefs(storageGet(FEED_STORAGE.prefs)), state, think, recall);
     setExtra(more);
     setCards(built);
     setIndex(0);

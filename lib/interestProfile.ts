@@ -110,14 +110,14 @@ function topicShows(profile: InterestProfile, topic: InterestTopic, now: number)
 /** Topics Nova can honestly say the person lingers on: enough cards seen and a clear positive lean. Best first, at most `limit`. */
 export function topInterests(profile: InterestProfile, now = Date.now(), limit = 2): InterestTopic[] {
   return INTEREST_TOPICS
-    .filter((topic) => topicShows(profile, topic, now) >= 3 && topicMean(profile, topic, now) >= 0.3)
+    .filter((topic) => topicShows(profile, topic, now) >= 1.9 && topicMean(profile, topic, now) >= 0.2)
     .sort((a, b) => topicMean(profile, b, now) - topicMean(profile, a, now))
     .slice(0, limit);
 }
 
 /** Topics the person keeps flicking past: shown rarely, never hidden. */
 export function coldTopics(profile: InterestProfile, now = Date.now()): InterestTopic[] {
-  return INTEREST_TOPICS.filter((topic) => topicShows(profile, topic, now) >= 3 && topicMean(profile, topic, now) <= -0.25);
+  return INTEREST_TOPICS.filter((topic) => topicShows(profile, topic, now) >= 2.9 && topicMean(profile, topic, now) <= -0.25);
 }
 
 /**
@@ -203,7 +203,7 @@ export function topicAbout(topic: InterestTopic, locale: string): string {
 
 function joinAbout(topics: InterestTopic[], locale: string): string {
   const ru = locale === "ru";
-  const words = topics.map((topic) => `«${topicAbout(topic, locale)}»`);
+  const words = topics.map((topic) => topicAbout(topic, locale));
   return words.length > 1 ? `${words.slice(0, -1).join(", ")} ${ru ? "и" : "and"} ${words.at(-1)}` : words[0] ?? "";
 }
 
@@ -223,6 +223,6 @@ export function noticedLine(topics: InterestTopic[], locale: string): { title: s
       : { title: "A feed made for you", body: "No questions. Just scroll: from what you linger on, Nova learns what interests you.", action: "Scroll" };
   }
   return ru
-    ? { title: `Нова заметила: тебя цепляет ${joinAbout(topics, locale)}`, body: "Собрала сегодняшнюю ленту под это. Немного другого тоже будет, вдруг откроешь новое.", action: "Смотреть" }
-    : { title: `Nova noticed: ${joinAbout(topics, locale)} catch your eye`, body: "Today's feed is built around it, with a little of everything else in case you find something new.", action: "Watch" };
+    ? { title: `Нова заметила: ты дольше смотришь карточки про ${joinAbout(topics, locale)}`, body: "Собрала сегодняшнюю ленту под это. Немного другого тоже будет, вдруг откроешь новое.", action: "Смотреть" }
+    : { title: `Nova noticed: you linger on cards about ${joinAbout(topics, locale)}`, body: "Today's feed is built around it, with a little of everything else in case you find something new.", action: "Watch" };
 }

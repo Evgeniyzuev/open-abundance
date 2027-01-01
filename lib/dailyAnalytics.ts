@@ -24,6 +24,7 @@ import {
   type ParticipantRecord,
   type Proposal
 } from "./coordinatorAnalysis.ts";
+import { buildPeopleTasksReport } from "./peopleTasksAnalytics.ts";
 import { guestReview } from "./marketplaceGuestVisibility.ts";
 import { buildPathReport } from "./questPathAnalytics.ts";
 import { AD_TEST, buildAdTestReport } from "./adTestReport.ts";
@@ -111,6 +112,10 @@ export const TABLE_SPECS: TableSpec[] = [
   { table: "telegram_accounts", select: "user_id" },
   { table: "nova_finds", select: "user_id,request,locale,rating,saved_amount,ready_at,created_at", since: "created_at" },
   { table: "notification_events", select: "idempotency_key,created_at", since: "created_at", eq: ["event_type", "coach.next_step"] },
+  // People tasks (docs/PEOPLE_TASKS.md): the board, its runs and the weekly budget. Missing until 20270101130000.
+  { table: "oa_tasks", select: "id,title,task_group,auto_check,core_reward,wallet_reward,sort_order,is_active" },
+  { table: "oa_task_runs", select: "task_id,user_id,status,core_reward,wallet_reward,created_at,reviewed_at", since: "created_at" },
+  { table: "oa_task_budgets", select: "task_group,weekly_limit" },
   { table: "coordinator_recommendations", select: "kind,status,source,created_at,decided_at,dedupe_key,strategy_key,reviewed:payload->review->>at", since: "created_at" }
 ];
 
@@ -1015,6 +1020,27 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
   out.push(best ? `Лучший вариант недели ${best.week}: **${best.variant}**, возврат на 2-й день ${Math.round(best.rate * 100)}%. Дать ему больше потока.` : "Сравнивать пока нечего: нужна неделя с двумя вариантами от 5 человек в каждом.");
   metrics.cohort_groups = cohortRows.length;
   details.cohorts = cohortRows;
+
+  // 18. People tasks: took / done / paid against the weekly budget, price of one returned newcomer.
+  const people = buildPeopleTasksReport(t, { now, returnedDay2: new Map(participants.map((person) => [person.id, person.returnedDay2])) });
+  out.push("\n## 18. Задания на привлечение людей (7 дней)");
+  if (!people.available) {
+    out.push("_Задания ещё не включены (миграция 20270101130000 ждёт «Применяй»)._");
+  } else {
+    Object.assign(metrics, people.metrics);
+    out.push(table(["Задание", "Проверка", "Награда", "Взяли", "Отправили", "Засчитано", "Ждут", "Вернули", "Не прошли автопроверку", "Выплачено"], people.rows.map((row) => [
+      row.title, row.check, row.reward > 0 ? money(row.reward) : "программа приглашений", row.took, row.sent, row.done, row.waiting, row.returned,
+      row.failedChecks ? `${row.failedChecks}${row.topFailure ? ` (чаще ${row.topFailure})` : ""}` : 0, money(row.paid)
+    ])));
+    out.push(`\nБюджет недели: выплачено ${money(people.budget.paid7d)} из ${money(people.budget.weeklyLimit)}, осталось ${money(people.budget.left)}.`);
+    out.push(`Новички от тех, кто делал задания: пришли ${people.newcomers.brought}, можно судить ${people.newcomers.eligible}, вернулись на 2-й день ${people.newcomers.returned}. Потрачено ${money(people.newcomers.cost)} (задания + приглашения), цена одного вернувшегося: ${people.newcomers.costPerReturned !== null ? money(people.newcomers.costPerReturned) : "пока нет вернувшихся"}.`);
+    out.push(people.waitingForCoordinator
+      ? `**Ждут проверки координатора: ${people.waitingForCoordinator}.** Открыть: \`pnpm people:tasks\`, засчитать или вернуть: \`pnpm people:tasks --approve <id>\` / \`--reject <id>\` (docs/PEOPLE_TASKS.md).`
+      : "Проверки координатора никто не ждёт.");
+    out.push("\n### Предложения по заданиям (награды меняет Evgen)");
+    out.push(people.proposals.length ? people.proposals.map((proposal, index) => `${index + 1}. **${proposal.title}.** ${proposal.why}`).join("\n") : "_сегодня правила ничего не предлагают_");
+    details.peopleTasks = { rows: people.rows, budget: people.budget, newcomers: people.newcomers, proposals: people.proposals };
+  }
 
   out.push("\n## Детали");
   out.push("Файлы рядом с этой сводкой (`details/*.json`): " + Object.keys(details).map((key) => `\`${key}\``).join(", ") + ".");

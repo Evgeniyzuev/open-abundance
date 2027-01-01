@@ -129,3 +129,44 @@ export async function checkSocialProof(platform: SocialPlatform, handle: string,
   if (platform === "youtube") return checkYouTube(handle, code);
   return { ok: false, reason: "unsupported" };
 }
+
+/** A YouTube video or Short: the channel handle in the page data must be the person's, and the code in the video description. */
+async function checkYouTubeVideo(handle: string, code: string, link: URL): Promise<SocialProofResult> {
+  const host = link.hostname.toLowerCase().replace(/^(www\.|m\.)/, "");
+  let id: string | null = null;
+  if (host === "youtu.be") id = link.pathname.split("/").filter(Boolean)[0] ?? null;
+  else if (host === "youtube.com") id = link.pathname === "/watch" ? link.searchParams.get("v") : link.pathname.match(/^\/(?:shorts|live)\/([^/?#]+)/)?.[1] ?? null;
+  if (!id || !/^[A-Za-z0-9_-]{6,20}$/.test(id)) return { ok: false, reason: "bad_link" };
+  const videoUrl = `https://www.youtube.com/watch?v=${id}`;
+  const html = await fetchText(videoUrl);
+  // YouTube answers busy servers with a 429 page now and then: ask to try again rather than call the video missing.
+  if (!html) return { ok: false, reason: "unreachable" };
+  const owner = html.match(/"ownerProfileUrl":"https?:\/\/www\.youtube\.com\/@([^"\/]+)"/)?.[1] ?? null;
+  if (!owner) return { ok: false, reason: "not_found" };
+  let ownerHandle = owner;
+  try { ownerHandle = decodeURIComponent(owner); } catch { /* keep as is */ }
+  if (!sameHandle(ownerHandle, handle)) return { ok: false, reason: "wrong_account" };
+  const raw = html.match(/"shortDescription":"((?:[^"\\]|\\.){0,6000})"/)?.[1] ?? "";
+  let description = raw;
+  try { description = JSON.parse(`"${raw}"`); } catch { /* keep the escaped text */ }
+  return proofTextHasCode(description, code) ? { ok: true, proofUrl: videoUrl } : { ok: false, reason: "no_code" };
+}
+
+/**
+ * A public post of the person's own account that carries their code (the «Ролик о своём результате» task):
+ * a TikTok video, an X post, a post of their public Telegram channel or a YouTube video. A profile description
+ * does not count here, only a post, and proofUrl is the post's canonical address so one post is paid once.
+ */
+export async function checkSocialPost(platform: SocialPlatform, handle: string, code: string, postLink: unknown): Promise<SocialProofResult> {
+  const link = parseUrl(postLink);
+  if (!link) return { ok: false, reason: "need_post_link" };
+  if (platform === "tiktok") return checkTikTokPost(handle, code, link);
+  if (platform === "x") return checkXPost(handle, code, link);
+  if (platform === "youtube") return checkYouTubeVideo(handle, code, link);
+  if (platform === "telegram") {
+    if (!["t.me", "telegram.me"].includes(link.hostname.toLowerCase())) return { ok: false, reason: "bad_link" };
+    if (!/^\/(?:s\/)?[A-Za-z0-9_]{4,32}\/\d{1,9}/.test(link.pathname)) return { ok: false, reason: "need_post_link" };
+    return checkTelegram(handle, code, link);
+  }
+  return { ok: false, reason: "unsupported" };
+}

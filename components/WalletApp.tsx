@@ -421,8 +421,9 @@ export default function WalletApp({ active, activeTab, onWalletTab, calculatorRe
   // Opened from the quest: bring the hint and the 30-year result into view instead of leaving them below the fold.
   useEffect(() => {
     if (!questReturn || !calculatorOpen || !active) return;
-    const frame = window.requestAnimationFrame(() => questReturnBannerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
-    return () => window.cancelAnimationFrame(frame);
+    // A moment later, so the quest card left open on the tasks tab has let go of the page scroll first (components/ui/Sheet.tsx).
+    const timer = window.setTimeout(() => questReturnBannerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 150);
+    return () => window.clearTimeout(timer);
   }, [active, calculatorOpen, questReturn]);
 
   function returnToQuest() {

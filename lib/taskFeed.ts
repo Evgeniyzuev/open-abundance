@@ -3,6 +3,8 @@
 // and the last card is a question to take along. Pure rules shared by components/TaskFeed.tsx and
 // scripts/verify-task-feed-contract.mjs.
 
+import type { InterestTopic } from "./interestProfile.ts";
+
 export type FeedMode = "watch" | "try" | "think" | "recall";
 export type FeedStart =
   | { type: "note"; prefill: string; placeholder: string }
@@ -14,7 +16,7 @@ export type FeedCard = {
   id: string;
   mode: FeedMode;
   /** For «Не моё» / «Ещё такого»: the person tunes kinds, not single cards. */
-  kind: "post" | "wish" | "pair" | "chain" | "project" | "practice" | "think" | "recall" | "step";
+  kind: "post" | "wish" | "idea" | "pair" | "chain" | "project" | "practice" | "think" | "recall" | "step";
   ref: string;
   title: string;
   body?: string;
@@ -29,6 +31,8 @@ export type FeedCard = {
   chain?: string;
   /** Long text that opens after a short pause only when the person's own promise is done. */
   gateable?: boolean;
+  /** Life sphere of the card: what the person does with it teaches lib/interestProfile.ts what interests them. */
+  topic?: InterestTopic;
 };
 
 export type FeedPrefs = { watchPerTry: number; notMine: string[]; more: string[] };
@@ -46,6 +50,8 @@ export type FeedState = {
 
 export const FEED_STORAGE = { prefs: "oa.taskFeed.prefs", state: "oa.taskFeed.state" } as const;
 export const OPEN_TASK_FEED_EVENT = "oa:open-task-feed";
+/** The day the feed was last opened: the Path card (components/InterestNudge.tsx) stops inviting once it's today. */
+export const FEED_OPENED_STORAGE = "oa.taskFeed.openedDay";
 export const FEED_LENGTH = 20;
 export const GATE_DELAY_MS = 1000;
 const WATCH_PER_TRY_MIN = 1;
@@ -214,6 +220,9 @@ export const CHAINS: ChainDef[] = [
   }
 ];
 
+/** Topic of each ready chain, for the interest profile. */
+export const CHAIN_TOPIC: Record<string, InterestTopic> = { "ai-service": "business", idle: "purchases", breath: "health", thanks: "relations" };
+
 /** The wish chain: the smallest step to a wish, then when — the answer becomes the person's own task (the promise). */
 export function wishChain(title: string, step: string): ChainStep[] {
   return [
@@ -224,7 +233,7 @@ export function wishChain(title: string, step: string): ChainStep[] {
 
 export function chainCard(chain: ChainDef, locale: string, hook?: string): FeedCard {
   const l = lang(locale);
-  return { id: `chain:${chain.key}`, mode: "try", kind: chain.key === "breath" ? "practice" : "chain", ref: chain.key, title: chain.title[l], body: chain.body[l], chain: chain.key, hook };
+  return { id: `chain:${chain.key}`, mode: "try", kind: chain.key === "breath" ? "practice" : "chain", ref: chain.key, title: chain.title[l], body: chain.body[l], chain: chain.key, hook, topic: CHAIN_TOPIC[chain.key] };
 }
 
 export function stepCards(chainKey: string, steps: ChainStep[], locale: string): FeedCard[] {
@@ -307,7 +316,7 @@ const UI = {
     reasons: "Почему?", "reason.boring": "Неинтересно", "reason.hard": "Сложно", "reason.time": "Нет времени", "reason.faith": "Не верю, что сработает",
     slider: "Смотреть ↔ делать", every: "Дело через каждые {n}", toMarket: "Выставить в Маркет", toCreate: "Отметить в «Создавать»", toNova: "Написать с Новой",
     promise: "Сделать: {step}", savedTask: "Добавил в твои задачи на {day}", pairGet: "У участника есть то, что ты ищешь", pairGive: "Твоё может помочь",
-    ask: "Попросить через Нову", answer: "Ответить", project: "Задача для проекта", wishLevel: "Откроется на уровне {n}, у тебя {l}",
+    ask: "Попросить через Нову", answer: "Ответить", project: "Задача для проекта", wishLevel: "Откроется на уровне {n}, у тебя {l}", ideaSaved: "Добавила в твои желания",
     timerLeft: "{s} с", error: "Не получилось, попробуй ещё раз", empty: "Пока пусто. Загляни позже.", loading: "Собираю ленту…", shelf: "На полке: {n}"
   },
   en: {
@@ -322,7 +331,7 @@ const UI = {
     reasons: "Why?", "reason.boring": "Not interesting", "reason.hard": "Too hard", "reason.time": "No time", "reason.faith": "Don't think it'll work",
     slider: "Watch ↔ do", every: "A thing every {n}", toMarket: "List it in Market", toCreate: "Add it in Create", toNova: "Write it with Nova",
     promise: "Do: {step}", savedTask: "Added to your tasks for {day}", pairGet: "A member has what you're looking for", pairGive: "Yours could help",
-    ask: "Ask through Nova", answer: "Answer", project: "Task for the project", wishLevel: "Opens at level {n}, you're at {l}",
+    ask: "Ask through Nova", answer: "Answer", project: "Task for the project", wishLevel: "Opens at level {n}, you're at {l}", ideaSaved: "Added to your wishes",
     timerLeft: "{s} s", error: "That didn't work, try again", empty: "Nothing here yet. Come back later.", loading: "Gathering the feed…", shelf: "On the shelf: {n}"
   }
 } as const;

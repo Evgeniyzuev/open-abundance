@@ -21,6 +21,7 @@ import ExplainToFriendCard from "@/components/ExplainToFriendCard";
 import CoordinatorAskCard from "@/components/CoordinatorAskCard";
 import { firstStepToFinish } from "@/lib/firstStepQuick";
 import TaskFeed from "@/components/TaskFeed";
+import InterestNudge from "@/components/InterestNudge";
 import { OPEN_TASK_FEED_EVENT } from "@/lib/taskFeed";
 import { LifeCharacter } from "@/components/LifeChoices";
 import { CORE_LEVEL_THRESHOLDS } from "@/lib/wishPrice";
@@ -386,6 +387,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     <section className="path-home" aria-label={ui("myWish")}>
       <CoordinatorAskCard active={active} />
       <ExplainToFriendCard ready={rows !== null && rows !== undefined && !firstStep} />
+      <InterestNudge active={active} />
       <NovaFindCard active={active} />
       <FirstMoneyRoute active={active} refreshNonce={refreshNonce} onOpenScreen={onOpenScreen} onOpenWishes={onOpenWishes} />
       <div className="path-pills">

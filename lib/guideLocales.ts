@@ -18,6 +18,8 @@ export type GuideLabels = {
   related: string;
   start: string;
   startNote: string;
+  /** Link to the «Своё дело» helper under the offer builder. */
+  builder: string;
   ogLocale: string;
 };
 
@@ -31,6 +33,7 @@ export const GUIDE_LABELS: Record<GuideLocale, GuideLabels> = {
     related: "Другие ответы",
     start: "Открыть Open Abundance",
     startNote: "Бесплатно, без карты и подписки.",
+    builder: "Собрать предложение и план первых шагов за три вопроса",
     ogLocale: "ru_RU"
   },
   en: {
@@ -42,6 +45,7 @@ export const GUIDE_LABELS: Record<GuideLocale, GuideLabels> = {
     related: "More answers",
     start: "Start free in Open Abundance",
     startNote: "Free, no card or subscription. You pick one goal and get the first small step today.",
+    builder: "Build an offer and a first-steps plan in three questions",
     ogLocale: "en_US"
   }
 };

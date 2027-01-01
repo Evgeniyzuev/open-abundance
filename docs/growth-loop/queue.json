@@ -96,12 +96,13 @@
       "expected": "<= 2 за 7 дней после выкатки",
       "done_when": "Текст на ru/en обновлён миграцией; test:quest-path проходит",
       "risk": "evgen",
-      "status": "ready",
+      "status": "needs_evgen",
       "commit": null,
       "shipped_on": null,
       "check_on": null,
       "result": null,
-      "approved_by_evgen": "2026-12-31"
+      "approved_by_evgen": "2026-12-31",
+      "note": "Миграция 20270101110000_first_comment_text.sql: новый заголовок «Первый комментарий: скажи своё мнение», описание зовёт согласиться, поспорить или спросить автора, награда упомянута последней. Ждёт «Применяй»."
     },
     {
       "id": "GL-006",

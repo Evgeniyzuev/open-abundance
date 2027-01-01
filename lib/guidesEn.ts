@@ -88,6 +88,183 @@ export const guidesEn: Guide[] = [
     "ruSlug": "podrabotka-s-ii"
   },
   {
+    "slug": "what-can-i-sell-with-no-skills",
+    "title": "What can I sell if I have no skills?",
+    "description": "People pay to have a worry taken off their plate, not for a skill. How to find a first service in everyday things and test it in one evening.",
+    "answer": "Almost everyone can already do something others pay for; they just don't call it a skill: finding, comparing, arranging, running errands, explaining, keeping an eye on things. Sell the result that takes a worry off someone's plate, not the ability. List what friends ask you for, pick one thing, describe it in one sentence and offer it to five people directly. AI helps with text and preparation, but you check the result and stand behind it.",
+    "sections": [
+      {
+        "title": "Where to look for what you already have",
+        "bullets": [
+          "What friends ask you for: help with a phone, picking a gift, reading a form, watching a child.",
+          "What you have already done for your family: found a doctor, chosen an appliance, sorted paperwork, organised a move.",
+          "What you don't mind doing when others do: phoning around, comparing prices, decluttering, waiting for a delivery.",
+          "Places you go regularly: your neighbourhood, a market, a gym. Errands and deliveries nearby are easy to take on.",
+          "What you know as an experienced user: your city, an app, a game, a hobby."
+        ]
+      },
+      {
+        "title": "Services that need little preparation",
+        "bullets": [
+          "Compare three to five options for a purchase (an appliance, a class, a daycare) and send a table of pros and cons. AI can help build the table; you check prices and availability yourself.",
+          "Walk a dog, water plants, let in a courier or repair person while the owners are away.",
+          "Sort the photos on a parent's phone and set up messaging and video calls for them.",
+          "Prepare a listing to sell something: photos, text and a price based on similar listings.",
+          "Call several tradespeople, compare terms and book the right one.",
+          "Help an older neighbour book a doctor online without ever asking for their passwords or codes."
+        ]
+      },
+      {
+        "title": "Test the idea in one evening",
+        "paragraphs": [
+          "Describe the service in one sentence: who it is for, what you will do and by when. For example: “For busy parents, I compare three after-school classes near home within two days.” Send it to five people you know, one by one rather than in a group chat, and ask whether they or someone they know could use it.",
+          "“Interesting, but not now” is a result too. If nobody responds, change the wording or the people, not the number of messages. Agree on price and timing before you start. Registration and tax rules depend on your country; check them before regular sales."
+        ]
+      },
+      {
+        "title": "How Open Abundance can help",
+        "paragraphs": [
+          "You can draft your first offer on this page in a minute. In the app, “Your own thing” asks three questions (what you are good at, who you want to help, how much time you have) and prepares a message for people you know plus a plan of first steps, and Nova suggests one next step each day. You can list the offer in the marketplace. It is free, but the pilot audience is small, so test demand with people you know as well."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "What if I really have no skills at all?",
+        "answer": "Start with errands and time: going somewhere, meeting someone, waiting, phoning around. People pay for that when they are short of time. Skills grow as you work."
+      },
+      {
+        "question": "How much can I earn this way?",
+        "answer": "Nobody can honestly say in advance; it depends on the service, your city and how many people you ask. After the first job, work out what is left per hour after costs."
+      },
+      {
+        "question": "Can I sell work made with AI?",
+        "answer": "You can sell your own work done with AI's help if you check the result and do not promise anything you have not checked. Do not give a client's personal data to an AI tool without their permission."
+      }
+    ],
+    "updated": "2027-01-01",
+    "ruSlug": "chto-prodavat-esli-nichego-ne-umeyu",
+    "tool": "offer"
+  },
+  {
+    "slug": "how-to-get-your-first-client-without-ads",
+    "title": "How to get your first client without ads",
+    "description": "A first client usually comes from a personal message, not an ad. A step-by-step way with no budget and no spam.",
+    "answer": "Without ads, your first client is easiest to find among people who know you or can easily check you. Write a narrow offer (who, what, by when), message twenty people personally and ask not for a purchase but for a suggestion of who might need it. After the first job, ask for a one-line review and permission to show the result. Cold mass messages and posts in other people's groups without permission rarely work and damage your reputation.",
+    "sections": [
+      {
+        "title": "Step by step",
+        "bullets": [
+          "Narrow the offer to one sentence: “For family bakeries, I turn a photo of tonight's specials into a social post.”",
+          "List twenty people: friends, former colleagues, classmates, neighbours, parents from your school chat, local businesses you buy from.",
+          "Message each one personally and briefly, asking “Who do you know that could use this?” Asking for advice is easier than selling.",
+          "Find places where people already ask: neighbourhood groups and forums with “can anyone recommend…” posts. Answer a specific question if the group's rules allow it.",
+          "Keep the first job small and clear: a fixed price, a deadline, one round of changes.",
+          "Afterwards, ask for a one-line review, a photo of the result and who else might find it useful."
+        ]
+      },
+      {
+        "title": "What not to do",
+        "bullets": [
+          "Send the same message to strangers' inboxes.",
+          "Buy contact lists or courses that promise “guaranteed clients”.",
+          "Work for free for weeks hoping for future orders.",
+          "Build a website and logo before the first paid job."
+        ]
+      },
+      {
+        "title": "How Open Abundance can help",
+        "paragraphs": [
+          "Draft your offer on this page and send it to people you know. In the app, set “first client” as your goal and Nova suggests one step a day. You can list the offer in the marketplace, where members look for help from each other, and get a personal workshop page with a link that is easy to share. For a wider checklist, see “How to find your first clients for a service”."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "How many people should I ask?",
+        "answer": "Aim for twenty personal messages per offer. If nobody is interested, change the offer or the people, not the number of messages."
+      },
+      {
+        "question": "It feels awkward to message friends. What helps?",
+        "answer": "Ask for advice rather than a purchase: “I'm starting to do X. Who do you know that could use it?” That way people are helping you, not turning you down."
+      },
+      {
+        "question": "Can I post in other people's groups?",
+        "answer": "Only where the group's rules allow it. Answering someone's direct question works better than posting an ad."
+      }
+    ],
+    "updated": "2027-01-01",
+    "ruSlug": "kak-najti-pervogo-klienta-bez-reklamy",
+    "tool": "offer"
+  },
+  {
+    "slug": "what-to-write-to-your-first-customer",
+    "title": "What to write to your first customer: message templates",
+    "description": "A short first message, a reply to “how much?”, a follow-up and a review request. Templates that are easy to make your own.",
+    "answer": "Your first message should fit in three or four lines: how the person knows you, exactly what you will do, by when, and a simple question at the end that is easy to answer yes or no. Do not send a price list or a long story about yourself. When someone asks the price, give it straight away as one number.",
+    "sections": [
+      {
+        "title": "First message to someone you know",
+        "paragraphs": [
+          "“Hi Sam! I've started helping families choose after-school classes near home: within two days I send a table with prices, schedules and reviews. Could this be useful to you or someone you know?”",
+          "What works here: their name, one service, a deadline and a question at the end."
+        ]
+      },
+      {
+        "title": "When they ask the price",
+        "paragraphs": [
+          "“The first job is $15. I deliver in two days and one round of changes is included. Shall I start with your area?”",
+          "Give one amount, not a range, and suggest the next step right away. The amount is only an example; check similar offers to set yours."
+        ]
+      },
+      {
+        "title": "If they don't reply",
+        "paragraphs": [
+          "After three or four days, send one short reminder: “Sam, just following up on the class comparison. If it's not relevant now, no problem, just let me know.” Then stop."
+        ]
+      },
+      {
+        "title": "After the job",
+        "paragraphs": [
+          "“Thanks for trusting me! May I show the result without any personal details? And could you write one sentence on what was useful?”"
+        ]
+      },
+      {
+        "title": "What to avoid",
+        "bullets": [
+          "Long texts and a story about yourself instead of an offer.",
+          "Phrases like “I don't really know how, but I'll try”.",
+          "Pressure: “today only”, “two spots left”.",
+          "Promising a result you cannot guarantee.",
+          "Pasting the same text into dozens of groups."
+        ]
+      },
+      {
+        "title": "How Open Abundance can help",
+        "paragraphs": [
+          "Below you can build a first message from three fields and copy it. In the app, Nova helps adapt the text to a specific person and prepare answers to common questions, and you can list the offer in the marketplace."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "question": "Should I write formally or casually?",
+        "answer": "The way you usually talk to that person. With strangers, a little more formal is safer."
+      },
+      {
+        "question": "Should I mention the price in the first message?",
+        "answer": "Not necessarily. But if they ask, give it right away as one number."
+      },
+      {
+        "question": "Can AI write the message for me?",
+        "answer": "It can make a draft. Before sending, remove generic phrases and add something only you know about that person."
+      }
+    ],
+    "updated": "2027-01-01",
+    "ruSlug": "chto-napisat-pervomu-pokupatelyu",
+    "tool": "offer"
+  },
+  {
     "slug": "ai-abundance",
     "title": "AI and economic abundance. Who gets Friday off?",
     "description": "A small team experiment to share gains from automation and a guide to what Open Abundance offers today.",

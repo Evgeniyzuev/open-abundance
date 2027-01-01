@@ -31,6 +31,7 @@ Run `node scripts/verify-project-memory.mjs` to test handoffs in a temporary wor
 | Connection | What crosses the boundary | Who acts and what to do on failure |
 | --- | --- | --- |
 | GitHub ↔ Codex or Claude | Versioned docs, code, tests and reviewed changes | Fetch main, check local work and outgoing diff. On drift reconcile without overwriting another agent's work. Use one writer per task. |
+| Claude → Codex image queue | [Image tasks](image-queue/README.md): prompt, size and use in; generated files in `docs/image-queue/out/` | Claude writes tasks and reviews results. Codex draws one task per run, changes only that folder and pushes. Blocked tasks record the reason. |
 | GitHub → Vercel | Application source on push. Documentation-only builds may be skipped | Check [build policy](../scripts/vercel-ignore-build.sh), deployment status and actual route. A commit alone does not confirm rollout. |
 | Vercel → Supabase | [Scheduled cycle](../vercel.json) at 06:00 UTC uses a protected [handler](../app/api/internal/coordinator/cycle/route.ts) and [limited store](../lib/projectStore.ts) | Propose, journal and review. A human marks real rollout. Check logs for failed or incomplete samples. Pause with PROJECT_CYCLE_ENABLED=0. Never run this write-capable route as a health check. |
 | OA → authorized daily analyst | [Daily report](DAILY_ANALYTICS.md) via `pnpm analytics:daily --source=api` with read-only access | Prefer the dedicated analytics read token in the secret store. Check report dates and small groups. Keep raw reports private. Stop on access failure. |

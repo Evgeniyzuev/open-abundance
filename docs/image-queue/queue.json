@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "IMG-001",
+      "created": "2027-01-01",
+      "status": "todo",
+      "title": "Обложка серии «Строю в открытую»",
+      "use": "Первая картинка карусели TikTok @openabundance и поста в X к серии build in public. Заголовок Claude наложит в нижней трети.",
+      "size": "1080x1350",
+      "format": "png",
+      "variants": 2,
+      "prompt": "A small glowing young tree growing from a luminous seed in the middle of a quiet community garden at dawn. Three small friendly gardener robots, simple rounded shapes with soft teal lights, are tending it: one waters it, one holds a lantern, one carries a tiny seedling. A few diverse people stand slightly out of focus in the background, seen from behind, looking at the tree. Warm golden sunrise light, soft mist, hopeful calm mood, premium cinematic illustration with gentle realism, champagne-gold and teal palette. Vertical 4:5 composition, the tree in the upper-middle, calm empty space in the lower third for a headline.",
+      "avoid": "Any text, letters, numbers, logos, watermarks, money, coins, currency symbols, crypto icons, screens, recognizable real people or famous characters, scary or military robots.",
+      "taken_by": null,
+      "taken_at": null,
+      "result": null,
+      "review_note": null
+    }
+  ]
+}

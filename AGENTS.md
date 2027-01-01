@@ -25,6 +25,10 @@ When the user explicitly says `FOUNDER OS`, `что делать дальше`, 
 
 FOUNDER OS is a read-only operating review by default. Do not change project state until the user explicitly asks to carry out the recommended work.
 
+## Image queue
+
+When the user asks to take the next image task ("очередь картинок", "задание на картинку"), follow [docs/image-queue/README.md](docs/image-queue/README.md): draw with the built-in image generation tool and change only `docs/image-queue/`.
+
 ## Documentation and delivery
 
 Check shared working memory before taking a task and leave a brief handoff when pausing or finishing tracked work. See [operations](docs/AI_OPERATIONS.md).

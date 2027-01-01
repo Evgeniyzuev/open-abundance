@@ -7,6 +7,41 @@ import { createElement, useEffect, useRef, type CSSProperties, type FormEventHan
 // Open sheets, topmost last: Escape closes only the topmost one.
 const openSheets: symbol[] = [];
 
+// Sheets that lock the page right now (visible ones), and whether each is full-screen. The first lock saves the
+// body's own styles, the last unlock puts them back, so nested and hidden sheets never restore each other's state.
+const lockingSheets = new Map<symbol, boolean>();
+let savedBody: { overflow: string; position: string; top: string; width: string } | null = null;
+let pinnedScrollY: number | null = null;
+
+function setScrollLock(token: symbol, locked: boolean, fullscreen: boolean) {
+  if (locked === lockingSheets.has(token)) return;
+  if (locked) lockingSheets.set(token, fullscreen);
+  else lockingSheets.delete(token);
+  const body = document.body;
+  if (lockingSheets.size > 0 && !savedBody) {
+    savedBody = { overflow: body.style.overflow, position: body.style.position, top: body.style.top, width: body.style.width };
+  }
+  if (!savedBody) return;
+  const pin = [...lockingSheets.values()].some(Boolean);
+  body.style.overflow = lockingSheets.size > 0 ? "hidden" : savedBody.overflow;
+  // iOS ignores overflow: hidden on the page behind. A fullscreen sheet pins the page in place so a drag on the sheet can
+  // never scroll it or shift the visible viewport (which used to drag the whole sheet away from the screen).
+  if (pin && pinnedScrollY === null) {
+    pinnedScrollY = window.scrollY;
+    body.style.position = "fixed";
+    body.style.top = `${-pinnedScrollY}px`;
+    body.style.width = "100%";
+  } else if (!pin && pinnedScrollY !== null) {
+    const scrollY = pinnedScrollY;
+    pinnedScrollY = null;
+    body.style.position = savedBody.position;
+    body.style.top = savedBody.top;
+    body.style.width = savedBody.width;
+    window.scrollTo(0, scrollY);
+  }
+  if (lockingSheets.size === 0) savedBody = null;
+}
+
 /**
  * Shared modal: bottom sheet on phones, centred card on wide screens.
  * Handles Escape, backdrop tap, swipe-down on the grabber, focus move/return and scroll lock.
@@ -65,22 +100,18 @@ export default function Sheet({
 
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const body = document.body;
-    const previousOverflow = body.style.overflow;
-    const previous = { position: body.style.position, top: body.style.top, width: body.style.width };
-    const scrollY = window.scrollY;
-    body.style.overflow = "hidden";
-    // iOS ignores overflow: hidden on the page behind. A fullscreen sheet pins the page in place so a drag on the sheet can
-    // never scroll it or shift the visible viewport (which used to drag the whole sheet away from the screen).
-    if (fullscreen) {
-      body.style.position = "fixed";
-      body.style.top = `${-scrollY}px`;
-      body.style.width = "100%";
-    }
+    const token = Symbol("sheet");
+    // The page behind is locked only while this sheet is on screen. A sheet left open on a tab the person switched
+    // away from (a quest card that sent them to the Wallet calculator) sits in a hidden view and must not keep the
+    // visible screen from scrolling; it locks again when its tab comes back.
+    const element = sheetRef.current;
+    const sync = () => setScrollLock(token, Boolean(element && element.getClientRects().length > 0), fullscreen);
+    sync();
+    const observer = typeof ResizeObserver === "function" && element ? new ResizeObserver(sync) : null;
+    if (observer && element) observer.observe(element);
     // Keep focus on a field the content already focused (autoFocus); otherwise focus the dialog itself.
     if (sheetRef.current && !sheetRef.current.contains(document.activeElement)) sheetRef.current.focus();
 
-    const token = Symbol("sheet");
     openSheets.push(token);
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && canDismiss && openSheets[openSheets.length - 1] === token) requestCloseRef.current?.();
@@ -88,14 +119,9 @@ export default function Sheet({
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      observer?.disconnect();
       openSheets.splice(openSheets.indexOf(token), 1);
-      body.style.overflow = previousOverflow;
-      if (fullscreen) {
-        body.style.position = previous.position;
-        body.style.top = previous.top;
-        body.style.width = previous.width;
-        window.scrollTo(0, scrollY);
-      }
+      setScrollLock(token, false, fullscreen);
       previouslyFocused?.focus?.();
     };
   }, [canDismiss, fullscreen]);

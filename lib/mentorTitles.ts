@@ -10,7 +10,8 @@ const titles: Record<string, string[]> = {
     "Lyokha’s Worries and My Scorecard", "Mom’s Birthday and Aunt Galya", "We’ll Take All Forty", "A Ticket for the 8:20",
     "The Brake Nobody Trusted", "A Neighbor Had the Cable", "Two Yeses on Friday", "Seventeen Messages Before Lunch",
     "Pancakes on a Magnet", "Don’t Wipe Your Hands", "Third Row, by the Light", "Where Shall We Hang It?",
-    "The Cost of “On the Way”", "First Callout", "The Receipt", "There You Are", "One Way", "Half a Day"
+    "The Cost of “On the Way”", "First Callout", "The Receipt", "There You Are", "One Way", "Half a Day",
+    "The Knot", "A Card for the Soup", "Fifteen a Day", "Fishing at Four"
   ],
   alina_agitova: [
     "The Gray Coat", "My Idea in Someone Else’s Voice", "You Never Say No", "Fairy Lights in a Courtyard Window",
@@ -22,7 +23,8 @@ const titles: Record<string, string[]> = {
     "Thirty Candles and One Morning", "Where’s the Cherry?", "A Trial Night", "Swim Caps Required",
     "The Hours I Didn’t Count", "Friday Upstairs", "Could You Do That for Us?", "The Third Cup", "Mom Gets to See It First",
     "Who Takes Your Picture?", "A Morning with My Name on It", "The Teaspoon", "Saturday Without a Camera",
-    "The Front Row", "Seven Seconds", "Can I Join In?", "A Cup of My Own"
+    "The Front Row", "Seven Seconds", "Can I Join In?", "A Cup of My Own",
+    "Monday, Before Opening", "The Green Book", "Coffee for One", "The Part Where You’re Little"
   ]
 };
 

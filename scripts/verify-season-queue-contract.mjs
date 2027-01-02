@@ -1,4 +1,5 @@
 // Contract for the mentors' season queue (lib/seasonQueue.ts, docs/mentors/SEASON_QUEUE.md, AUTOPOST.md).
+import { mentorTitle } from "../lib/mentorTitles.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseSeasonQueue, checkSeasonQueue, seasonQueueSql, seasonStoryPayload, seasonSourceKey } from "../lib/seasonQueue.ts";
@@ -65,6 +66,23 @@ for (const mentor of ["mark", "alina"]) {
   }
 }
 assert.ok(!seasonQueueSql(posts).includes("feed_post_media"));
+
+// Check the English season against real publication keys, including zero-padded days.
+for (const mentor of ["mark", "alina"]) {
+  const titles = new Set();
+  for (let day = 1; day <= 40; day++) {
+    const episode = day === 1 ? { mentor, day } : queue.find(p => p.mentor === mentor && p.day === day);
+    assert.ok(episode, `${mentor}: missing day ${day}`);
+    const title = mentorTitle(seasonSourceKey(episode));
+    assert.ok(title?.trim(), `${mentor}: missing English headline for day ${day}`);
+    titles.add(title);
+  }
+  assert.equal(titles.size, 40, `${mentor}: duplicate English headline`);
+}
+assert.equal(mentorTitle("mentor:mark_sokolov:season-d37"), "The Knot");
+assert.equal(mentorTitle("mentor:alina_agitova:season-d40"), "The Part Where You’re Little");
+assert.equal(mentorTitle("mentor:unknown:season-d37"), undefined);
+assert.equal(mentorTitle("mentor:alina_agitova:season-d99999"), undefined);
 
 const migration = readFileSync("supabase/migrations/20261202160000_feed_autopost_series.sql", "utf8");
 assert.match(migration, /enabled boolean not null default false/, "autoposting is off until the operator turns it on");

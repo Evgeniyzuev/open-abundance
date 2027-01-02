@@ -56,7 +56,7 @@ assert.equal(p.pathHomeEnabled("?path=0", read, write), false);
 assert.equal(p.pathHomeEnabled("", read, write), false);
 assert.equal(p.pathHomeEnabled("?path=1", read, write), true);
 assert.equal(p.pathHomeEnabled("", read, write), true);
-assert.equal(p.pathUi("reward", "ru", { amount: "$1" }), "+$1 Core");
+assert.equal(p.pathUi("reward", "ru", { amount: "$1" }), "+$1 Ядро");
 // The nearest Wallet reward ahead is counted from the current quest.
 const paid = quests.map((quest) => (quest.id === "g" ? { ...quest, wallet: 0.5 } : quest));
 assert.deepEqual(p.nextWalletStep(paid, "e"), { steps: 3, amount: 0.5 });

@@ -124,7 +124,7 @@ export const onboardingContent: OnboardingContent = {
       ar: "اختر أمنياتك — وسيحوّلها Open Abundance إلى مسار واضح. تقدّم نحو أهدافك بسرعة أكبر وثقة أعلى ✈️"
     },
     gift: {
-      ru: "🎁 Акция: $1 в Core за регистрацию",
+      ru: "🎁 Акция: $1 в Ядро за регистрацию",
       en: "🎁 Offer: $1 in Core when you sign up",
       zh: "🎁 活动：注册即得 $1 Core",
       es: "🎁 Promoción: $1 en Core al registrarte",
@@ -250,7 +250,7 @@ export const onboardingContent: OnboardingContent = {
       ar: "جرّب دون تسجيل"
     },
     reward: {
-      ru: "Твоя награда за первый шаг: +$1 в Core. Войди, чтобы забрать её, и получи ещё +$1 за вход. Вместе это твой первый уровень.",
+      ru: "Твоя награда за первый шаг: +$1 в Ядро. Войди, чтобы забрать её, и получи ещё +$1 за вход. Вместе это твой первый уровень.",
       en: "Your reward for the first step: +$1 to Core. Sign in to claim it and get +$1 more for signing in. Together that's your first level.",
       zh: "第一步奖励：Core +$1。登录即可领取，登录再送 +$1。两者加起来就是你的第一级。",
       es: "Tu recompensa por el primer paso: +$1 en Core. Inicia sesión para recogerla y recibe +$1 más por entrar. Juntos son tu primer nivel.",

@@ -162,7 +162,7 @@ export default function PeerReviewsPanel({ challenge, locale }: { challenge: Cha
 
 function formatRewardSummary(challenge: Challenge, locale: AppLocale): string {
   const rewards: string[] = [];
-  if (challenge.core_reward_amount > 0) rewards.push(`Core +${formatRoundedMoney(challenge.core_reward_amount, locale)}`);
-  if (challenge.wallet_reward_amount > 0) rewards.push(`Wallet +${formatRoundedMoney(challenge.wallet_reward_amount, locale)}`);
-  return rewards.length > 0 ? rewards.join(" · ") : `Core +${formatRoundedMoney(0, locale)}`;
+  if (challenge.core_reward_amount > 0) rewards.push(`${locale === "ru" ? "Ядро" : "Core"} +${formatRoundedMoney(challenge.core_reward_amount, locale)}`);
+  if (challenge.wallet_reward_amount > 0) rewards.push(`${locale === "ru" ? "Кошелёк" : "Wallet"} +${formatRoundedMoney(challenge.wallet_reward_amount, locale)}`);
+  return rewards.length > 0 ? rewards.join(" · ") : `${locale === "ru" ? "Ядро" : "Core"} +${formatRoundedMoney(0, locale)}`;
 }

@@ -218,7 +218,7 @@ export function dreamStepFor(title: string, locale: string, remembered: Record<s
 
 /** The ready Nova message when a wish opens; the person still presses Send. */
 export function dreamUnlockPrompt(title: string, price: number | null, level: number, locale: string): string {
-  if (locale === "ru") return `Моё желание «${title}»${price ? ` (примерно $${price})` : ""} открылось: мой уровень ${level}. Как мне его получить: можно ли взять его в рассрочку из дохода Core, что для этого нужно, и какие есть варианты дешевле или быстрее?`;
+  if (locale === "ru") return `Моё желание «${title}»${price ? ` (примерно $${price})` : ""} открылось: мой уровень ${level}. Как мне его получить: можно ли взять его в рассрочку из дохода Ядра, что для этого нужно, и какие есть варианты дешевле или быстрее?`;
   return `My wish "${title}"${price ? ` (about $${price})` : ""} just opened: my level is ${level}. How do I get it: can I take it in installments from Core income, what do I need for that, and are there cheaper or faster options?`;
 }
 
@@ -405,14 +405,14 @@ const UI: Record<"ru" | "en", Record<string, string>> = {
     mapYou: "ты · {n}",
     mapEmpty: "Пока пусто: собери желания в ленте",
     thinking: "Подбираю под тебя…",
-    rewardRound: "+$1 в Core за раунд",
+    rewardRound: "+$1 в Ядро за раунд",
     nextTomorrow: "Завтра раунд {n}: «{title}»",
     seriesDone: "Ты прошёл(а) все 5 раундов. Карта будет расти вместе с тобой.",
     myMap: "Моя карта желаний",
     shareMap: "Поделиться картой {year}",
     finish: "Готово · {n}",
     unlockTitle: "Желание открылось!",
-    unlockSay: "Ты дорос(ла) до уровня желания «{title}». Спроси Нову, как его получить: рассрочка из дохода Core или ближайшие шаги.",
+    unlockSay: "Ты дорос(ла) до уровня желания «{title}». Спроси Нову, как его получить: рассрочка из дохода Ядра или ближайшие шаги.",
     unlockAsk: "Как получить «{title}»",
     stepToday: "Сделаю сегодня",
     stepLabel: "Шаг на сегодня",

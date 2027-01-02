@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
     p_source_id: submissionId,
     p_title: ru ? `Ответ оценён: ${score}%` : `Your answer scored ${score}%`,
     p_body: passed
-      ? (ru ? `Начислено: Core +${result.result_core}${Number(result.result_wallet) > 0 ? `, Wallet +${result.result_wallet}` : ""}. Отзыв ИИ — в челлендже.` : `Credited: Core +${result.result_core}${Number(result.result_wallet) > 0 ? `, Wallet +${result.result_wallet}` : ""}. AI feedback is in the challenge.`)
+      ? (ru ? `Начислено: Ядро +${result.result_core}${Number(result.result_wallet) > 0 ? `, Кошелёк +${result.result_wallet}` : ""}. Отзыв ИИ — в челлендже.` : `Credited: Core +${result.result_core}${Number(result.result_wallet) > 0 ? `, Wallet +${result.result_wallet}` : ""}. AI feedback is in the challenge.`)
       : (ru ? "Ответ вернулся на доработку. Подсказки ИИ — в челлендже." : "Your answer came back for rework. AI tips are in the challenge."),
     p_deep_link: "/?view=challenges",
     p_recipient_user_ids: [submission.user_id],

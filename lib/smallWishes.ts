@@ -34,7 +34,7 @@ const HABIT_FULFIL: Text = {
 };
 
 const MONEY_FULFIL: Text = {
-  ru: "Исполняется из дохода Core, когда его хватает, или из фонда желаний после вклада: «Я не робот», приглашённые, помощь другим.",
+  ru: "Исполняется из дохода Ядра, когда его хватает, или из фонда желаний после вклада: «Я не робот», приглашённые, помощь другим.",
   en: "Paid from Core income once it covers the price, or from the wish fund after you contribute: \"I'm not a robot\", invited friends, helping others."
 };
 

@@ -50,7 +50,7 @@ export const NEXT_STEPS: Record<BasicStepKey, NextStep> = {
     key: "core",
     deepLink: "/?view=challenges",
     copy: {
-      ru: { title: "{name}, у тебя {core} в Core", body: "Core приносит доход каждый день. Загляни за доходом и новыми наградами.", button: "Открыть задания" },
+      ru: { title: "{name}, у тебя {core} в Ядре", body: "Ядро приносит доход каждый день. Загляни за доходом и новыми наградами.", button: "Открыть задания" },
       en: { title: "{name}, you have {core} in Core", body: "Core brings income every day. Come in for your income and new rewards.", button: "Open quests" },
       es: { title: "{name}, tienes {core} en Core", body: "Core te da ingresos cada día. Entra a ver tus ingresos y nuevas recompensas.", button: "Abrir misiones" },
       zh: { title: "{name}，你的 Core 里有 {core}", body: "Core 每天都带来收入。来看看你的收入和新的奖励。", button: "打开任务" },
@@ -74,7 +74,7 @@ export const NEXT_STEPS: Record<BasicStepKey, NextStep> = {
     key: "calculator",
     deepLink: "/?view=wallet.core",
     copy: {
-      ru: { title: "{name}, когда сбудется твоё желание?", body: "Калькулятор Core за минуту покажет срок и что его сокращает.", button: "Посчитать" },
+      ru: { title: "{name}, когда сбудется твоё желание?", body: "Калькулятор Ядра за минуту покажет срок и что его сокращает.", button: "Посчитать" },
       en: { title: "{name}, when will your wish come true?", body: "The Core calculator shows the date in a minute, and what brings it closer.", button: "Calculate" },
       es: { title: "{name}, ¿cuándo se cumplirá tu deseo?", body: "La calculadora de Core te muestra la fecha en un minuto y qué la acerca.", button: "Calcular" },
       zh: { title: "{name}，你的愿望什么时候能实现？", body: "Core 计算器一分钟就能算出日期，以及怎样让它更早到来。", button: "算一算" },
@@ -86,7 +86,7 @@ export const NEXT_STEPS: Record<BasicStepKey, NextStep> = {
     key: "accept_challenge",
     deepLink: "/?view=challenges",
     copy: {
-      ru: { title: "{name}, первый челлендж займёт пару минут", body: "Выбери самый простой в «Челленджах». За каждый выполненный приходит Core.", button: "Выбрать челлендж" },
+      ru: { title: "{name}, первый челлендж займёт пару минут", body: "Выбери самый простой в «Челленджах». За каждый выполненный растёт Ядро.", button: "Выбрать челлендж" },
       en: { title: "{name}, your first challenge takes a couple of minutes", body: "Pick the easiest one in Challenges. Every finished challenge adds Core.", button: "Pick a challenge" },
       es: { title: "{name}, tu primer reto lleva un par de minutos", body: "Elige el más sencillo en Retos. Cada reto completado suma Core.", button: "Elegir reto" },
       zh: { title: "{name}，第一个挑战只需几分钟", body: "在“挑战”里选最简单的一个。每完成一个挑战都会增加 Core。", button: "选择挑战" },
@@ -98,7 +98,7 @@ export const NEXT_STEPS: Record<BasicStepKey, NextStep> = {
     key: "finish_challenge",
     deepLink: "/?view=challenges",
     copy: {
-      ru: { title: "{name}, твой челлендж ждёт", body: "Открой его, сделай следующий шаг и проверь выполнение. Награда придёт в Core.", button: "Продолжить" },
+      ru: { title: "{name}, твой челлендж ждёт", body: "Открой его, сделай следующий шаг и проверь выполнение. Награда придёт в Ядро.", button: "Продолжить" },
       en: { title: "{name}, your challenge is waiting", body: "Open it, do the next step and check the result. The reward goes to Core.", button: "Continue" },
       es: { title: "{name}, tu reto te espera", body: "Ábrelo, da el siguiente paso y comprueba el resultado. La recompensa va a Core.", button: "Continuar" },
       zh: { title: "{name}，你的挑战在等你", body: "打开它，完成下一步并检查结果。奖励会进入 Core。", button: "继续" },

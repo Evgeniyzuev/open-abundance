@@ -48,7 +48,7 @@ export default function HeroOfferPage({ params }: { params: { listingId: string 
       }, { authRequired: true });
       const payload = await response.json().catch(() => null) as { error?: string } | null;
       if (response.ok) setState("bought");
-      else setMessage(payload?.error ?? "Не получилось оформить покупку. Проверь баланс Wallet и попробуй ещё раз.");
+      else setMessage(payload?.error ?? "Не получилось оформить покупку. Проверь баланс Кошелька и попробуй ещё раз.");
     } catch {
       setMessage("Нет связи. Попробуй ещё раз.");
     } finally {
@@ -71,7 +71,7 @@ export default function HeroOfferPage({ params }: { params: { listingId: string 
           <>
             <h1>{offer.title}</h1>
             <p>{offer.description}</p>
-            <p><strong>{Number(offer.price_amount)} $</strong> из твоего Wallet. Личное предложение после бесплатного разбора.</p>
+            <p><strong>{Number(offer.price_amount)} $</strong> из твоего Кошелька. Личное предложение после бесплатного разбора.</p>
             <p className="alina-note">{mentor.firstName.ru} это ИИ-наставник Open Abundance, не терапия и не обещание результата.</p>
             {message ? <p className="alina-chat-error">{message}</p> : null}
             <button className="legal-primary-action" type="button" disabled={busy} onClick={() => void buy()}>{busy ? "Оформляю…" : "Купить сеанс"}</button>

@@ -339,9 +339,9 @@ export default function AppTestingSurvey({
 
 function formatRewardSummary(coreAmount: number, walletAmount: number, locale: AppLocale): string {
   const rewards: string[] = [];
-  if (coreAmount > 0) rewards.push(`Core +${formatRoundedMoney(coreAmount, locale)}`);
-  if (walletAmount > 0) rewards.push(`Wallet +${formatRoundedMoney(walletAmount, locale)}`);
-  return rewards.length > 0 ? rewards.join(" · ") : `Core +${formatRoundedMoney(0, locale)}`;
+  if (coreAmount > 0) rewards.push(`${locale === "ru" ? "Ядро" : "Core"} +${formatRoundedMoney(coreAmount, locale)}`);
+  if (walletAmount > 0) rewards.push(`${locale === "ru" ? "Кошелёк" : "Wallet"} +${formatRoundedMoney(walletAmount, locale)}`);
+  return rewards.length > 0 ? rewards.join(" · ") : `${locale === "ru" ? "Ядро" : "Core"} +${formatRoundedMoney(0, locale)}`;
 }
 
 function OutcomeEditor({ answer, section, t, onChange }: {

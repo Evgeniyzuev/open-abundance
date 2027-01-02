@@ -2198,7 +2198,7 @@ function projectRewardText(value: RewardLabel, locale: AppLocale): string {
 
 function challengeRewardText(challenge: Pick<Challenge, "core_reward_amount" | "wallet_reward_amount" | "verification_logic">, locale: AppLocale): string {
   // The top-up quest pays a share of the top-up, not a fixed amount (lib/stayStreak.ts).
-  if (challenge.verification_logic === TOPUP_BONUS_LOGIC) return `Core +${formatTodayMoney(challenge.core_reward_amount, locale)} +${TOPUP_BONUS_PERCENT}% (≤ ${formatTodayMoney(TOPUP_BONUS_MAX_USD, locale)})`;
+  if (challenge.verification_logic === TOPUP_BONUS_LOGIC) return `${locale === "ru" ? "Ядро" : "Core"} +${formatTodayMoney(challenge.core_reward_amount, locale)} +${TOPUP_BONUS_PERCENT}% (≤ ${formatTodayMoney(TOPUP_BONUS_MAX_USD, locale)})`;
   return formatRewardAmounts(challenge.core_reward_amount, challenge.wallet_reward_amount, locale);
 }
 
@@ -2206,9 +2206,9 @@ function formatRewardAmounts(coreAmount: number, walletAmount: number, locale: A
   const core = Number.isFinite(Number(coreAmount)) ? Number(coreAmount) : 0;
   const wallet = Number.isFinite(Number(walletAmount)) ? Number(walletAmount) : 0;
   const rewards: string[] = [];
-  if (core > 0) rewards.push(`Core +${formatTodayMoney(core, locale)}`);
-  if (wallet > 0) rewards.push(`Wallet +${formatTodayMoney(wallet, locale)}`);
-  return rewards.length > 0 ? rewards.join(" · ") : `Core +${formatTodayMoney(0, locale)}`;
+  if (core > 0) rewards.push(`${locale === "ru" ? "Ядро" : "Core"} +${formatTodayMoney(core, locale)}`);
+  if (wallet > 0) rewards.push(`${locale === "ru" ? "Кошелёк" : "Wallet"} +${formatTodayMoney(wallet, locale)}`);
+  return rewards.length > 0 ? rewards.join(" · ") : `${locale === "ru" ? "Ядро" : "Core"} +${formatTodayMoney(0, locale)}`;
 }
 
 function formatTodayMoney(value: number, locale: AppLocale): string {

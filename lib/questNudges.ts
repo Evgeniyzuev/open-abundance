@@ -61,7 +61,7 @@ export type QuestNudge = { key: QuestNudgeKey; deepLink: string; copy: Localized
 
 const COPY: Record<QuestNudgeKey, Localized<QuestCopy>> = {
   quest_tomorrow: {
-    ru: { title: "{name}, завтра тебя ждёт новое задание", body: "За возвращение придёт награда в Core, а сам Core растёт, пока тебя нет. До завтра! Нова", button: "Посмотреть задания" },
+    ru: { title: "{name}, завтра тебя ждёт новое задание", body: "За возвращение придёт награда в Ядро, а само Ядро растёт, пока тебя нет. До завтра! Нова", button: "Посмотреть задания" },
     en: { title: "{name}, a new quest is waiting for you tomorrow", body: "Coming back brings a Core reward, and Core keeps growing while you are away. See you tomorrow! Nova", button: "See quests" }
   },
   quest_first_step: {

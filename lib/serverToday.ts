@@ -302,7 +302,7 @@ async function upsertTodayItems(
       sort_order: 20,
       source_type: "wallet",
       status: plan ? "done" : "pending",
-      title: { en: "Save a Core growth plan", ru: "Сохранить план роста Core" },
+      title: { en: "Save a Core growth plan", ru: "Сохранить план роста Ядра" },
       today_instance_id: today.id
     },
     {
@@ -311,7 +311,7 @@ async function upsertTodayItems(
       sort_order: 30,
       source_type: "wallet",
       status: coreTargetReached ? "done" : "pending",
-      title: { en: "Reach today's Core target", ru: "Добрать дневную цель Core" },
+      title: { en: "Reach today's Core target", ru: "Добрать дневную цель Ядра" },
       today_instance_id: today.id
     },
     {

@@ -451,14 +451,14 @@ export default function Studio({ tasks }: { tasks: Task[] }) {
         </h3>
         <p>
           {l(
-            "Это твой расчёт. Заказы и доход не гарантированы. Ниже — системные задания, доступ зависит от уровня и условий. Core вывести нельзя.",
+            "Это твой расчёт. Заказы и доход не гарантированы. Ниже — системные задания, доступ зависит от уровня и условий. Ядро вывести нельзя.",
             "Your scenario only. Work and income are not guaranteed. System tasks depend on level and eligibility. Core cannot be withdrawn.",
           )}
         </p>
         {examples.map((t) => (
           <p key={t.id}>
-            <b>{ru ? t.ru : t.en}</b> · {l("ур.", "lvl")} {t.level} · Core +
-            {t.core} $ · Wallet +{t.wallet} $
+            <b>{ru ? t.ru : t.en}</b> · {l("ур.", "lvl")} {t.level} · {l("Ядро", "Core")} +
+            {t.core} $ · {l("Кошелёк", "Wallet")} +{t.wallet} $
           </p>
         ))}
         {!examples.length && (

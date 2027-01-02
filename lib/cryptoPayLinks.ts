@@ -24,7 +24,7 @@ export function depositCreditedCopy(usdAmount: number): CreditedCopy {
   const amount = `$${usdAmount.toFixed(2)}`;
   return {
     en: { title: `Credited ${amount}`, body: "Your top-up reached your Wallet." },
-    ru: { title: `Зачислено ${amount}`, body: "Пополнение пришло на ваш Wallet." },
+    ru: { title: `Зачислено ${amount}`, body: "Пополнение пришло в ваш Кошелёк." },
     es: { title: `Acreditado ${amount}`, body: "Tu recarga llegó a tu Wallet." },
     zh: { title: `已到账 ${amount}`, body: "你的充值已到达钱包。" },
     hi: { title: `${amount} जमा हुए`, body: "आपका टॉप-अप Wallet में पहुँच गया।" },

@@ -102,7 +102,7 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
 
   const items = useMemo<FocusItem[]>(() => {
     const list: FocusItem[] = [];
-    const reward = (task: TaskView) => [task.coreReward > 0 ? `+${money.format(task.coreReward)} Core` : "", task.walletReward > 0 ? `+${money.format(task.walletReward)} Wallet` : ""].filter(Boolean).join(" · ") || undefined;
+    const reward = (task: TaskView) => [task.coreReward > 0 ? `+${money.format(task.coreReward)} ${locale === "ru" ? "Ядро" : "Core"}` : "", task.walletReward > 0 ? `+${money.format(task.walletReward)} ${locale === "ru" ? "Кошелёк" : "Wallet"}` : ""].filter(Boolean).join(" · ") || undefined;
     for (const task of projectTasks ?? []) {
       if (task.audience !== "operator" || (task.status !== "todo" && task.status !== "rejected")) continue;
       list.push({ id: `ops:${task.id}`, kind: "ops", ref: task.id, title: task.title, body: task.body, action: "done", go: task.link ? { to: "link", link: task.link } : undefined });
@@ -114,7 +114,7 @@ export default function FocusToday({ active, next, chestOpenable, onOpenStep, on
     }
     const pathStart = day?.pathStart ?? next?.id ?? null;
     if (pathStart && next && pathStart === next.id && next.kind !== "chest") {
-      list.push({ id: `path:${next.id}`, kind: "path", ref: next.id, title: next.title, reward: next.reward ? `+${money.format(next.reward)} Core` : undefined, action: "done", go: { to: "step" } });
+      list.push({ id: `path:${next.id}`, kind: "path", ref: next.id, title: next.title, reward: next.reward ? `+${money.format(next.reward)} ${locale === "ru" ? "Ядро" : "Core"}` : undefined, action: "done", go: { to: "step" } });
     }
     const openTask = (projectTasks ?? []).find((task) => task.audience === "open" && !task.locked && (task.status === "todo" || task.status === "rejected"));
     if (openTask) list.push({ id: `open:${openTask.id}`, kind: "open", ref: openTask.id, title: openTask.title, body: openTask.body, reward: reward(openTask), action: "note", go: openTask.link ? { to: "link", link: openTask.link } : undefined });

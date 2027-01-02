@@ -274,7 +274,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
     levels: {
       current: Math.min(CORE_LEVEL_THRESHOLDS.length, Math.max(0, mapLevel)),
       titles: [0, ...CORE_LEVEL_THRESHOLDS].map((threshold, level) =>
-        `${t("journey.level", { level })} · ${threshold.toLocaleString(locale)} Core`)
+        `${t("journey.level", { level })} · ${threshold.toLocaleString(locale)} ${locale === "ru" ? "Ядро" : "Core"}`)
     },
     wishes: mapData?.wishes ?? [],
     caught: mapData?.caught ?? [],
@@ -470,7 +470,7 @@ export default function PathHome({ active, refreshNonce, onOpenChallenge, onOpen
 
       <button className="path-backpack" type="button" onClick={onOpenCore}>
         <span><Backpack size={18} aria-hidden="true" />{ui("backpack")}</span>
-        <span>Core · {money.format(core?.balance ?? 0)}</span>
+        <span>{locale === "ru" ? "Ядро" : "Core"} · {money.format(core?.balance ?? 0)}</span>
       </button>
 
       {trailOpen && rows ? (

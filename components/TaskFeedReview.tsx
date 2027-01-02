@@ -18,7 +18,7 @@ const TEXT = {
     comments: "Замечания и пожелания", none: "Пока ничего.", draft: "Сделать задачу", drafting: "Нова пишет…",
     drafts: "Черновики задач", draftsLead: "Видны только тебе. После «Опубликовать» задача появится у всех в «Для всех».",
     publish: "Опубликовать", remove: "Убрать", own: "Своя мысль для задачи", ownPlaceholder: "Например: хочу задание про помощь пожилым соседям",
-    error: "Не получилось, попробуй ещё раз", reward: "+{n} Core", level: "с уровня {n}", "schedule.once": "разово", "schedule.weekly": "раз в неделю", "schedule.daily": "каждый день"
+    error: "Не получилось, попробуй ещё раз", reward: "+{n} Ядро", level: "с уровня {n}", "schedule.once": "разово", "schedule.weekly": "раз в неделю", "schedule.daily": "каждый день"
   },
   en: {
     title: "Things feed: what people say", lead: "Last {d} days. People: {p}. Promises: {m}, kept {k}, shelved {s}. Answers to yesterday's question: {r}.",

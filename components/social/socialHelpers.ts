@@ -125,7 +125,7 @@ export function buildPayoutNotifications(coreRows: CoreNotificationRow[], reward
     notifications.push({
       id: "core-payouts",
       title: locale === "ru" ? "Daily rate начислен" : "Daily rate received",
-      body: `${locale === "ru" ? "Core" : "Core"} +${formatMoney(coreAmount, locale)} · Wallet +${formatMoney(walletAmount, locale)}`
+      body: `${locale === "ru" ? "Ядро" : "Core"} +${formatMoney(coreAmount, locale)} · ${locale === "ru" ? "Кошелёк" : "Wallet"} +${formatMoney(walletAmount, locale)}`
     });
   }
 
@@ -133,7 +133,7 @@ export function buildPayoutNotifications(coreRows: CoreNotificationRow[], reward
     notifications.push({
       id: "team-bonus",
       title: locale === "ru" ? "Лидерский бонус начислен" : "Team bonus received",
-      body: `+${formatMoney(teamAmount, locale)} ${locale === "ru" ? "в Core" : "to Core"}`
+      body: `+${formatMoney(teamAmount, locale)} ${locale === "ru" ? "в Ядро" : "to Core"}`
     });
   }
 

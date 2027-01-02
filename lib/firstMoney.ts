@@ -113,7 +113,7 @@ export const FIRST_MONEY_STEPS: FirstMoneyStep[] = [
     days: [5, 7],
     title: { ru: "Первый заказ от участника OA", en: "First order from an OA member" },
     body: {
-      ru: "Отметь «Могу» на доске «Нужно / Могу» и откликайся на просьбы участников. Оплата идёт через Маркет в Wallet, а отзыв поднимает тебя в поиске. Подойдёт и задача проекта в «Создавать».",
+      ru: "Отметь «Могу» на доске «Нужно / Могу» и откликайся на просьбы участников. Оплата идёт через Маркет в Кошелёк, а отзыв поднимает тебя в поиске. Подойдёт и задача проекта в «Создавать».",
       en: "Mark «I can» on the «Need / Can» board and answer members' requests. Payment goes through the Market to Wallet, and the review lifts you in search. A project task in «Create» counts too."
     },
     button: { ru: "Нужно / Могу", en: "Need / Can" },

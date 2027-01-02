@@ -62,6 +62,7 @@ const OPEN_ABUNDANCE_KNOWLEDGE = `
 - Today should foreground one feasible next action. A missed action is feedback for adapting the route, not grounds for punishment or loss of accumulated value.
 
 ## Core, Wallet and Treasury — current beta rules
+- Naming in Russian: call Core «Ядро» and Wallet «Кошелёк» with normal Russian cases (в Ядро, из Кошелька, рост Ядра); on first mention you may add the English name in brackets: «Ядро (Core)», «Кошелёк (Wallet)». Keep Telegram Wallet and other product names as they are. In English keep Core and Wallet.
 - Core is internal, non-redeemable, strictly non-decreasing capital. It determines level and is the base for daily accrual. No action, missed task, breach, error, quality-gate answer, redemption or other event may reduce accumulated Core. This is an absolute invariant.
 - Core cannot be converted back into Wallet. Current conceptual sources of Core growth are voluntary Wallet -> Core conversion, reinvested daily accrual, accepted verifiable challenge/task rewards, and enabled leader, referral or other system rewards. Every source must be explained and recorded separately in the ledger.
 - The current calculation rate is 0.0633% per day. Present projections as calculations with explicit assumptions, not as guaranteed external yield, investment return or protection from risk.

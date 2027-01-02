@@ -10,7 +10,7 @@ import { trackProductEvent } from "@/lib/productAnalytics";
 import { getSoundsEnabled } from "@/lib/ui/sound";
 
 const TEXT = {
-  ru: { title: "Твоё ядро", level: "уровень", perSecond: "в секунду", today: "сегодня", hint: "Крути пальцем, приближай двумя. Тапни по ядру.", expand: "Ядро в 3D", tap: "Ядро растёт от действий. Задание дня ждёт.", go: "К заданиям", close: "Закрыть", noGl: "Этот телефон не показывает 3D. Ядро живёт на экране Core." },
+  ru: { title: "Твоё ядро", level: "уровень", perSecond: "в секунду", today: "сегодня", hint: "Крути пальцем, приближай двумя. Тапни по ядру.", expand: "Ядро в 3D", tap: "Ядро растёт от действий. Задание дня ждёт.", go: "К заданиям", close: "Закрыть", noGl: "Этот телефон не показывает 3D. Ядро живёт на экране «Ядро (Core)»." },
   en: { title: "Your Core", level: "level", perSecond: "per second", today: "today", hint: "Drag to turn, pinch to zoom. Tap the Core.", expand: "Core in 3D", tap: "Core grows from actions. Today's task is waiting.", go: "To tasks", close: "Close", noGl: "This phone can't show 3D. Your Core lives on the Core screen." }
 };
 

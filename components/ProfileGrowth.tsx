@@ -54,7 +54,7 @@ export function MentorGrowth({ core, ru = true }: { core?: MentorCore; ru?: bool
         {core.pending ? <p>{ru ? "Ждём данные начислений" : "Waiting for accrual data"}</p> :
           <div><span>{ru ? "Следующий день по плану" : "Next scheduled day"}</span><b>{core.next ? plannedAmount(core.next) : (ru ? "Пауза" : "Rest day")}</b></div>}
         {remaining > 0 && <div><span>{ru ? "До уровня" : "To level"} {core.level + 1}</span><b>{amount(remaining)}</b></div>}
-        <p>{ru ? `Аванс от Core · Пример для новичка без долгов при таком ядре — до ${amount(advance)} в рассрочку. Фактический лимит проверяется в Wallet.` : `Core Advance · A debt-free newcomer with this Core could qualify for up to ${amount(advance)} in installments. Check Wallet for your actual limit.`}</p>
+        <p>{ru ? `Аванс от Ядра · Пример для новичка без долгов при таком ядре — до ${amount(advance)} в рассрочку. Фактический лимит проверяется в Кошельке.` : `Core Advance · A debt-free newcomer with this Core could qualify for up to ${amount(advance)} in installments. Check Wallet for your actual limit.`}</p>
       </section>
       <div className="oa-ledger">
         <div><span>{ru ? "Сейчас" : "Now"}</span><b>{amount(core.balance)}</b></div>

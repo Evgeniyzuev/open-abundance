@@ -19,7 +19,7 @@ const CTA = "/?utm_source=reserve&utm_medium=public_reserve";
 const LIGHT: Record<CoverageLight, { mark: string; ru: string; en: string; meaning: string }> = {
   green: { mark: "🟢", ru: "зелёный", en: "green", meaning: "резерв покрывает обычные выводы с большим запасом" },
   yellow: { mark: "🟡", ru: "жёлтый", en: "yellow", meaning: "резерва хватает на обычные выводы, но запас меньше" },
-  red: { mark: "🔴", ru: "красный", en: "red", meaning: "запас мал: команда пополняет резерв и осторожнее выдаёт новые награды Wallet" },
+  red: { mark: "🔴", ru: "красный", en: "red", meaning: "запас мал: команда пополняет резерв и осторожнее выдаёт новые награды в Кошелёк" },
   black: { mark: "⚫", ru: "чёрный", en: "black", meaning: "резерва очень мало: крупные выводы могут идти дольше, пока резерв пополняется" },
   unknown: { mark: "⚪", ru: "нет данных", en: "unknown", meaning: "не удалось прочитать баланс резерва в сети; страница обновится в течение часа" }
 };
@@ -69,7 +69,7 @@ export default async function ReservePage() {
 
         <div className="legal-document-title">
           <h1>Резерв · Reserve</h1>
-          <p>Здесь каждый может проверить, чем обеспечены остатки Wallet всех участников: сколько система должна людям и сколько лежит в резерве в сети TON. Anyone can check what backs participants&apos; Wallet balances: total obligations against the on-chain reserve.</p>
+          <p>Здесь каждый может проверить, чем обеспечены остатки Кошелька (Wallet) всех участников: сколько система должна людям и сколько лежит в резерве в сети TON. Anyone can check what backs participants&apos; Wallet balances: total obligations against the on-chain reserve.</p>
         </div>
 
         <div className="legal-sections">
@@ -77,17 +77,17 @@ export default async function ReservePage() {
             <h2>{light.mark} Светофор: {light.ru} · {light.en}</h2>
             <p>{light.meaning}.</p>
             {report?.coverageRatio !== null && report?.coverageRatio !== undefined ? (
-              <p>Покрытие: <strong>{percent(report.coverageRatio)}</strong> обязательств Wallet. Если TON подешевеет на 30%: {report.stressCoverageRatio === null ? "—" : percent(report.stressCoverageRatio)}.</p>
+              <p>Покрытие: <strong>{percent(report.coverageRatio)}</strong> обязательств Кошелька. Если TON подешевеет на 30%: {report.stressCoverageRatio === null ? "—" : percent(report.stressCoverageRatio)}.</p>
             ) : null}
-            <p>Полного покрытия не требуется: одновременно выводят лишь малую часть Wallet. Пороги: зелёный от {percent(report?.thresholds.green ?? 0.6)}, жёлтый от {percent(report?.thresholds.yellow ?? 0.3)}, красный от {percent(report?.thresholds.red ?? 0.1)}.</p>
+            <p>Полного покрытия не требуется: одновременно выводят лишь малую часть Кошелька. Пороги: зелёный от {percent(report?.thresholds.green ?? 0.6)}, жёлтый от {percent(report?.thresholds.yellow ?? 0.3)}, красный от {percent(report?.thresholds.red ?? 0.1)}.</p>
           </section>
 
           <section>
             <h2>Обязательства · Obligations</h2>
             {report ? (
-              <p>Остатки Wallet: <strong>{money(report.liabilities.walletBalanceTotal)}</strong> на {report.liabilities.walletAccounts} счетах. Выводы в пути: {money(report.liabilities.withdrawalsInFlight)}. На ручной проверке: {money(report.liabilities.manualReviewTotal)}. Всего: <strong>{money(report.liabilities.total)}</strong>.</p>
+              <p>Остатки Кошелька: <strong>{money(report.liabilities.walletBalanceTotal)}</strong> на {report.liabilities.walletAccounts} счетах. Выводы в пути: {money(report.liabilities.withdrawalsInFlight)}. На ручной проверке: {money(report.liabilities.manualReviewTotal)}. Всего: <strong>{money(report.liabilities.total)}</strong>.</p>
             ) : <p>Данные временно недоступны. Temporarily unavailable.</p>}
-            <p>Core в обязательства не входит: Core не выводится, выводится только часть его дохода, когда она попала в Wallet.</p>
+            <p>Ядро (Core) в обязательства не входит: Ядро не выводится, выводится только часть его дохода, когда она попала в Кошелёк.</p>
           </section>
 
           <section>
@@ -108,7 +108,7 @@ export default async function ReservePage() {
             <h2>Расчёты внутри сообщества · Settled inside (30 дней)</h2>
             {funnel ? (
               <>
-                <p>Внутри OA (Маркет, переводы, покупки): <strong>{money(funnel.internal)}</strong>, из них в рассрочку под Core: {money(funnel.installment)}. Между людьми через P2P: {money(funnel.p2p)}.</p>
+                <p>Внутри OA (Маркет, переводы, покупки): <strong>{money(funnel.internal)}</strong>, из них в рассрочку под Ядро: {money(funnel.installment)}. Между людьми через P2P: {money(funnel.p2p)}.</p>
                 <p>Через резерв: пополнения {money(funnel.externalIn)}, выводы {money(funnel.externalOut)}. {funnel.reservePer100 === null ? "" : `На каждые $100 внутри через резерв прошло $${funnel.reservePer100.toFixed(0)}.`}</p>
               </>
             ) : <p>Данные временно недоступны.</p>}
@@ -117,7 +117,7 @@ export default async function ReservePage() {
 
           <section>
             <h2>Как проверить самому · Verify it yourself</h2>
-            <p>1. Откройте адрес резерва в обозревателе и сравните баланс. 2. Свой остаток Wallet и все операции видны в приложении в разделе Wallet. 3. Следующим шагом публикуем раз в сутки хеш всех остатков в сеть TON, чтобы каждый мог убедиться, что его остаток учтён и прошлые записи не переписаны.</p>
+            <p>1. Откройте адрес резерва в обозревателе и сравните баланс. 2. Свой остаток Кошелька и все операции видны в приложении в разделе «Кошелёк». 3. Следующим шагом публикуем раз в сутки хеш всех остатков в сеть TON, чтобы каждый мог убедиться, что его остаток учтён и прошлые записи не переписаны.</p>
             <p>Обновлено: {report ? new Date(report.generatedAt).toISOString().slice(0, 16).replace("T", " ") : "—"} UTC. Страница пересчитывается раз в час.</p>
           </section>
         </div>

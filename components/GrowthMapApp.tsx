@@ -289,7 +289,7 @@ function ExpeditionRouteNode({ node, locale, t, position, expanded, onToggle }: 
       <small>{t(nodeKindKey(node.kind))} · {stateLabel}</small>
       <strong>{node.title}</strong>
       <p>{node.description}</p>
-      {node.reward ? <em>+{formatNumber(node.reward.core, locale)} Core · {node.reward.progressPercent}%</em> : null}
+      {node.reward ? <em>+{formatNumber(node.reward.core, locale)} {locale === "ru" ? "Ядро" : "Core"} · {node.reward.progressPercent}%</em> : null}
     </div> : null}
   </div>;
 }

@@ -150,7 +150,7 @@ export default function TaskFeed({ active, onOpenScreen, onOpenNova }: { active:
     const openTask = (tasks?.available ? tasks.tasks ?? [] : []).find((task) => task.audience === "open" && !task.locked && (task.status === "todo" || task.status === "rejected"));
     if (openTask) {
       const id = `project:${openTask.id}`;
-      const reward = [openTask.coreReward > 0 ? `+${money.format(openTask.coreReward)} Core` : "", openTask.walletReward > 0 ? `+${money.format(openTask.walletReward)} Wallet` : ""].filter(Boolean).join(" · ") || undefined;
+      const reward = [openTask.coreReward > 0 ? `+${money.format(openTask.coreReward)} ${locale === "ru" ? "Ядро" : "Core"}` : "", openTask.walletReward > 0 ? `+${money.format(openTask.walletReward)} ${locale === "ru" ? "Кошелёк" : "Wallet"}` : ""].filter(Boolean).join(" · ") || undefined;
       list.push({ id, mode: "try", kind: "project", ref: openTask.id, title: openTask.title, body: openTask.body, reward, start: { type: "note", prefill: "", placeholder: ui("send") }, topic: "business" });
       more[id] = { projectTaskId: openTask.id };
     }

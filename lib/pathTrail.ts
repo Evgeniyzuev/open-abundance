@@ -164,7 +164,7 @@ const UI: Record<"ru" | "en", Record<UiKey, string>> = {
     "state.done": "пройдено", "state.current": "сейчас", "state.open": "слово дано", "state.ahead": "впереди",
     sealedTitle: "Запечатано. Суть откроется, когда согласишься", chestTitle: "Сундук ждёт ключа",
     go: "Открыть задание", goCall: "К вызову", goSealed: "Посмотреть миссии", goChest: "Открыть сундук",
-    more: "Ещё на сегодня", moreHint: "Нова, встреча с лидом, цель дня, задачи, лента", backpack: "Рюкзак", reward: "+{amount} Core", walletReward: "+{amount} в Wallet", walletAhead: "До награды Wallet {amount}: шагов {n}", nova: "Нова",
+    more: "Ещё на сегодня", moreHint: "Нова, встреча с лидом, цель дня, задачи, лента", backpack: "Рюкзак", reward: "+{amount} Ядро", walletReward: "+{amount} в Кошелёк", walletAhead: "До награды в Кошелёк {amount}: шагов {n}", nova: "Нова",
     "kind.goal": "Главное желание", "kind.wish": "Желание", "kind.caught": "Зацепило", "kind.own": "Моё", "kind.note": "Быстрая заметка", "state.fog": "ещё не открыто",
     "cluster.path": "Тропа", "cluster.calls": "Вызовы", "cluster.wishes": "Желания", "cluster.caught": "Зацепило", "cluster.own": "Моё", "cluster.notes": "Заметки",
     "fog.path": "Откроется дальше по тропе", "fog.calls": "Возьми вызов, и здесь загорится звезда", "fog.wishes": "Добавь ещё желание", "fog.caught": "Поставь ♥ истории, которая зацепила", "fog.own": "Расскажи свою историю", "fog.notes": "Запиши быструю заметку",

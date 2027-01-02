@@ -53,7 +53,7 @@ export default function ProjectTasksBoard({ active }: { active: boolean }) {
 
   function row(task: TaskView) {
     const canSend = !task.locked && (task.status === "todo" || task.status === "rejected");
-    const reward = [task.coreReward > 0 ? `+${money.format(task.coreReward)} Core` : "", task.walletReward > 0 ? `+${money.format(task.walletReward)} Wallet` : ""].filter(Boolean).join(" · ");
+    const reward = [task.coreReward > 0 ? `+${money.format(task.coreReward)} ${locale === "ru" ? "Ядро" : "Core"}` : "", task.walletReward > 0 ? `+${money.format(task.walletReward)} ${locale === "ru" ? "Кошелёк" : "Wallet"}` : ""].filter(Boolean).join(" · ");
     return (
       <li className={`project-task is-${task.status}`} key={task.id}>
         <div className="project-task-head">

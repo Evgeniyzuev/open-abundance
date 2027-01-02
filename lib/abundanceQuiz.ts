@@ -20,21 +20,21 @@ export const KNOWLEDGE_QUESTIONS: KnowledgeQuestion[] = [
     art: "💸",
     question: { ru: "Можно ли вывести то, что заработал?", en: "Can you withdraw what you earn?" },
     options: [
-      o("yes", "Да, из Wallet на свой кошелёк", "Yes, from Wallet to your own wallet"),
+      o("yes", "Да, из Кошелька на свой криптокошелёк", "Yes, from Wallet to your own wallet"),
       o("never", "Нет, всё остаётся в приложении", "No, it all stays in the app"),
       o("year", "Только через год", "Only after a year"),
       o("friends", "Только за приглашения", "Only for invites")
     ],
     correct: "yes",
     lesson: {
-      ru: "Да! Всё, что в Wallet, можно вывести. А Core — твой растущий капитал: он всегда с тобой и каждый день приносит доход.",
+      ru: "Да! Всё, что в Кошельке, можно вывести. А Ядро — твой растущий капитал: оно всегда с тобой и каждый день приносит доход.",
       en: "Yes! Everything in Wallet can be withdrawn. And Core is your growing capital: it always stays with you and brings income every day."
     }
   },
   {
     id: "core_grows",
     art: "🌱",
-    question: { ru: "Что делает Core?", en: "What does Core do?" },
+    question: { ru: "Что делает Ядро (Core)?", en: "What does Core do?" },
     options: [
       o("grows", "Растёт и каждый день приносит доход", "Grows and brings income every day"),
       o("points", "Это просто очки", "It's just points"),
@@ -43,7 +43,7 @@ export const KNOWLEDGE_QUESTIONS: KnowledgeQuestion[] = [
     ],
     correct: "grows",
     lesson: {
-      ru: "Core никогда не уменьшается и каждый день приносит доход. Чем он больше, тем выше уровень и тем быстрее растёт сам.",
+      ru: "Ядро никогда не уменьшается и каждый день приносит доход. Чем оно больше, тем выше уровень и тем быстрее растёт само.",
       en: "Core never goes down and brings income every day. The bigger it is, the higher your level and the faster it grows by itself."
     }
   },
@@ -52,14 +52,14 @@ export const KNOWLEDGE_QUESTIONS: KnowledgeQuestion[] = [
     art: "🚀",
     question: { ru: "Что открывается с ростом уровня?", en: "What opens up as your level grows?" },
     options: [
-      o("more", "Новые задания и награды побольше, в том числе прямо в Wallet", "New tasks and bigger rewards, including straight to Wallet"),
+      o("more", "Новые задания и награды побольше, в том числе прямо в Кошелёк", "New tasks and bigger rewards, including straight to Wallet"),
       o("nothing", "Ничего", "Nothing"),
       o("avatars", "Только новые аватарки", "Only new avatars"),
       o("ads", "Больше рекламы", "More ads")
     ],
     correct: "more",
     lesson: {
-      ru: "Чем выше уровень, тем больше возможностей: новые задания, награды побольше и всё больше наград прямо в Wallet.",
+      ru: "Чем выше уровень, тем больше возможностей: новые задания, награды побольше и всё больше наград прямо в Кошелёк.",
       en: "The higher your level, the more opens up: new tasks, bigger rewards and more and more rewards straight to Wallet."
     }
   },
@@ -75,7 +75,7 @@ export const KNOWLEDGE_QUESTIONS: KnowledgeQuestion[] = [
     ],
     correct: "tasks_friends",
     lesson: {
-      ru: "Каждое задание добавляет Core, а за друзей, которые пришли по твоей ссылке, тоже приходят награды. Вместе расти веселее и быстрее.",
+      ru: "Каждое задание добавляет Ядро, а за друзей, которые пришли по твоей ссылке, тоже приходят награды. Вместе расти веселее и быстрее.",
       en: "Every task adds Core, and friends who join through your link bring rewards too. Growing together is faster and more fun."
     }
   },
@@ -91,7 +91,7 @@ export const KNOWLEDGE_QUESTIONS: KnowledgeQuestion[] = [
     ],
     correct: "wishes",
     lesson: {
-      ru: "Главное здесь — желания. Core и награды — это путь к ним, а ИИ и люди вокруг помогают дойти быстрее.",
+      ru: "Главное здесь — желания. Ядро и награды — это путь к ним, а ИИ и люди вокруг помогают дойти быстрее.",
       en: "Wishes are what matters here. Core and rewards are the way to them, and AI and the people around you help you get there faster."
     }
   }
@@ -123,7 +123,7 @@ export const OPINION_QUESTIONS: OpinionQuestion[] = [
     ],
     lore: {
       prosperity: {
-        ru: "Мы тоже в это верим. Но процветание само не приходит: Open Abundance — попытка дойти туда вместе, когда общий Core растёт от вклада каждого, а ИИ помогает исполнять желания.",
+        ru: "Мы тоже в это верим. Но процветание само не приходит: Open Abundance — попытка дойти туда вместе, когда общее Ядро растёт от вклада каждого, а ИИ помогает исполнять желания.",
         en: "We believe in it too. But prosperity doesn't come by itself: Open Abundance is an attempt to get there together, with the shared Core growing from everyone's contribution and AI helping wishes come true."
       },
       utopia: {
@@ -131,7 +131,7 @@ export const OPINION_QUESTIONS: OpinionQuestion[] = [
         en: "Utopia means \"no place\". Abundance can be built step by step: a wish, a task, a result. Here every wish that comes true is a small piece of that future."
       },
       cyberpunk: {
-        ru: "Киберпанк — это технологии в руках немногих. Поэтому здесь Core нельзя продать или передать по наследству, а награды за задания одинаковые для всех.",
+        ru: "Киберпанк — это технологии в руках немногих. Поэтому здесь Ядро нельзя продать или передать по наследству, а награды за задания одинаковые для всех.",
         en: "Cyberpunk is technology in the hands of a few. That's why here Core can't be sold or inherited, and task rewards are the same for everyone."
       },
       inequality: {

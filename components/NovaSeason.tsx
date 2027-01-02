@@ -117,7 +117,7 @@ export default function NovaSeason({
   function reason(q: SeasonQuest) {
     const r = q.access_reasons ?? [];
     if (r.includes("core_level"))
-      return l("Core от уровня ", "Core level ") + q.difficulty_level;
+      return l("Ядро от уровня ", "Core level ") + q.difficulty_level;
     if (q.quests_missing)
       return (
         l("Ещё заданий до открытия — ", "More quests to unlock — ") +

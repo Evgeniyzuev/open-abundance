@@ -21,9 +21,9 @@ export const WELCOME_MESSAGES: Localized<string> = {
 
 export const SUGGESTED_PROMPTS: Localized<AiPrompt[]> = {
   ru: [
-    { id: "core", category: "mechanics", text: "Как работает Core?" },
+    { id: "core", category: "mechanics", text: "Как работает Ядро (Core)?" },
     { id: "level", category: "mechanics", text: "Что открывает новый уровень?" },
-    { id: "wallet", category: "mechanics", text: "Чем Wallet отличается от Core?" },
+    { id: "wallet", category: "mechanics", text: "Чем Кошелёк (Wallet) отличается от Ядра (Core)?" },
     { id: "reinvest", category: "mechanics", text: "Что такое реинвест?" },
     { id: "teams", category: "mechanics", text: "Чем полезны команды?" },
     { id: "verified-results", category: "mechanics", text: "Что считается подтверждённым результатом?" },

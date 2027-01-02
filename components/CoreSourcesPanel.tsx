@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import GrowthPageCard from "@/components/GrowthPageCard";
 import type { CoreSourcesSummary } from "@/lib/coreSources";
 import type { AppLocale, MessageKey } from "@/lib/i18n";
 import { formatMoney } from "@/lib/moneyFormat";
@@ -96,6 +97,7 @@ export default function CoreSourcesPanel({ locale, t }: { locale: AppLocale; t: 
       ) : null}
       <small>{t("coreSources.note")}</small>
       {error ? <p className="finance-error">{error}</p> : null}
+      <GrowthPageCard t={t} />
     </section>
   );
 }

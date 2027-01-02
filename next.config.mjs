@@ -9,6 +9,8 @@ const nextConfig = {
       { source: "/@:username/blog", destination: "/u/by-username/:username/blog" },
       // The member's public workshop: their listings for guests.
       { source: "/@:username/shop", destination: "/s/:username" },
+      // «Моё изобилие растёт»: the member's growth, counted by OA (shown only after they turn it on).
+      { source: "/@:username/growth", destination: "/g/:username" },
       // A person's permanent payment page (QR for a stream page or a till); its form opens the app's transfer.
       { source: "/pay/@:username", destination: "/payto/:username" }
     ];

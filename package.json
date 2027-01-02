@@ -85,6 +85,7 @@
     "test:feed-quests": "node --experimental-strip-types scripts/verify-feed-quests-contract.mjs",
     "test:external-image-copy": "node --experimental-strip-types scripts/verify-external-image-copy-contract.mjs",
     "test:social-accounts": "node --experimental-strip-types scripts/verify-social-accounts.mjs",
+    "test:growth-page": "node --experimental-strip-types scripts/verify-growth-page-contract.mjs",
     "test:noticed": "node --experimental-strip-types scripts/verify-noticed-contract.mjs",
     "test:wish-helpers": "node --experimental-strip-types scripts/verify-wish-helpers.mjs",
     "test:nova-finds": "node --experimental-strip-types scripts/verify-nova-finds-contract.mjs",

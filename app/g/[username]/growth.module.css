@@ -1,0 +1,124 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  padding: 20px 14px 40px;
+  background: radial-gradient(120% 60% at 50% 0%, #2b2f8f 0%, #0b1f33 55%, #06121f 100%);
+  color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.card {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brand { color: #9cc9ff; font-weight: 800; letter-spacing: 0.02em; text-decoration: none; }
+.badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0b2a1a;
+  background: #7ee2a8;
+  border-radius: 999px;
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+
+.hero {
+  background: linear-gradient(160deg, rgba(103, 93, 255, 0.35), rgba(8, 45, 63, 0.6));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  padding: 18px 18px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.person { display: flex; align-items: center; gap: 12px; }
+.avatar, .avatarEmpty {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  flex: none;
+}
+.avatarEmpty { display: grid; place-items: center; background: #675dff; font-weight: 800; font-size: 1.3rem; }
+.name { display: block; font-size: 1.1rem; }
+.handle { display: block; color: #cfe3ff; opacity: 0.85; }
+
+.eyebrow { margin: 6px 0 0; font-size: 1.55rem; font-weight: 800; line-height: 1.1; }
+.big { display: flex; flex-direction: column; gap: 2px; }
+.bigLabel { color: #cfe3ff; font-size: 0.85rem; }
+.bigValue { font-size: 2.8rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.bigFrom { color: #cfe3ff; }
+.multiple { color: #7ee2a8; }
+.curve { width: 100%; height: 96px; display: block; margin: 0 -2px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stats div {
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  padding: 12px 8px;
+  text-align: center;
+}
+.stats strong { display: block; font-size: 1.45rem; }
+.stats small { color: #cfe3ff; font-size: 0.75rem; }
+
+.split, .wishes {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 18px;
+  padding: 16px;
+}
+.split h2, .wishes h2 { margin: 0 0 6px; font-size: 1rem; }
+.earned { margin: 0 0 12px; color: #cfe3ff; }
+.earned strong { color: #fff; }
+.split ul, .wishes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.split li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+.split small { display: block; margin-top: 12px; color: #cfe3ff; opacity: 0.8; font-size: 0.78rem; }
+.invites { padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, 0.2); }
+.groupName { font-size: 0.92rem; }
+.groupValue { font-weight: 700; }
+.bar { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.bar span { display: block; height: 100%; border-radius: inherit; }
+.tone_invested { background: #9cc9ff; }
+.tone_actions { background: #7ee2a8; }
+.tone_invites { background: #ffbd4a; }
+.tone_income { background: #d7a6ff; }
+.wishes li { color: #e7f5ec; }
+
+.cta {
+  display: block;
+  text-align: center;
+  background: #7ee2a8;
+  color: #06121f;
+  font-weight: 800;
+  font-size: 1.1rem;
+  border-radius: 16px;
+  padding: 16px;
+  text-decoration: none;
+  box-shadow: 0 10px 30px rgba(126, 226, 168, 0.25);
+}
+.ctaNote { margin: -8px 0 0; color: #cfe3ff; font-size: 0.82rem; text-align: center; }
+
+.shareRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shareButton {
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.foot small { color: #cfe3ff; opacity: 0.7; font-size: 0.75rem; }

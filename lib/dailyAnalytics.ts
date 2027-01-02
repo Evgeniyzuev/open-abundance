@@ -439,6 +439,24 @@ export function buildDailyReport(snapshot: AnalyticsSnapshot, options: { salt: s
     details.adTest = adTest;
   }
 
+  // Where newcomers came from (Evgen 2027-01-01: «нужны трекеры, откуда человек пришёл»). Rolling 14 days, grouped by
+  // the link tag: ?cohort=, else utm_campaign (Telegram: startapp), else the source. Outreach links carry one
+  // utm_campaign per platform, so each platform gets its own row.
+  {
+    const sources = buildAdTestReport(t, now, eventStart(snapshot, now), now - 14 * DAY_MS);
+    const row = (group: typeof sources.total) => [
+      group.group, String(group.people), group.day2Eligible ? `${group.day2Returned} из ${group.day2Eligible}` : "рано",
+      String(group.firstQuest), String(group.wishes), String(group.tasks)
+    ];
+    out.push("\n## Откуда пришли (14 дней)");
+    out.push("Группа по метке в ссылке: `?cohort=`, иначе `utm_campaign` (в Telegram: startapp), иначе источник. Без QA-аккаунтов. Для ссылок из ответов людям ставьте `utm_campaign` с названием площадки.");
+    out.push(sources.total.people
+      ? table(["Откуда", "Пришли", "Вернулись на 2-й день", "Прошли 1-й квест", "Желание", "Задание"], [...sources.groups.map(row), ...(sources.groups.length > 1 ? [row(sources.total)] : [])])
+      : "За 14 дней новых нет.");
+    metrics.sources_14d_groups = sources.groups.length;
+    details.sources14d = sources;
+  }
+
   // 1. Pulse
   out.push("\n## 1. Пульс");
   out.push(table(["Показатель", "Значение"], [

@@ -7,7 +7,7 @@ const snapshot = buildFixtureSnapshot(NOW);
 const report = buildDailyReport(snapshot, { salt: "test", now: NOW });
 
 // Every section of the brief is present.
-for (const heading of ["Пульс", "Воронка", "Движения людей", "Желания", "Навыки и совпадения", "комментарии", "Челленджи и проверка", "Рефералы", "Core и Wallet", "Маркетплейс", "Голос людей", "Персональные следующие шаги", "Что предлагать", "Предложения действий"]) {
+for (const heading of ["Пульс", "Воронка", "Движения людей", "Желания", "Навыки и совпадения", "комментарии", "Челленджи и проверка", "Рефералы", "Core и Wallet", "Маркетплейс", "Голос людей", "Персональные следующие шаги", "Что предлагать", "Предложения действий", "Откуда пришли (14 дней)"]) {
   assert.ok(report.summary.includes(heading), `summary has "${heading}"`);
 }
 assert.ok(report.summary.includes(DELTAS_PLACEHOLDER));

@@ -31,8 +31,9 @@ function emptyGroup(group: string): AdTestGroup {
   return { group, people: 0, day2Eligible: 0, day2Returned: 0, firstQuest: 0, pathSteps: {}, wishes: 0, nova: 0, feed: 0, tasks: 0, chest: 0 };
 }
 
-export function buildAdTestReport(tables: Record<string, Row[]>, now: number, since = now - 45 * DAY_MS): AdTestReport {
-  const startMs = Date.parse(`${AD_TEST.start}T00:00:00Z`);
+/** `fromMs` counts newcomers from another start (the rolling «Откуда пришли» block); the default is the ad test start. */
+export function buildAdTestReport(tables: Record<string, Row[]>, now: number, since = now - 45 * DAY_MS, fromMs?: number): AdTestReport {
+  const startMs = fromMs ?? Date.parse(`${AD_TEST.start}T00:00:00Z`);
   const profiles = (tables.user_profiles ?? []).filter((row) => !row.deleted_at && !isQaUser(row.user_id) && Date.parse(row.created_at) >= startMs);
   const ids = new Set(profiles.map((row) => String(row.user_id)));
   const events = tables.product_events ?? [];
